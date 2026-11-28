@@ -1,5 +1,26 @@
 # Journal des versions
 
+## 1.1.13 (versionCode 15)
+
+### Résumé
+
+- Les vocaux arrivent même sans connexion directe, quand l'autre a l'app fermée ou qu'on quitte l'app pendant l'envoi.
+- Répondre par un vocal garde la citation du message, comme un texte.
+- Une notification de message ne s'efface qu'en ouvrant sa conversation.
+- Chaque matin à 8 h : « Comment vas-tu aujourd'hui ? », et les humeurs repartent de zéro.
+
+### Détails
+
+#### Corrections
+
+- Vocaux (et fichiers) par le relais : le téléchargement chez le destinataire est attendu par le réveil en arrière-plan (avant, Android rendormait l'app au milieu et le vocal restait « en réception ») ; chez l'expéditeur, quitter l'app ne coupe plus le dépôt dans le relais (l'app reste éveillée jusqu'au bout, 3 minutes au plus).
+
+#### Nouveautés
+
+- Vocal en réponse : la citation du message part avec le vocal et s'affiche chez les deux.
+- Notifications : ouvrir l'app n'efface plus celles d'un message, d'un j'aime ou d'un appel manqué ; elles partent en ouvrant la conversation. Une pensée s'efface en ouvrant Pense à toi.
+- Humeur : à 8 h, une notification demande « Comment vas-tu aujourd'hui ? » ; un appui ouvre le choix de l'humeur ; elle reste jusqu'à ce qu'on l'ait choisie. Les humeurs de la veille ne sont plus montrées après 8 h.
+
 ## 1.1.12 (versionCode 14)
 
 ### Résumé

@@ -1310,6 +1310,8 @@ export const en: Dictionary = {
     notifDouleurTexte: 'Pain: {niveau}. A message or a call would help',
   },
   humeur: {
+    demandeTitre: 'How are you today?',
+    demandeTexte: 'Tell {nom} how you feel.',
     notifTexte: 'Right now: {humeur}',
     titre: 'Mood',
     toi: 'You: {humeur}',

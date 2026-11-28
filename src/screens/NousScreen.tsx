@@ -8,7 +8,8 @@ import { acceptedPairingFrom, describeMessage, getContactProfile, getLastMessage
 import { lastKnownLocation } from '../../modules/pear-native';
 import { distanceKm, formatDistance, isSharing, parseLocationText } from '../chat/location';
 import { cycleOwner, cycleSummary, useCycle } from '../couple/cycle';
-import { MOOD_FRESH_MS, MoodId, MOODS, useMoods } from '../couple/mood';
+import { MoodId, MOODS, useMoods } from '../couple/mood';
+import { lastMoodReset, moodSheetRequests, subscribeMoodSheet, takeMoodSheetRequest } from '../couple/moodAsk';
 import { MoodIcon } from '../components/MoodIcon';
 import { Camera, ChevronRight, Droplet, MapPin, MessageCircle, Navigation, Phone, Plus } from 'lucide-react-native';
 import { Sheet } from '../components/Sheet';
@@ -140,6 +141,11 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const cycle = useCycle();
   const moods = useMoods();
   const [moodOpen, setMoodOpen] = useState(false);
+  // Appui sur la question du matin : le choix de l'humeur s'ouvre.
+  const moodRequests = useSyncExternalStore(subscribeMoodSheet, moodSheetRequests);
+  useEffect(() => {
+    if (takeMoodSheetRequest()) setMoodOpen(true);
+  }, [moodRequests]);
   // Ma position, pour la carte Distance : seulement si la localisation est autorisée.
   const [located, setLocated] = useState(false);
   useEffect(() => {
@@ -187,8 +193,10 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
         : cycleInfo.daysToNext === 0
           ? t('cycle.carteAujourdhui')
           : t('cycle.carteDans', { n: cycleInfo.daysToNext ?? 0 });
-  const theirMood = moods.theirs && now - moods.theirs.at < MOOD_FRESH_MS ? moods.theirs : null;
-  const myMood = moods.mine && now - moods.mine.at < MOOD_FRESH_MS ? moods.mine : null;
+  // Nébula : les humeurs repartent de zéro chaque matin à 8 h (la question du matin les redemande).
+  const reset = lastMoodReset(now);
+  const theirMood = moods.theirs && moods.theirs.at >= reset ? moods.theirs : null;
+  const myMood = moods.mine && moods.mine.at >= reset ? moods.mine : null;
   const pickMood = (mood: MoodId) => {
     haptics.success();
     chat.sendMood(key, mood);

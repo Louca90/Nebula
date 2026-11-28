@@ -1309,6 +1309,8 @@ export const fr = {
     notifDouleurTexte: 'Douleur : {niveau}. Un message ou un appel lui ferait du bien',
   },
   humeur: {
+    demandeTitre: 'Comment vas-tu aujourd\'hui ?',
+    demandeTexte: 'Dis à {nom} comment tu te sens.',
     notifTexte: 'En ce moment : {humeur}',
     titre: 'Humeur',
     toi: 'Toi : {humeur}',

@@ -8,6 +8,8 @@ export const REQUESTS_TARGET = '#requests';
 // Nébula : l'écran Pense à toi (suivi de la clé du contact), et le suivi du cycle.
 export const PENSE_PREFIX = '#pense:';
 export const CYCLE_TARGET = '#cycle';
+// Nébula : la question du matin ouvre le choix de l'humeur.
+export const MOOD_TARGET = '#mood';
 
 // La cible d'une notification d'après ses données : une pensée ouvre Pense à toi, le cycle son écran,
 // le reste la conversation.
@@ -15,6 +17,7 @@ export function targetOf(data: Record<string, unknown> | undefined): string | un
   if (!data) return undefined;
   if (typeof data.thought === 'string') return PENSE_PREFIX + data.thought;
   if (data.cycle) return CYCLE_TARGET;
+  if (data.moodAsk) return MOOD_TARGET;
   return typeof data.contact === 'string' ? data.contact : undefined;
 }
 const listeners = new Set<() => void>();
