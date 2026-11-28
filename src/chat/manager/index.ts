@@ -5,7 +5,7 @@ import { Identity } from '../../crypto/pairing';
 import { PeerStatus, RouteType } from '../../network/peer';
 import { Contact, loadContacts, loadOrCreateIdentity, saveContacts } from '../../storage';
 import { t } from '../../i18n';
-import { getPartnerKey, addMessage, blockKey, dropMessageFile, getExpiredMessages, getSpentOnce, markOnceOpened, deleteMessage, deleteRelayIncoming, editMessage, getMessage, getPendingRequests, getRelayIncoming, unblockKey, markConversationRead, Message, addScheduledMessage, getDueScheduled, releaseScheduled, setConversationSetting, setMessagePinned, setIncomingStatus, setReaction, setStatus, getUndelivered, getReadMessages, getOutboxEvents } from '../database';
+import { getPartnerKey, addMessage, blockKey, dropMessageFile, getExpiredMessages, getSpentOnce, markOnceOpened, deleteMessage, deleteRelayIncoming, editMessage, getMessage, getPendingRequests, getRelayIncoming, unblockKey, markConversationRead, Message, addScheduledMessage, getDueScheduled, releaseScheduled, setConversationSetting, setMessagePinned, setIncomingStatus, setReaction, setStatus, getUndelivered, getReadMessages, getOutboxEvents, getUpload } from '../database';
 import { latestReadId } from '../readCursor';
 import { clearMessageNotification, startSendingService, stopSendingService } from '../notifications';
 import { encodeMeta, MessageMeta, parseMeta } from '../meta';
@@ -30,7 +30,7 @@ import { AFTER_SEND_MS, PickedFile, WAKE_CHECK_MS } from './types';
 import { contactForTag, receivePush } from './incoming';
 import { resumeRelayTexts } from './messageIO';
 import { reconcile } from './strategy';
-import { downloadRelayFile, relayPending, resumeRelayDownloads } from './relay';
+import { downloadRelayFile, isRelayEnabled, relayPending, resumeRelayDownloads } from './relay';
 import { acceptPairing, blockPairing, declinePairing, requestPairing, startPairing, syncPairRequests } from './pairing';
 import { deliverNow, repushUnconfirmed, sendStatusNow, settlePushAcks, wakeIfNeeded } from './wake';
 import { notifyMessage } from './notify';
@@ -41,6 +41,7 @@ import { MedId } from '../../couple/meds';
 import { rescheduleCycleNotifications } from '../../couple/cycleNotifications';
 import { MoodId, setMyMood } from '../../couple/mood';
 import { addThought } from '../../couple/thoughts';
+import { clearMoodAsk } from '../../couple/moodAsk';
 import { acceptCall, callKeepsAwake, declineCall, getCall, hangUp, receiveCallPush, startCall, subscribeCall, switchCamera, toggleCamera, toggleMute, toggleSpeaker, chooseOutput, toggleShare } from './calls';
 
 export type { CallEnd, CallPhase, CallState } from './calls';
@@ -302,7 +303,8 @@ class ChatManager extends ChatCore {
   // direct). Un message déjà essayé qui attend le téléphone de l'autre ne retient rien : son push est
   // chez Google, qui le livrera.
   private outgoingWork(): 'none' | 'short' | 'files' {
-    if (this.sendingFiles.size > 0) return 'files';
+    // Nébula : un fichier en dépôt dans le relais (ou un téléchargement) tient l'app éveillée jusqu'au bout.
+    if (this.sendingFiles.size > 0 || this.relaying.size > 0) return 'files';
     if (this.pushAcks.size > 0) return 'short';
     const since = Date.now() - BACKGROUND_RECENT_MS;
     for (const contact of this.names.keys()) {
@@ -310,6 +312,9 @@ class ChatManager extends ChatCore {
       // En direct, on attend l'accusé : une connexion « connectée » peut être morte (l'autre vient de
       // perdre le réseau) ; sa fin fait alors partir le push.
       const connected = this.links.get(contact)?.status === 'connected';
+      // Nébula : un vocal, une photo… pas encore déposé dans le relais (l'autre n'est pas joignable en
+      // direct) : on attend de pouvoir le déposer, au lieu de le laisser jusqu'à la réouverture.
+      if (!connected && isRelayEnabled() && getUndelivered(contact).some((message) => ['image', 'video', 'audio', 'file'].includes(message.kind) && message.created_at > since && !!message.file_uri && getUpload(message.id, contact)?.state !== 'uploaded')) return 'files';
       // Un fichier offert en direct attend que l'autre le prenne : il ne retient pas l'app.
       if (getUndelivered(contact).some((message) => message.created_at > since && (!message.last_attempt_at || (connected && message.kind === 'text')))) return 'short';
       if (getOutboxEvents(contact).some((event) => event.created_at > since && (connected || !this.pushed.has(event.id)))) return 'short';
@@ -739,6 +744,7 @@ class ChatManager extends ChatCore {
   // Mon humeur, choisie sur la carte Humeur.
   sendMood(contact: string, mood: MoodId) {
     setMyMood(mood);
+    clearMoodAsk();
     this.shareCouple(contact, 'mood');
   }
 

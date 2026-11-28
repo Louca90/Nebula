@@ -27,7 +27,7 @@ export async function handleNotificationEvent({ type, detail }: Event) {
     return;
   }
   // Nébula : une pensée ouvre l'écran Pense à toi, un rappel du cycle ouvre le suivi du cycle.
-  if (typeof data?.thought === 'string' || data?.cycle) {
+  if (typeof data?.thought === 'string' || data?.cycle || data?.moodAsk) {
     if (type === EventType.PRESS) setNotificationTarget(targetOf(data));
     // « Je l'ai pris » : la prise du médicament est notée sans ouvrir l'app.
     else if (type === EventType.ACTION_PRESS && detail.pressAction?.id === 'med-taken' && isMed(data.med)) {

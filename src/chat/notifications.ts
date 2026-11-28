@@ -201,10 +201,19 @@ export async function showStatusNotification(contact: string, name: string, stat
 // Nébula : l'app est ouverte, ses notifications n'ont plus lieu d'être (messages, pensées, humeur,
 // rappels affichés, mise à jour, appel manqué…). Restent celles d'un travail en cours : fichier reçu,
 // carte téléchargée, envoi qui se termine, appel. Les rappels programmés ne sont pas touchés.
+// Restent aussi celles qui attendent un geste précis : un message (ou un j'aime, un appel manqué) ne
+// s'efface qu'en ouvrant sa conversation, une pensée en ouvrant Pense à toi, la question du matin en
+// choisissant son humeur.
 export async function clearShownNotifications() {
-  const keep = new Set([FILE_NOTIFICATION_ID, MAP_NOTIFICATION_ID, SEND_NOTIFICATION_ID]);
+  const keep = new Set([FILE_NOTIFICATION_ID, MAP_NOTIFICATION_ID, SEND_NOTIFICATION_ID, 'mood-ask']);
   const shown = await notifee.getDisplayedNotifications();
-  const ids = shown.map((item) => item.id).filter((id): id is string => !!id && !keep.has(id) && !id.startsWith('call:'));
+  const ids = shown
+    .filter((item) => {
+      const data = item.notification?.data;
+      return !(typeof data?.contact === 'string' || typeof data?.thought === 'string');
+    })
+    .map((item) => item.id)
+    .filter((id): id is string => !!id && !keep.has(id) && !id.startsWith('call:'));
   if (ids.length > 0) await notifee.cancelDisplayedNotifications(ids);
   await pruneCovers();
 }
@@ -212,6 +221,19 @@ export async function clearShownNotifications() {
 export function clearMessageNotification(contact: string) {
   deleteCover(contact);
   notifee.cancelNotification(contact).catch((e) => log.warn('notification', e));
+  // Nébula : avec le message, tout ce qui renvoie à cette conversation (j'aime, appel manqué).
+  notifee
+    .getDisplayedNotifications()
+    .then((shown) => {
+      const ids = shown.filter((item) => item.notification?.data?.contact === contact && item.id && !item.id.startsWith('call:')).map((item) => item.id as string);
+      return ids.length > 0 ? notifee.cancelDisplayedNotifications(ids) : undefined;
+    })
+    .catch((e) => log.warn('notification', e));
+}
+
+// Nébula : Pense à toi ouvert, ses notifications s'effacent.
+export function clearThoughtNotification(contact: string) {
+  notifee.cancelNotification(`thought:${contact}`).catch((e) => log.warn('notification', e));
 }
 
 // Réception d'un fichier, app en arrière-plan ou fermée : une notification de service de premier plan

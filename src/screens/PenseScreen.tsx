@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-react-native';
 
 import { chat } from '../chat/manager';
 import { getContactProfile } from '../chat/database';
+import { clearThoughtNotification } from '../chat/notifications';
 import { useThoughtStats } from '../couple/thoughts';
 import { haptics } from '../haptics';
 import { Lily } from '../components/Lily';
@@ -71,6 +72,8 @@ export function PenseScreen({ contact, onBack }: Props) {
   const colors = useColors();
   const { top } = useInsets();
   useSyncExternalStore(chat.subscribe, chat.getVersion);
+  // Nébula : ouvrir Pense à toi efface ses notifications.
+  useEffect(() => clearThoughtNotification(contact.publicKey), [contact.publicKey]);
   const name = getContactProfile(contact.publicKey).name ?? contact.name;
   const stats = useThoughtStats();
   const [wave, setWave] = useState(0);

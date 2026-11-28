@@ -17,9 +17,10 @@ import { cleanupCache } from './src/chat/cleanup';
 import { migrateStoredFiles } from './src/chat/media';
 import { handleNotificationEvent } from './src/chat/notificationActions';
 import { clearShownNotifications } from './src/chat/notifications';
+import { requestMoodSheet, scheduleMoodAsk } from './src/couple/moodAsk';
 import { refreshRemoteConfig } from './src/remoteConfig';
 import { deleteMessages, getContactProfile, getSetting, isBlocked, openDatabase, setContactVerified } from './src/chat/database';
-import { clearNotificationTarget, CYCLE_TARGET, PENSE_PREFIX, REQUESTS_TARGET, setNotificationTarget, targetOf, useNotificationTarget } from './src/chat/notificationTarget';
+import { clearNotificationTarget, CYCLE_TARGET, MOOD_TARGET, PENSE_PREFIX, REQUESTS_TARGET, setNotificationTarget, targetOf, useNotificationTarget } from './src/chat/notificationTarget';
 import { chat } from './src/chat/manager';
 import { BottomBar, Tab } from './src/components/BottomBar';
 import { DialogHost, showDialog } from './src/components/dialog';
@@ -325,6 +326,12 @@ function App() {
       return;
     }
     // Nébula : une pensée ouvre Pense à toi, un rappel du cycle ouvre le suivi du cycle.
+    // Nébula : la question du matin ouvre l'onglet Nous et le choix de l'humeur.
+    if (notificationTarget === MOOD_TARGET) {
+      setRoute({ name: 'home' });
+      requestMoodSheet();
+      return;
+    }
     if (notificationTarget === CYCLE_TARGET) {
       setRoute({ name: 'cycle' });
       return;
@@ -343,6 +350,7 @@ function App() {
   useEffect(() => {
     if (!identity || !active || partnerName === null) return;
     rescheduleCycleNotifications(partnerName).catch((e) => log.warn('rappels du cycle', e));
+    scheduleMoodAsk(partnerName).catch((e) => log.warn('question du matin', e));
   }, [identity, active, partnerName]);
 
   // Au premier plan, l'app garde les connexions ouvertes. En arrière-plan, seul un push la réveille.
