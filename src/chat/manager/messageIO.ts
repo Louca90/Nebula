@@ -47,6 +47,7 @@ import { deleteRelayText, downloadRelayText, isRelayTextOffer, receiveRelayOffer
 import { receiveOnce } from '../packets';
 import { decryptIncoming, receiveRekey, receiveRekeyAck, receiveRepair, receiveRepairAck } from './sessions';
 import { queuePushAck } from './wake';
+import { answerMusicAsk } from './music';
 import { dropIncomingFile, receiveFileOffer, setProgress, streamFile } from './transfers';
 import { AFTER_ACTIVITY_MS, asPayload, isCount, isSupportedVersion, UPDATE_REQUIRED, MAX_PROFILE_NAME_LENGTH, MAX_REACTION_LENGTH, MAX_SAVED_ID_LENGTH, MAX_TEXT_LENGTH, Payload } from './types';
 import { log } from '../../log';
@@ -183,6 +184,10 @@ function receiveEvent(core: ChatCore, contact: string, data: Payload) {
       const today = theirThoughtsToday();
       showThoughtNotification(contact, core.names.get(contact) ?? 'Nébula', today.count, today.last ?? at).catch((e) => log.warn('notification', e));
     }
+  } else if (data.action === 'music-ask') {
+    // Nébula : l'autre a ouvert l'app et veut savoir ce que j'écoute. Même app fermée, on relit
+    // Spotify et on répond tout de suite (la tâche du push attend la réponse).
+    core.track(answerMusicAsk(core, contact).catch((e) => log.warn('spotify', e)));
   } else if (isSharedAction(data.action)) {
     // Nébula : dates, cycle, humeur… modifiés sur l'autre téléphone (voir couple/shared.ts).
     receiveShared(data, contact, core.names.get(contact) ?? 'Nébula');

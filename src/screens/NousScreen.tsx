@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
-import { Image, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useSharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -11,7 +11,8 @@ import { cycleOwner, cycleSummary, useCycle } from '../couple/cycle';
 import { MoodId, MOODS, useMoods } from '../couple/mood';
 import { lastMoodReset, moodSheetRequests, subscribeMoodSheet, takeMoodSheetRequest } from '../couple/moodAsk';
 import { MoodIcon } from '../components/MoodIcon';
-import { Camera, ChevronRight, Droplet, MapPin, MessageCircle, Navigation, Phone, Plus } from 'lucide-react-native';
+import { Camera, ChevronRight, Droplet, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
+import { connectSpotify, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
 import { Sheet } from '../components/Sheet';
 import { haptics } from '../haptics';
 import { log } from '../log';
@@ -294,6 +295,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
               icon={<Navigation size={18} color={fixed.lilac} strokeWidth={1.8} />}
             />
           )}
+          {spotifyAvailable() && <MusicRow name={name} />}
           <TodayRow
             label={t('nous.prochaineFois')}
             detail={nextDate ? new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(nextDate) : t('nous.ajouterDate')}
@@ -411,6 +413,34 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
   );
 }
 
+// Nébula : ce que l'autre écoute sur Spotify, en ce moment ou en dernier. Un appui ouvre le morceau ;
+// pas encore connecté ici, il propose de connecter son compte.
+function MusicRow({ name }: { name: string }) {
+  const styles = useStyles();
+  const { theirs } = useMusic();
+  const connected = useSpotifyConnected();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const live = !!theirs && theirs.playing && now - theirs.at < 10 * 60_000;
+  const detail = theirs ? `${theirs.title} · ${theirs.artist}` : connected ? t('musique.rien', { nom: name }) : t('musique.connecter');
+  const onPress = () => {
+    if (!connected) connectSpotify().catch((e) => log.warn('spotify', e));
+    else if (theirs?.url) Linking.openURL(theirs.url).catch((e) => log.warn('spotify', e));
+  };
+  return (
+    <TodayRow
+      label={theirs ? (live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })) : t('musique.titre')}
+      detail={detail}
+      value={theirs ? (live ? t('musique.maintenant') : relativeTime(theirs.at, now)) : undefined}
+      onPress={onPress}
+      icon={theirs?.art ? <Image source={{ uri: theirs.art }} style={styles.musicArt} /> : <Music size={18} color={fixed.lilac} strokeWidth={1.8} />}
+    />
+  );
+}
+
 function CalendarGlyph({ color, size = 24 }: { color: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
@@ -421,6 +451,11 @@ function CalendarGlyph({ color, size = 24 }: { color: string; size?: number }) {
 }
 
 const useStyles = createStyles((colors) => ({
+  musicArt: {
+    width: 26,
+    height: 26,
+    borderRadius: 6,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,

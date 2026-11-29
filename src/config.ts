@@ -35,6 +35,11 @@ export const RELEASE_PUBLIC_KEYS = [REMOTE_CONFIG_PUBLIC_KEY, '61b3842e30801e4f4
 // Mises à jour : la dernière release du dépôt GitHub de Nébula (voir RELEASE.md).
 // Topic FCM des annonces de version (server/api/announce.js).
 export const UPDATES_TOPIC = 'updates-nebula';
+// Nébula : « En écoute » (Spotify). L'app Spotify du couple (developer.spotify.com, mode développement) :
+// son Client ID est public (connexion PKCE, aucun secret). Vide : la fonction est cachée.
+export const SPOTIFY_CLIENT_ID = '';
+// Spotify n'accepte plus d'adresse de retour nebula:// : la page du serveur renvoie vers l'app.
+export const SPOTIFY_REDIRECT_URI = 'https://pear-drab.vercel.app/api/spotify';
 export const LATEST_RELEASE_URL = 'https://api.github.com/repos/Louca90/Nebula/releases/latest';
 // Les 10 dernières releases, pré-versions comprises (programme testeur).
 export const RELEASES_LIST_URL = 'https://api.github.com/repos/Louca90/Nebula/releases?per_page=10';

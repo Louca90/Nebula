@@ -37,6 +37,7 @@ import { notifyMessage } from './notify';
 import { getDates } from '../../couple/dates';
 import { addMedDose } from '../../couple/cycle';
 import { SharedAction, sharedEvent } from '../../couple/shared';
+import { askPartnerMusic, shareMyMusic } from './music';
 import { MedId } from '../../couple/meds';
 import { rescheduleCycleNotifications } from '../../couple/cycleNotifications';
 import { MoodId, setMyMood } from '../../couple/mood';
@@ -757,6 +758,17 @@ class ChatManager extends ChatCore {
     const partner = getPartnerKey();
     if (partner) this.shareCycle(partner);
     else rescheduleCycleNotifications('Nébula').catch((e) => log.warn('rappels du cycle', e));
+  }
+
+  // Nébula, « En écoute » : demander à l'autre ce qu'il écoute (et partager le mien).
+  askMusic() {
+    askPartnerMusic(this);
+  }
+
+  // Spotify vient d'être connecté ici : mon morceau part tout de suite.
+  shareMusicNow() {
+    const partner = getPartnerKey();
+    if (partner) this.track(shareMyMusic(this, partner, true));
   }
 
   // Mon humeur, choisie sur la carte Humeur.

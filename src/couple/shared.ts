@@ -8,6 +8,7 @@ import { windowedCycle } from './cycleWindow';
 import { notifyCycleChange, rescheduleCycleNotifications } from './cycleNotifications';
 import { getDates, mergeDates, parseDates } from './dates';
 import { getMoods, isMood, receiveMood } from './mood';
+import { getMusic, receiveMusic } from '../music/spotify';
 
 // Nébula : les données de couple partagées entre les deux téléphones, au même endroit. Chacune a son
 // événement chiffré (le nom de l'action reste celui d'avant : un téléphone pas encore à jour comprend
@@ -65,6 +66,14 @@ const KINDS: Record<string, SharedKind> = {
         log.warn('notification', e),
       );
     },
+  },
+  // Ce que j'écoute sur Spotify (ou mon dernier morceau) : le plus récent gagne, sans notification.
+  music: {
+    fields: () => {
+      const mine = getMusic().mine;
+      return mine ? { track: mine } : null;
+    },
+    receive: (data) => receiveMusic(data.track),
   },
 };
 

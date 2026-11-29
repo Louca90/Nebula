@@ -17,6 +17,7 @@ import { cleanupCache } from './src/chat/cleanup';
 import { migrateStoredFiles } from './src/chat/media';
 import { handleNotificationEvent } from './src/chat/notificationActions';
 import { clearShownNotifications } from './src/chat/notifications';
+import { handleSpotifyRedirect } from './src/music/spotify';
 import { requestMoodSheet, scheduleMoodAsk } from './src/couple/moodAsk';
 import { refreshRemoteConfig } from './src/remoteConfig';
 import { deleteMessages, getContactProfile, getSetting, isBlocked, openDatabase, setContactVerified } from './src/chat/database';
@@ -380,6 +381,25 @@ function App() {
     }
     setRoute({ name: 'contact', publicKey, suggestedName: name });
   };
+
+  // Nébula, « En écoute » : app ouverte, on demande à l'autre ce qu'il écoute, puis toutes les minutes.
+  useEffect(() => {
+    if (!identity || !active) return;
+    chat.askMusic();
+    const timer = setInterval(() => chat.askMusic(), 60_000);
+    return () => clearInterval(timer);
+  }, [identity, active]);
+
+  // Retour de la connexion Spotify (la page du serveur renvoie vers nebula://spotify).
+  useEffect(() => {
+    if (!url || !/^nebula:\/\/spotify/.test(url)) return;
+    handleSpotifyRedirect(url)
+      .then((ok) => {
+        if (ok) chat.shareMusicNow();
+        else showDialog(t('musique.echecTitre'), t('musique.echecTexte'));
+      })
+      .catch((e) => log.warn('spotify', e));
+  }, [url]);
 
   // Un lien nebula://pair (ou l'ancien pear://pair) ouvert depuis une autre app arrive ici.
   useEffect(() => {
