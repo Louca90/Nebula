@@ -37,7 +37,7 @@ export const RELEASE_PUBLIC_KEYS = [REMOTE_CONFIG_PUBLIC_KEY, '61b3842e30801e4f4
 export const UPDATES_TOPIC = 'updates-nebula';
 // Nébula : « En écoute » (Spotify). L'app Spotify du couple (developer.spotify.com, mode développement) :
 // son Client ID est public (connexion PKCE, aucun secret). Vide : la fonction est cachée.
-export const SPOTIFY_CLIENT_ID = '';
+export const SPOTIFY_CLIENT_ID = '0e69207164f64714baafef17232045d7';
 // Spotify n'accepte plus d'adresse de retour nebula:// : la page docs/spotify (GitHub Pages) renvoie vers l'app.
 export const SPOTIFY_REDIRECT_URI = 'https://louca90.github.io/Nebula/spotify/';
 export const LATEST_RELEASE_URL = 'https://api.github.com/repos/Louca90/Nebula/releases/latest';
