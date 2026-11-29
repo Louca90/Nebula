@@ -138,6 +138,7 @@ export const en: Dictionary = {
     reparationDemandee: 'Repair requested, it will happen as soon as you\'re both connected',
     sessionReparee: 'Conversation repaired: pending messages are being resent',
     ecrit: 'typing…',
+    enregistreVocal: 'recording audio…',
     epingler: 'Pin',
     desepingler: 'Unpin',
     messageEpingle: 'Pinned message',

@@ -85,6 +85,18 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const styles = useStyles();
   const colors = useColors();
   const [draft, setDraft] = useState(() => getDraft(contactKey));
+  // Un vocal s'enregistre : le contact voit « enregistre un vocal… », renvoyé toutes les 3 secondes
+  // (il s'éteint seul au bout de 6), puis un arrêt à la fin, en quittant ou à la mise en arrière-plan.
+  const [recordingVoice, setRecordingVoice] = useState(false);
+  useEffect(() => {
+    if (!recordingVoice) return;
+    chat.sendRecording(contactKey, true);
+    const timer = setInterval(() => chat.sendRecording(contactKey, true), 3000);
+    return () => {
+      clearInterval(timer);
+      chat.sendRecording(contactKey, false);
+    };
+  }, [recordingVoice, contactKey]);
   const [attachOpen, setAttachOpen] = useState(false);
   // 'once' : ouverte par la tuile « Une fois », vue unique déjà choisie.
   const [galleryOpen, setGalleryOpen] = useState<boolean | 'once'>(false);
@@ -673,7 +685,14 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
                 );
               }}
               // Liste inversée : l'en-tête est en bas, juste sous le dernier message.
-              ListHeaderComponent={<TypingBubble typing={!preview && chat.isTyping(contactKey)} palette={palettes.theirs} avatar={contactPhoto} />}
+              ListHeaderComponent={
+                <TypingBubble
+                  typing={!preview && (chat.isTyping(contactKey) || chat.isRecordingVoice(contactKey))}
+                  recording={!preview && chat.isRecordingVoice(contactKey)}
+                  palette={palettes.theirs}
+                  avatar={contactPhoto}
+                />
+              }
               onViewableItemsChanged={onViewableItemsChanged}
               contentContainerStyle={styles.list}
               keyboardShouldPersistTaps="handled"
@@ -794,6 +813,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
                 return sendPicked({ uri, name: `vocal-${seconds}s.m4a`, size: 0, mime: 'audio/mp4', kind: 'audio', replyTo, ...(wave ? { meta: { wave } } : {}) });
               }}
               onVoiceTooShort={() => setToast({ text: t('chat.maintenirMicro'), token: Date.now() })}
+              onRecordingChange={setRecordingVoice}
             />
             </>
           )}

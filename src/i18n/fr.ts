@@ -137,6 +137,7 @@ export const fr = {
     reparationDemandee: 'Réparation demandée, elle se fera dès que vous serez connectés',
     sessionReparee: 'Conversation réparée : les messages en attente repartent',
     ecrit: 'écrit…',
+    enregistreVocal: 'enregistre un vocal…',
     epingler: 'Épingler',
     desepingler: 'Désépingler',
     messageEpingle: 'Message épinglé',

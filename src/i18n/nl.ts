@@ -123,6 +123,7 @@ export const nl: Dictionary = {
     reparationDemandee: 'Herstel aangevraagd, dit gebeurt zodra jullie verbonden zijn',
     sessionReparee: 'Gesprek hersteld: wachtende berichten worden opnieuw verstuurd',
     ecrit: 'typt…',
+    enregistreVocal: 'neemt spraakbericht op…',
     epingler: 'Vastzetten',
     desepingler: 'Losmaken',
     messageEpingle: 'Vastgezet bericht',

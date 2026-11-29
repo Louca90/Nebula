@@ -430,6 +430,21 @@ class ChatManager extends ChatCore {
     peer.send({ type: 'typing', state: typing ? 'start' : 'stop' });
   }
 
+  isRecordingVoice(contact: string) {
+    return (this.recordingUntil.get(contact) ?? 0) > Date.now();
+  }
+
+  // « enregistre un vocal… » : comme « écrit… », par la connexion directe seulement. Pendant
+  // l'enregistrement, l'écran le renvoie toutes les 3 secondes ; un « arrêt » quand il s'achève.
+  // Une version plus ancienne lit « recording » comme un arrêt de frappe : rien ne s'affiche chez elle.
+  sendRecording(contact: string, recording: boolean) {
+    const peer = this.links.get(contact)?.peer;
+    if (!peer?.isOpen()) return;
+    // Le brouillon n'est plus en cours de frappe : son « écrit… » est remplacé.
+    this.typingSentAt.delete(contact);
+    peer.send({ type: 'typing', state: recording ? 'recording' : 'stop' });
+  }
+
   // La conversation affichée à l'écran : ses messages comptent comme lus.
   setOpenConversation(contact: string | null) {
     this.openConversation = contact;

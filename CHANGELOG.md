@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 1.1.15 (versionCode 17)
+
+### Résumé
+
+- Quand l'autre enregistre un vocal, une bulle avec un micro et une onde s'affiche, et « enregistre un vocal… » remplace « écrit… ».
+
+### Détails
+
+#### Nouveautés
+
+- Conversation : pendant que le contact enregistre un vocal (ou le met en pause), une bulle à son nom montre un micro et une petite onde qui bouge, à la place des trois points d'« écrit… ». Elle apparaît et disparaît en fondu.
+- En-tête de la conversation, liste des conversations et écran Nous : « enregistre un vocal… » s'affiche à la place de « écrit… ».
+- L'état passe seulement par la connexion directe, renvoyé toutes les 3 secondes pendant l'enregistrement. Il s'arrête à l'envoi, à l'abandon ou en quittant la conversation, et s'éteint seul au bout de 6 secondes sans nouvelle. Une version plus ancienne de l'app n'affiche rien.
+
 ## 1.1.14 (versionCode 16)
 
 ### Résumé

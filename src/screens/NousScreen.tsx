@@ -175,12 +175,13 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const profile = getContactProfile(key);
   const name = profile.name ?? partner.name;
   const online = chat.isContactOnline(key);
-  const typing = chat.isTyping(key);
+  const recording = chat.isRecordingVoice(key);
+  const typing = chat.isTyping(key) || recording;
   const route = chat.getLink(key).route;
   const last = getLastMessage(key);
   const unread = getUnreadCounts().get(key) ?? 0;
   const media = getMediaMessages(key).slice(0, MEDIA_COUNT);
-  const status = typing ? t('nous.ecrit') : online ? (route === 'relay' ? t('nous.enLigneRelais') : t('nous.enLigneDirect')) : t('nous.horsLigne');
+  const status = recording ? t('chat.enregistreVocal') : typing ? t('nous.ecrit') : online ? (route === 'relay' ? t('nous.enLigneRelais') : t('nous.enLigneDirect')) : t('nous.horsLigne');
   const days = nextDate ? daysUntil(nextDate, now) : null;
   const away = distanceBetween(key, located, now);
   const cycleInfo = cycle.periods.length > 0 ? cycleSummary(cycle, now) : null;

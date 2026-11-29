@@ -123,6 +123,7 @@ export const es: Dictionary = {
     reparationDemandee: 'Reparación solicitada, se hará en cuanto estéis conectados',
     sessionReparee: 'Conversación reparada: los mensajes pendientes se reenvían',
     ecrit: 'escribiendo…',
+    enregistreVocal: 'grabando audio…',
     epingler: 'Fijar',
     desepingler: 'Desfijar',
     messageEpingle: 'Mensaje fijado',

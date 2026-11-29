@@ -1,6 +1,6 @@
 {
-  "version": "1.1.14",
-  "versionCode": 16,
-  "summary": "- Le suivi du cycle se met bien à jour sur les deux téléphones, même quand l'autre a l'app fermée.",
+  "version": "1.1.15",
+  "versionCode": 17,
+  "summary": "- Quand l'autre enregistre un vocal, une bulle avec un micro et une onde s'affiche, et « enregistre un vocal… » remplace « écrit… ».",
   "pages": {}
 }
