@@ -1,7 +1,9 @@
 import { ComponentRef, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { Bell, Camera, Check, Eye, FileDown, HardDrive, KeyRound, Lock, CalendarHeart, Moon, Pencil, RefreshCw, Settings } from 'lucide-react-native';
+import { Bell, Camera, Check, Eye, FileDown, HardDrive, KeyRound, Lock, CalendarHeart, Moon, Music, Pencil, RefreshCw, Settings } from 'lucide-react-native';
+import { connectSpotify, disconnectSpotify, spotifyAvailable, useSpotifyConnected } from '../music/spotify';
+import { log } from '../log';
 import { usePermissionsMissing } from '../onboarding/permissionStatus';
 
 import { appVersionName, authenticate } from '../../modules/pear-native';
@@ -57,6 +59,7 @@ function EditButton({ editing, onPress }: { editing: boolean; onPress: () => voi
 // les plus utiles, rangés par groupes. « Tous les réglages » ouvre le reste.
 export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerName, partnerVerified, onUnlink }: Props) {
   const permissionsMissing = usePermissionsMissing();
+  const spotifyConnected = useSpotifyConnected();
   const colors = useColors();
   const styles = useStyles();
   const barSpace = useBottomBarSpace();
@@ -161,6 +164,15 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
           <Reanimated.View entering={enterUp(10, 260, STEP_MS * 2)}>
             <SettingsGroup title={t('profil.nousDeux')}>
               <SettingRow icon={CalendarHeart} label={t('nous.nosDates')} onPress={onDates} />
+              {spotifyAvailable() && (
+                <SettingRow
+                  icon={Music}
+                  label="Spotify"
+                  detail={spotifyConnected ? t('musique.connecte') : t('musique.connecterAide')}
+                  value={spotifyConnected ? t('musique.deconnecter') : t('musique.connecterCourt')}
+                  onPress={() => (spotifyConnected ? disconnectSpotify() : connectSpotify()).catch((e) => log.warn('spotify', e))}
+                />
+              )}
             </SettingsGroup>
             <SettingsGroup title={t('fonds.titre')} before={<BackdropPicker />} />
           </Reanimated.View>
