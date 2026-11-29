@@ -1,4 +1,5 @@
 import { addDays, averageCycle, averagePeriod, currentPeriod, dayKey, dayStart, DEFAULT_CYCLE, DEFAULT_PERIOD, MAX_CYCLE, MIN_CYCLE, nextStart, Period, sortedPeriods } from './cycleMath';
+import { CycleWindow, mergeWindow } from './cycleWindow';
 import { isMed, MedDose, MedId } from './meds';
 import { readJson, useCoupleVersion, writeJson } from './store';
 
@@ -90,11 +91,20 @@ export function parseCycle(value: unknown): CycleData | null {
   };
 }
 
-// Reçu de l'autre téléphone : gardé seulement s'il est plus récent. Rend l'ancienne copie si gardé.
-export function mergeCycle(incoming: CycleData): CycleData | null {
+// Les bornes d'une copie partielle reçue par push (voir cycleWindow.ts) ; vide pour une copie entière.
+export function parseCycleWindow(value: unknown): CycleWindow {
+  const data = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const bound = (item: unknown) => (Number.isSafeInteger(item) && (item as number) > 0 ? (item as number) : undefined);
+  return { since: bound(data.since), medsSince: bound(data.medsSince) };
+}
+
+// Reçu de l'autre téléphone : gardé seulement s'il est plus récent. Une copie partielle complète celle
+// d'ici avant ses bornes. Rend l'ancienne copie si gardée (la nouvelle : getCycle()).
+export function mergeCycle(incoming: CycleData, window: CycleWindow = {}): CycleData | null {
   const before = getCycle();
   if (incoming.updatedAt <= before.updatedAt) return null;
-  saveCycle(incoming);
+  const merged = mergeWindow(before, incoming, window);
+  saveCycle({ ...merged, periods: merged.periods.slice(-MAX_PERIODS), meds: merged.meds.slice(-MAX_MEDS) });
   return before;
 }
 

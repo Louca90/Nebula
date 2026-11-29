@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 1.1.14 (versionCode 16)
+
+### Résumé
+
+- Le suivi du cycle se met bien à jour sur les deux téléphones, même quand l'autre a l'app fermée.
+
+### Détails
+
+#### Corrections
+
+- Cycle : quand l'autre téléphone n'était pas joignable en direct, la copie du cycle partait par push, limité à 4 Ko. Avec un an de règles, les douleurs et les médicaments de la semaine, elle dépassait souvent, et restait alors en attente jusqu'à une connexion directe : l'autre gardait l'ancienne version (un début de règles décalé, par exemple). Le push emporte maintenant la fin de l'historique qui tient, et le téléphone qui reçoit la complète avec sa propre copie.
+- Données de couple (cycle, dates, humeur) : une nouvelle copie remplace celle qui attendait encore dans la file d'envoi. Seule la plus récente part.
+
 ## 1.1.13 (versionCode 15)
 
 ### Résumé

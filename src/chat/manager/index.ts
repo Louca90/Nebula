@@ -5,7 +5,7 @@ import { Identity } from '../../crypto/pairing';
 import { PeerStatus, RouteType } from '../../network/peer';
 import { Contact, loadContacts, loadOrCreateIdentity, saveContacts } from '../../storage';
 import { t } from '../../i18n';
-import { getPartnerKey, addMessage, blockKey, dropMessageFile, getExpiredMessages, getSpentOnce, markOnceOpened, deleteMessage, deleteRelayIncoming, editMessage, getMessage, getPendingRequests, getRelayIncoming, unblockKey, markConversationRead, Message, addScheduledMessage, getDueScheduled, releaseScheduled, setConversationSetting, setMessagePinned, setIncomingStatus, setReaction, setStatus, getUndelivered, getReadMessages, getOutboxEvents, getUpload } from '../database';
+import { getPartnerKey, addMessage, blockKey, dropMessageFile, getExpiredMessages, getSpentOnce, markOnceOpened, deleteMessage, deleteRelayIncoming, editMessage, getMessage, getPendingRequests, getRelayIncoming, unblockKey, markConversationRead, Message, addScheduledMessage, getDueScheduled, releaseScheduled, setConversationSetting, setMessagePinned, setIncomingStatus, setReaction, setStatus, getUndelivered, getReadMessages, getOutboxEvents, getUpload, removeOutboxEventsWithAction } from '../database';
 import { latestReadId } from '../readCursor';
 import { clearMessageNotification, startSendingService, stopSendingService } from '../notifications';
 import { encodeMeta, MessageMeta, parseMeta } from '../meta';
@@ -722,7 +722,10 @@ class ChatManager extends ChatCore {
   // Nébula : une donnée de couple partagée (voir couple/shared.ts) part chez l'autre.
   shareCouple(contact: string, action: SharedAction) {
     const event = sharedEvent(action);
-    if (event) sendEvent(this, contact, event);
+    if (!event) return;
+    // La copie entière part : celle qui attendait encore (autre téléphone injoignable) ne sert plus.
+    removeOutboxEventsWithAction(contact, action);
+    sendEvent(this, contact, event);
   }
 
   // Suivi du cycle modifié ici : la copie entière part chez l'autre (la plus récente gagne), et les

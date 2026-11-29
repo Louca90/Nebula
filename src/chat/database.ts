@@ -421,6 +421,17 @@ export function getOutboxEvents(contact: string): OutboxEvent[] {
   return db().getAllSync<OutboxEvent>('SELECT id, payload, created_at FROM outbox WHERE contact = ? ORDER BY created_at', contact);
 }
 
+// Nébula : les événements en attente d'une action donnée (une copie de couple remplacée par une plus récente).
+export function removeOutboxEventsWithAction(contact: string, action: string) {
+  for (const event of getOutboxEvents(contact)) {
+    try {
+      if ((JSON.parse(event.payload) as { action?: unknown }).action === action) removeOutboxEvent(event.id, contact);
+    } catch {
+      // Un événement illisible reste : ce n'est pas à nous d'en décider ici.
+    }
+  }
+}
+
 export function removeOutboxEvent(id: string, contact: string) {
   db().runSync('DELETE FROM outbox WHERE id = ? AND contact = ?', id, contact);
 }

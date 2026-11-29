@@ -3,7 +3,8 @@ import { AppState } from 'react-native';
 import { showCoupleNotification } from '../chat/notifications';
 import { t } from '../i18n';
 import { log } from '../log';
-import { cycleForPartner, getCycle, mergeCycle, parseCycle } from './cycle';
+import { cycleForPartner, getCycle, mergeCycle, parseCycle, parseCycleWindow } from './cycle';
+import { windowedCycle } from './cycleWindow';
 import { notifyCycleChange, rescheduleCycleNotifications } from './cycleNotifications';
 import { getDates, mergeDates, parseDates } from './dates';
 import { getMoods, isMood, receiveMood } from './mood';
@@ -18,6 +19,8 @@ type Received = { contact: string; name: string; foreground: boolean };
 type SharedKind = {
   // Ce qui part, ajouté à l'événement ; null : rien à envoyer.
   fields: () => Record<string, unknown> | null;
+  // Une version plus petite de l'événement pour un push, si elle existe (null : il attend le direct).
+  forPush?: (event: Record<string, unknown>, size: (event: Record<string, unknown>) => number) => Record<string, unknown> | null;
   receive: (data: Record<string, unknown>, from: Received) => void;
 };
 
@@ -35,10 +38,18 @@ const KINDS: Record<string, SharedKind> = {
     fields: () => ({ cycle: cycleForPartner(getCycle()) }),
     receive: (data, { name, foreground }) => {
       const cycle = parseCycle(data.cycle);
-      const before = cycle ? mergeCycle(cycle) : null;
+      const before = cycle ? mergeCycle(cycle, parseCycleWindow(data.cycle)) : null;
       if (!cycle || !before) return;
-      if (!foreground) notifyCycleChange(name, before, cycle);
-      rescheduleCycleNotifications(name, cycle).catch((e) => log.warn('rappels du cycle', e));
+      // La copie gardée (une copie partielle a été complétée avec celle d'ici).
+      const after = getCycle();
+      if (!foreground) notifyCycleChange(name, before, after);
+      rescheduleCycleNotifications(name, after).catch((e) => log.warn('rappels du cycle', e));
+    },
+    // Trop gros pour un push : la fin de l'historique qui tient, avec ses bornes (voir cycleWindow.ts).
+    forPush: (event, size) => {
+      const cycle = event.cycle as Parameters<typeof windowedCycle>[0];
+      const copy = windowedCycle(cycle, (part) => size({ ...event, cycle: part }));
+      return copy ? { ...event, cycle: copy } : null;
     },
   },
   // Mon humeur : la sienne arrive, la plus récente gagne, avec une notification app fermée.
@@ -65,6 +76,12 @@ export const isSharedAction = (action: unknown): action is SharedAction => typeo
 export function sharedEvent(action: SharedAction): Record<string, unknown> | null {
   const fields = KINDS[action].fields();
   return fields ? { action, id: '', ...fields } : null;
+}
+
+// Une version de l'événement qui tient dans un push, si sa donnée sait se réduire ; null sinon.
+export function sharedEventForPush(event: Record<string, unknown>, size: (event: Record<string, unknown>) => number): Record<string, unknown> | null {
+  if (!isSharedAction(event.action)) return null;
+  return KINDS[event.action].forPush?.(event, size) ?? null;
 }
 
 // Un événement reçu de l'autre téléphone.

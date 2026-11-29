@@ -1,6 +1,6 @@
 {
-  "version": "1.1.13",
-  "versionCode": 15,
-  "summary": "- Les vocaux arrivent même sans connexion directe, quand l'autre a l'app fermée ou qu'on quitte l'app pendant l'envoi.\n- Répondre par un vocal garde la citation du message, comme un texte.\n- Une notification de message ne s'efface qu'en ouvrant sa conversation.\n- Chaque matin à 8 h : « Comment vas-tu aujourd'hui ? », et les humeurs repartent de zéro.",
+  "version": "1.1.14",
+  "versionCode": 16,
+  "summary": "- Le suivi du cycle se met bien à jour sur les deux téléphones, même quand l'autre a l'app fermée.",
   "pages": {}
 }

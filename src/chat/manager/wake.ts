@@ -9,7 +9,9 @@ import { offlineRoute } from '../packets';
 import { countsAsAttempt } from '../pending';
 import { noteAttempt, pushKeysFor, sealedText, sealSecure } from './secure';
 import { textPayload } from './payloads';
-import { WAKE_INTERVAL_MS } from './types';
+import { PROTOCOL_VERSION, WAKE_INTERVAL_MS } from './types';
+import { sharedEventForPush } from '../../couple/shared';
+import { PUSH_BODY_BUDGET } from '../../couple/cycleWindow';
 import { log } from '../../log';
 import { backgroundSleep } from '../../../modules/pear-native';
 import { eventNotifies } from '../pushPriority';
@@ -156,7 +158,10 @@ async function pushPending(core: ChatCore, contact: string, token: string) {
     // Vérifié avant de chiffrer : chaque chiffrement d'un événement consomme une clé du ratchet.
     if (core.pushed.has(event.id)) continue;
     if (sent >= MAX_PUSHES_PER_ROUND) return;
-    const body = JSON.parse(event.payload);
+    let body = JSON.parse(event.payload);
+    // Nébula : une donnée de couple trop grosse (le cycle) part réduite, mesurée avant de chiffrer.
+    const size = (part: Record<string, unknown>) => JSON.stringify({ v: PROTOCOL_VERSION, type: 'event', eventId: event.id, ...part }).length;
+    if (size(body) > PUSH_BODY_BUDGET) body = sharedEventForPush(body, size) ?? body;
     const payload = encodePushPayload(keys.tag, keys.key, sealSecure(core, contact, { type: 'event', eventId: event.id, ...body }));
     if (!payload) {
       // Trop gros pour un push : il partira en direct, sans être rechiffré à chaque tour.
