@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Nébula</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#14121c;color:#eee;font:16px system-ui,sans-serif;text-align:center}a{color:#c9b8ff;font-size:18px}</style>
+</head>
+<body>
+<!-- Nébula, « En écoute » : Spotify revient ici (HTTPS), la page renvoie vers l'app avec le code.
+     Rien n'est gardé : le code ne sert qu'avec le secret PKCE resté dans le téléphone. -->
+<p>Retour vers Nébula…<br><br><a id="open" href="nebula://spotify">Ouvrir Nébula</a></p>
+<script>
+  var query = new URLSearchParams(location.search);
+  var out = new URLSearchParams();
+  ['code', 'state', 'error'].forEach(function (name) {
+    var value = query.get(name) || '';
+    if (/^[A-Za-z0-9._~-]{1,1024}$/.test(value)) out.set(name, value);
+  });
+  var target = 'nebula://spotify?' + out.toString();
+  document.getElementById('open').href = target;
+  location.replace(target);
+</script>
+</body>
+</html>
