@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 1.1.16 (versionCode 18)
+
+### Résumé
+
+- Spotify : voyez ce que l'autre écoute en ce moment, ou son dernier morceau, sur l'accueil.
+
+### Détails
+
+#### Nouveautés
+
+- Profil → À vous deux → Spotify : chacun connecte son propre compte (connexion sécurisée, les accès restent dans le téléphone).
+- Accueil, « Aujourd'hui » : la ligne « En écoute » montre la pochette, le titre et l'artiste, avec « maintenant » ou l'heure d'écoute. Un appui ouvre le morceau dans Spotify.
+- Ouvrir Nébula demande à l'autre téléphone ce qu'il écoute, même app fermée : il relit Spotify et répond aussitôt, chiffré. Puis toutes les minutes tant que l'app est ouverte.
+
 ## 1.1.15 (versionCode 17)
 
 ### Résumé

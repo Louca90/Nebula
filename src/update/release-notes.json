@@ -1,6 +1,6 @@
 {
-  "version": "1.1.15",
-  "versionCode": 17,
-  "summary": "- Quand l'autre enregistre un vocal, une bulle avec un micro et une onde s'affiche, et « enregistre un vocal… » remplace « écrit… ».",
+  "version": "1.1.16",
+  "versionCode": 18,
+  "summary": "- Spotify : voyez ce que l'autre écoute en ce moment, ou son dernier morceau, sur l'accueil.",
   "pages": {}
 }
