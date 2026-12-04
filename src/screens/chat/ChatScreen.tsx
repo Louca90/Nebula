@@ -1,6 +1,6 @@
 import { ComponentRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { FlatList, Image, Keyboard, KeyboardAvoidingView, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { FlatList, Image, Keyboard, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Reanimated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { EASE } from '../../motion';
 import { BlurTargetView } from 'expo-blur';
 import { Backdrop } from '../../components/nebula';
@@ -24,7 +24,7 @@ import { showDialog } from '../../components/dialog';
 import { ContactPickerSheet } from '../../components/ContactPickerSheet';
 import { MediaPicker } from '../../components/MediaPicker';
 import { LilyMark } from '../../components/Lily';
-import { Screen, useInsets } from '../../components/ui';
+import { Screen } from '../../components/ui';
 import { bubblePalette, createStyles, fixed, motion, radius, spacing, useColors } from '../../theme';
 
 import { ChatHeader } from './components/ChatHeader';
@@ -124,7 +124,11 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const list = useRef<FlatList<Message>>(null);
   const [pulsing, setPulsing] = useState<{ id: string; token: number } | null>(null);
   const keyboardOpen = useKeyboardOpen();
-  const { top: topInset } = useInsets();
+  // Le clavier, suivi image par image sur le fil de l'interface : la conversation et la saisie (avec la
+  // carte de réponse) montent exactement avec lui, sans attendre les événements JS du clavier (avant,
+  // KeyboardAvoidingView se recalculait en JS et la carte de réponse sautait pendant l'ouverture).
+  const keyboard = useAnimatedKeyboard({ isStatusBarTranslucentAndroid: true, isNavigationBarTranslucentAndroid: true });
+  const keyboardPad = useAnimatedStyle(() => ({ paddingBottom: keyboard.height.get() }));
   const version = useSyncExternalStore(chat.subscribe, chat.getVersion);
   // Pas de saisie si l'on ne peut pas écrire : demande pas encore acceptée, contact qui nous a supprimé
   // ou bloqué, ou contact que l'on a bloqué.
@@ -387,6 +391,9 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   // Le haut de la barre de saisie (bas de la liste), pour poser le fond noir derrière elle.
   const [composerTop, setComposerTop] = useState<number | null>(null);
   const focusComposer = () => {
+    // Clavier déjà ouvert sur la saisie : rien à refaire (le fermer puis le rouvrir faisait sauter la
+    // carte de réponse pendant son ouverture).
+    if (Keyboard.isVisible() && input.current?.isFocused()) return;
     input.current?.blur();
     setTimeout(() => input.current?.focus(), 80);
   };
@@ -654,8 +661,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
         {/* Nébula : sans photo de fond, le fond à grain choisi dans le Profil ; Soie en mode éphémère. */}
         {wallpaper ? <Image source={{ uri: wallpaper }} style={styles.wallpaper} resizeMode="cover" /> : <Backdrop kind={ephemeral ? 'soie' : chatBackdrop} />}
         <ChatHeader contactKey={contactKey} name={name} onBack={onBack} onInfo={onInfo} onSearch={() => setSearching(true)} onMenu={() => setMenuOpen(true)} ephemeral={ephemeral} onEphemeral={chooseEphemeral} dimmed={attachOpen} onUndim={() => setAttachOpen(false)} />
-        {/* Le décalage compense la barre d'état, placée au-dessus de la zone floutée. */}
-        <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={topInset} style={styles.flex}>
+        <Reanimated.View style={[styles.flex, keyboardPad]}>
           {composerTop !== null && <ComposerShade top={composerTop} />}
           <View ref={listArea} collapsable={false} style={styles.flex} onLayout={(event) => setComposerTop(event.nativeEvent.layout.y + event.nativeEvent.layout.height)}>
           {palettes.hasWallpaper && <ComposerFade />}
@@ -811,7 +817,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
               onSend={send}
               onSchedule={() => draft.trim() && setScheduling(true)}
               input={input}
-              keyboardOpen={keyboardOpen}
+              keyboardHeight={keyboard.height}
               attachOpen={attachOpen}
               onToggleAttach={() => {
                 // Le « + » ferme le clavier : le menu Joindre prend sa place au lieu de s'empiler dessus.
@@ -859,7 +865,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
             />
             </>
           )}
-        </KeyboardAvoidingView>
+        </Reanimated.View>
       </BlurTargetView>
       {selection && (
         <MessageSelection
