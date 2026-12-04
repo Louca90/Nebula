@@ -3,7 +3,7 @@ import { LayoutChangeEvent, Pressable, ScrollView, Text, View } from 'react-nati
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { ArrowLeft } from 'lucide-react-native';
 
-import { getContactProfile, getMediaMessages } from '../chat/database';
+import { getMediaMessages } from '../chat/database';
 import { haptics } from '../haptics';
 import { IconButton, useInsets } from '../components/ui';
 import { t } from '../i18n';
@@ -11,6 +11,7 @@ import { enterUp, timing } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { ContactMedia } from './contact/ContactMedia';
+import { getDisplayName } from '../chat/displayName';
 
 // Planche « Elvira · Médias et visionneuse » : les photos, vidéos et fichiers échangés, sur fond noir, un
 // sélecteur à trois onglets dont la pastille glisse, puis la grille. Une photo touchée s'agrandit depuis
@@ -58,7 +59,7 @@ export function MediaScreen({ contact, onBack }: { contact: Contact; onBack: () 
   const { top } = useInsets();
   const [messages] = useState(() => getMediaMessages(contact.publicKey));
   const [tab, setTab] = useState<Tab>('photos');
-  const name = getContactProfile(contact.publicKey).name ?? contact.name;
+  const name = getDisplayName(contact.publicKey, contact.name);
   const shown = messages.filter((message) => (tab === 'photos' ? message.kind === 'image' : tab === 'videos' ? message.kind === 'video' : message.kind === 'file'));
   return (
     <View style={[styles.screen, { paddingTop: top }]}>

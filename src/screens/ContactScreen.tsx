@@ -208,7 +208,6 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
               {online && <Reanimated.View entering={popIn()} exiting={popOut()} style={styles.onlineDot} />}
             </Reanimated.View>
             <Text style={styles.name} numberOfLines={1}>{initialName}</Text>
-            {profile.name && profile.name !== initialName && <Text style={styles.chosenName} numberOfLines={1}>{profile.name}</Text>}
             <Reanimated.Text key={presence} entering={enterUp(0)} style={[styles.presence, online && styles.presenceOnline]} numberOfLines={1}>
               {presence}
             </Reanimated.Text>
@@ -296,10 +295,6 @@ const useStyles = createStyles((colors) => ({
     fontWeight: '700',
     letterSpacing: -0.4,
     color: colors.text,
-  },
-  chosenName: {
-    fontSize: 14,
-    color: colors.textMuted,
   },
   presence: {
     fontSize: 13,

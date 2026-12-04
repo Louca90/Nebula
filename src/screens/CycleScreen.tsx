@@ -7,7 +7,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { ArrowLeft, ChevronLeft, ChevronRight, Droplet, Minus, Pill, Plus } from 'lucide-react-native';
 
 import { chat } from '../chat/manager';
-import { acceptedPairingFrom, getContactProfile } from '../chat/database';
+import { acceptedPairingFrom } from '../chat/database';
 import { addMedDose, cycleOwner, cycleStats, CycleData, cycleSummary, deleteMedDose, deletePeriod, endPeriod, PainLevel, setCycleOwner, setCycleSettings, setPain, startPeriod, useCycle } from '../couple/cycle';
 import { DAY_MS, dayInfo, dayKey, dayStart, MAX_CYCLE, MIN_CYCLE, Phase, sortedPeriods } from '../couple/cycleMath';
 import { painLabel } from '../couple/cycleNotifications';
@@ -25,6 +25,7 @@ import { enterUp, timing } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { MonthPicker } from './DatesScreen';
+import { getDisplayName } from '../chat/displayName';
 
 // Nébula : le suivi du cycle (carte « Cycle » de l'onglet Nous), sur le modèle de la planche « Nos dates » :
 // un anneau en haut (le jour du cycle), puis des listes sur fond de surface. Elle note ses règles (même
@@ -412,7 +413,7 @@ export function CycleScreen({ partner, onBack }: Props) {
   const data = useCycle();
   const [now] = useState(() => Date.now());
   const [sheet, setSheet] = useState<'start' | 'end' | null>(null);
-  const name = partner ? (getContactProfile(partner.publicKey).name ?? partner.name) : '';
+  const name = partner ? getDisplayName(partner.publicKey, partner.name) : '';
   const summary = cycleSummary(data, now);
   // Lui voit son cycle à elle sans le modifier. Tant que rien n'est noté, le téléphone qui a accepté la
   // liaison (le sien) propose de noter ; l'autre attend, sans bouton.

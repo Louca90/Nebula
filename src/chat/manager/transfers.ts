@@ -49,6 +49,7 @@ import {
 } from './types';
 import { wakeIfNeeded } from './wake';
 import { log } from '../../log';
+import { getDisplayName } from '../displayName';
 
 export async function sendFile(core: ChatCore, contact: string, file: PickedFile) {
   const id = to_base64(randombytes_buf(FILE_ID_BYTES));
@@ -120,7 +121,7 @@ export function setProgress(core: ChatCore, id: string, value: number) {
     const incoming = core.incomingFiles.get(id);
     const kind = incoming ? getMessage(id, incoming.contact)?.kind : undefined;
     if (incoming && kind !== 'avatar' && kind !== 'wallpaper' && AppState.currentState !== 'active') {
-      showFileProgress(id, core.names.get(incoming.contact) ?? 'Nébula', value);
+      showFileProgress(id, getDisplayName(incoming.contact, core.names.get(incoming.contact) ?? 'Nébula'), value);
     }
   }
 }

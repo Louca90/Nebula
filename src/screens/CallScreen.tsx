@@ -21,6 +21,7 @@ import { addPipListener } from '../../modules/pear-native';
 import { PearChronometer, PearVideoView } from '../../modules/pear-native/video';
 import { SnapDraggable } from './call/SnapDraggable';
 import { ZoomableShare } from './call/ZoomableShare';
+import { getDisplayName } from '../chat/displayName';
 
 // L'écran d'un appel (vague 5), par-dessus tout le reste, même l'écran de verrouillage de Pear.
 // Audio : fond blanc, photo du contact au centre avec un anneau qui respire tant que ça sonne.
@@ -70,7 +71,7 @@ export function CallLayer({ nameOf }: { nameOf: (contact: string) => string }) {
   const full = !!call && (!minimized || forceFull);
   useBackInterceptor(full && call?.phase !== 'incoming', () => setMinimized(true));
   if (!call) return null;
-  const name = getContactProfile(call.contact).name ?? nameOf(call.contact);
+  const name = getDisplayName(call.contact, nameOf(call.contact));
   // Fenêtre flottante : seulement l'image du contact (ou la nôtre), ou sa photo, son nom et la durée.
   if (pip) return <CallPip call={call} name={name} />;
   return full ? (

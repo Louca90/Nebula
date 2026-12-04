@@ -7,6 +7,7 @@ import { t } from '../../i18n';
 
 import { ChatCore } from './core';
 import { log } from '../../log';
+import { getDisplayName } from '../displayName';
 
 // Remet à jour la notification de la conversation : les messages non lus, et nos réponses envoyées
 // depuis la notification après le premier d'entre eux.
@@ -18,7 +19,7 @@ export function notifyMessage(core: ChatCore, contact: string, since?: number) {
   const lastReceived = [...messages].reverse().find((message) => message.mine === 0);
   if (!lastReceived || muted.includes(lastReceived.kind)) return;
   const visible = messages.filter((message) => !muted.includes(message.kind));
-  const name = core.names.get(contact) ?? 'Nébula';
+  const name = getDisplayName(contact, core.names.get(contact) ?? 'Nébula');
   const lines = visible.map((message) => ({ text: describeMessage(message), at: message.created_at, mine: message.mine === 1 }));
   // Une photo ou une vidéo reçue en dernier : « {nom} vous a envoyé une photo », les médias à la suite en une seule ligne.
   const run = trailingMediaRun(visible, visible.lastIndexOf(lastReceived));

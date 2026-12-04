@@ -6,6 +6,7 @@
 
 - Notification d'un message : l'action « Marquer comme lu » devient « Liker » (cœur sur le dernier message reçu, puis la conversation est lue).
 - Conversation : le bouton « + » ferme le clavier avant d'ouvrir le menu Joindre.
+- Noms : partout (conversation, notifications, profil, j'aime, appels, Nous, cycle, médias) seul le pseudo donné au contact s'affiche, jamais le nom qu'il s'est choisi. Helper centralisé `getDisplayName()` (src/chat/displayName.ts).
 
 ## 1.1.16 (versionCode 18)
 
