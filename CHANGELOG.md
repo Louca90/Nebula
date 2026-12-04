@@ -19,6 +19,7 @@
 - Réglages → Confidentialité → « Flouter les médias récents » (gardé sur le téléphone) : sur Nous, les miniatures des médias partagés sont floutées. Le flou ne part qu'en ouvrant un média (celui-là) ou en affichant toute la galerie, et revient quand l'app passe en arrière-plan.
 - Réception d'une photo ou d'une vidéo : plus de bulle autour, seulement la couverture floutée et l'icône du média, en fondu une fois chargée. La mini-preview floue (32 px, déjà envoyée dans l'annonce du fichier, avant les paquets) déclenche maintenant la notification dès son arrivée, et la notification l'affiche en grand (floutée) ; pas de seconde notification à la fin du fichier. Le format du protocole ne change pas.
 - Conversation : la carte de réponse et la saisie montent avec le clavier image par image (useAnimatedKeyboard sur le fil de l'interface, plus de KeyboardAvoidingView), la carte mesure sa hauteur sans nouveau rendu et ne saute plus ; répondre avec le clavier déjà ouvert ne le referme plus.
+- Conversation : un message envoyé part du champ de saisie (bord droit et bas alignés) et glisse jusqu'à sa place dans le fil en 420 ms, sur le fil de l'interface, en grossissant de 92 % à 100 % ; repli sur l'entrée habituelle si le fil est défilé loin du bas, respect du réglage « réduire les animations ».
 
 ## 1.1.16 (versionCode 18)
 

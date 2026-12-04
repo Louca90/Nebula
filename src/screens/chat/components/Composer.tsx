@@ -1,4 +1,4 @@
-import { ComponentRef, RefObject, useEffect, useMemo, useState } from 'react';
+import { ComponentRef, RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { findNodeHandle, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Reanimated, { SharedValue, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { EASE } from '../../../motion';
@@ -14,6 +14,7 @@ import { createStyles, fixed, radius, spacing, useColors } from '../../../theme'
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { useChatStyles } from '../styles';
 import { ComposerModeCard } from './ComposerModeCard';
+import { setSendOrigin } from '../sendOrigin';
 import { RecordingRow } from './RecordingRow';
 import { AttachButton, AttachScrim, AttachSheet } from './AttachMenu';
 import { PickedFile } from '../../../chat/manager';
@@ -83,6 +84,7 @@ export function Composer({
   const colors = useColors();
   const bottom = useNavigationBarHeight();
   const voice = useVoiceRecorder(onVoiceRecorded, onVoiceTooShort);
+  const inputBox = useRef<ComponentRef<typeof View>>(null);
   // Les icônes jouent leur geste : l'avion part à chaque envoi, les ondes s'allument quand le micro est tenu.
   const [sent, setSent] = useState(0);
   const [holds, setHolds] = useState(0);
@@ -127,7 +129,7 @@ export function Composer({
         {(
           <Reanimated.View style={[styles.field, fieldStyle]} pointerEvents={voice.phase === 'idle' ? 'auto' : 'none'}>
             <AttachButton open={attachOpen} onToggle={onToggleAttach} />
-            <View style={styles.inputBox}>
+            <View ref={inputBox} collapsable={false} style={styles.inputBox}>
             <TextInput
               ref={input}
               onLayout={() => {
@@ -160,6 +162,8 @@ export function Composer({
         ) : (draft.trim() || editing) ? (
           <IconButton
             onPress={() => {
+              // La bulle du message partira du champ de saisie (pas pour une modification).
+              if (!editing) inputBox.current?.measureInWindow((x, y, width, height) => setSendOrigin({ x, y, width, height }));
               setSent((count) => count + 1);
               onSend();
             }}
