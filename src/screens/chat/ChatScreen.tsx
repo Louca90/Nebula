@@ -42,7 +42,7 @@ import { PullPear, PullView } from '../../components/pull';
 import { Composer } from './components/Composer';
 import { AttachScrim } from './components/AttachMenu';
 import { ComposerFade } from './components/ComposerFade';
-import { MediaViewer, Viewing } from './components/MediaViewer';
+import { browsable, MediaViewer, Viewing } from './components/MediaViewer';
 import { Bubble, markMessagesShown } from './components/MessageBubble';
 import { canFold, MessageSelection, metaRoomFor, selectionLayout } from './components/MessageSelection';
 import { NewMessagesButton } from './components/NewMessagesButton';
@@ -561,6 +561,13 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     return media;
   };
 
+  // Un autre média de l'album, rejoint dans la visionneuse (préparé comme au toucher).
+  const loadSibling = (message: Message) => {
+    const media = prepareMedia(message);
+    if (!media) return Promise.reject(new Error(t('chat.mediaIntrouvable')));
+    return media.finally(() => prepared.delete(message.id));
+  };
+
   const openFile = async (message: Message, rect: Rect) => {
     if (message.kind !== 'file') {
       // Une photo ou une vidéo s'ouvre dès l'appui, sans attendre : on la like avec un appui long (réactions).
@@ -573,7 +580,11 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
         prepared.delete(message.id);
         // Elle compte comme vue dès qu'elle s'affiche ; le fichier part à la fermeture de la visionneuse.
         if (message.view_once) chat.openOnce(contactKey, message.id);
-        setViewing({ message, rect, ...media });
+        // Plusieurs photos envoyées d'un coup (album) : on passe de l'une à l'autre en glissant.
+        const index = messages.findIndex(({ id }) => id === message.id);
+        const album = !message.view_once && index >= 0 ? albumAt(messages, index) : null;
+        const items = album?.members.filter(browsable);
+        setViewing({ message, rect, ...media, ...(items && items.length > 1 ? { items, load: loadSibling } : {}) });
       } catch (e) {
         showDialog(t('chat.ouvertureImpossible'), String(e));
       }

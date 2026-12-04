@@ -14,6 +14,7 @@
 - Spotify : quand l'autre écoute en ce moment, de petites barres d'égaliseur bougent à côté de son statut (Nous) et sur la carte de lecture. Sa fiche (appui sur sa photo) commence par une carte « En ce moment » : sa position partagée (mini-carte, ville, heure) et la preview de ce qu'il écoute (pochette, titre, artiste).
 - Calendrier du cycle : en tournant la page, l'ancien mois ne réapparaît plus un instant. Chaque mois garde sa place et sa vue sur le ruban (clé stable, aucun recentrage), la page avance côté interface dans la même image, et deux mois sont pré-dessinés de chaque côté.
 - Fonds : six nouveaux fonds à grain (Nuit, Rose, Lagune, Braise, Brume, Éclipse, générés par scripts/render-extra-backgrounds.mjs), au choix dans Profil → Fond des conversations (défilement horizontal). Réglages → Apparence → Fond des pages : un choix pour toutes les pages, puis un réglage par page (Nous, Conversations, Pense à toi, dates, cycle, médias, fiche, appel, verrouillage, demandes, profil, réglages) qui l'emporte ; « Par défaut » garde le fond d'origine.
+- Visionneuse : plusieurs photos ou vidéos envoyées d'un coup (album) se parcourent en glissant à gauche ou à droite, avec un compteur « 2 / 5 ». Pareil dans la galerie des médias, sur toute la grille.
 
 ## 1.1.16 (versionCode 18)
 
