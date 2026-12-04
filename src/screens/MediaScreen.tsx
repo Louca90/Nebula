@@ -12,6 +12,7 @@ import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { ContactMedia } from './contact/ContactMedia';
 import { getDisplayName } from '../chat/displayName';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 // Planche « Elvira · Médias et visionneuse » : les photos, vidéos et fichiers échangés, sur fond noir, un
 // sélecteur à trois onglets dont la pastille glisse, puis la grille. Une photo touchée s'agrandit depuis
@@ -63,6 +64,7 @@ export function MediaScreen({ contact, onBack }: { contact: Contact; onBack: () 
   const shown = messages.filter((message) => (tab === 'photos' ? message.kind === 'image' : tab === 'videos' ? message.kind === 'video' : message.kind === 'file'));
   return (
     <View style={[styles.screen, { paddingTop: top }]}>
+      <PageBackdrop page="medias" />
       <View style={styles.header}>
         <IconButton onPress={onBack} label={t('commun.retour')}>
           <ArrowLeft size={22} color={colors.text} strokeWidth={1.8} />

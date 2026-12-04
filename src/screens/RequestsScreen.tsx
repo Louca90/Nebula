@@ -11,7 +11,7 @@ import { Header, Screen } from '../components/ui';
 import { deriveSharedSecret, getVerificationCode, Identity } from '../crypto/pairing';
 import { t } from '../i18n';
 import { createStyles, radius, spacing, useColors, fixed } from '../theme';
-import { Backdrop } from '../components/nebula';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 const ENTER_MS = 260;
 const LEAVE_MS = 200;
@@ -138,7 +138,7 @@ export function RequestsScreen({ identity, onBack, onAccept }: Props) {
   return (
     <Screen>
       {/* Nébula : le fond Améthyste à grain de la planche « Bienvenue et liaison ». */}
-      <Backdrop kind="amethyste" />
+      <PageBackdrop page="demandes" />
       <Header title={t('demandes.titre')} onBack={onBack} />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         {requests.length === 0 ? (

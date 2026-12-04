@@ -7,6 +7,8 @@ import { appVersionCode, appVersionName, authenticate } from '../../../modules/p
 import { getSetting, setSetting } from '../../chat/database';
 import { linkPreviewsEnabled, setLinkPreviewsEnabled } from '../../chat/linkPreview';
 import { BackupSheet } from '../../components/BackupSheet';
+import { PageBackdropSettings } from '../../components/BackdropPicker';
+import { PageBackdrop } from '../../components/PageBackdrop';
 import { screenshotsAllowed, setScreenshotsAllowed } from '../../secureScreen';
 import { showDialog } from '../../components/dialog';
 import { LanguageSheet } from '../../components/LanguageSheet';
@@ -35,6 +37,7 @@ function Page({ title, onBack, children }: { title: string; onBack: () => void; 
   const styles = useStyles();
   return (
     <Screen>
+      <PageBackdrop page="reglages" />
       <Header title={title} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
     </Screen>
@@ -129,6 +132,9 @@ export function AppearancePage({ onBack }: { onBack: () => void }) {
             onPress={() => setLanguageOpen(true)}
           />
         </SettingsGroup>
+      </Block>
+      <Block index={4}>
+        <PageBackdropSettings />
       </Block>
       {languageOpen && <LanguageSheet onClose={() => setLanguageOpen(false)} />}
     </Page>

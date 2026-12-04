@@ -7,8 +7,8 @@ import { authenticate } from '../../modules/pear-native';
 import { haptics } from '../haptics';
 import { t } from '../i18n';
 import { Lily } from './Lily';
-import { Backdrop } from './nebula';
 import { createStyles, fixed, useColors } from '../theme';
+import { PageBackdrop } from './PageBackdrop';
 
 // Planche « Nébula · Verrou » : le lys fermé, et la nouvelle empreinte (des arcs réguliers et
 // symétriques, tracés du centre vers le bord). Reconnue : les arcs passent en lilas et le lys s'ouvre.
@@ -94,7 +94,7 @@ export function LockScreen({ onUnlock, waiting = false }: { onUnlock: () => void
   const hint = state === 'scan' ? t('verrou.garde') : state === 'bad' ? t('verrou.echec') : state === 'ok' ? '' : t('verrou.poser');
   return (
     <View style={[StyleSheet.absoluteFill, styles.root]}>
-      <Backdrop kind="horizon" />
+      <PageBackdrop page="verrouillage" />
       <View style={styles.top}>
         <Lily size={58} color={colors.text} open={open} />
         <Text style={styles.title}>{title}</Text>

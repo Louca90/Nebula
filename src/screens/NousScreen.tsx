@@ -21,7 +21,7 @@ import type { PairMode } from '../components/PairSheet';
 import { useMediaPreview } from '../chat/media';
 import { useBottomBarSpace } from '../components/BottomBar';
 import { Lily } from '../components/Lily';
-import { Backdrop, Card, GrainButton } from '../components/nebula';
+import { Card, GrainButton } from '../components/nebula';
 import { OnlineRing, useRingArrival } from '../components/OnlineRing';
 import { Avatar, useInsets } from '../components/ui';
 import { dateLocale, t } from '../i18n';
@@ -33,6 +33,7 @@ import { daysUntil, useNextDate } from '../couple/dates';
 import { useThoughtsToday } from '../couple/thoughts';
 import { BackgroundCard } from './nous/BackgroundCard';
 import { getDisplayName } from '../chat/displayName';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 // Onglet Nous : la planche « Elvira · Accueil ». Sa photo, son état, la conversation, Pense à toi,
 // le compte à rebours et les médias partagés, sur le fond Horizon.
@@ -168,7 +169,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   if (!partner || partner.pending) {
     return (
       <View style={styles.screen}>
-        <Backdrop kind="horizon" />
+        <PageBackdrop page="nous" />
         {header}
         <PairInvite pending={!!partner?.pending} request={getPendingRequests()[0] ?? null} onPair={onPair} onRequests={onRequests} />
       </View>
@@ -210,7 +211,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
 
   return (
     <View style={styles.screen}>
-      <Backdrop kind="horizon" />
+      <PageBackdrop page="nous" />
       <ScrollView contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
         {header}
 

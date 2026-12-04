@@ -26,6 +26,7 @@ import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { MonthPicker } from './DatesScreen';
 import { getDisplayName } from '../chat/displayName';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 // Nébula : le suivi du cycle (carte « Cycle » de l'onglet Nous), sur le modèle de la planche « Nos dates » :
 // un anneau en haut (le jour du cycle), puis des listes sur fond de surface. Elle note ses règles (même
@@ -475,6 +476,7 @@ export function CycleScreen({ partner, onBack }: Props) {
 
   return (
     <View style={[styles.screen, { paddingTop: top }]}>
+      <PageBackdrop page="cycle" />
       <View style={styles.header}>
         <IconButton onPress={onBack} label={t('commun.retour')}>
           <ArrowLeft size={22} color={colors.text} strokeWidth={1.8} />

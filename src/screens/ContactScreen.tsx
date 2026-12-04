@@ -16,8 +16,8 @@ import { PartnerNowCard } from './contact/PartnerNowCard';
 import { ROUTE } from './chat/constants';
 import { ephemeralLabel } from './chat/format';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
-import { Backdrop } from '../components/nebula';
 import { t, TextKey } from '../i18n';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 type Props = {
   initialName: string;
@@ -197,7 +197,7 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
   return (
     <Screen>
       {/* Nébula : son profil sur le fond Horizon à grain des planches. */}
-      <Backdrop kind="horizon" />
+      <PageBackdrop page="contact" />
       <Header title="" onBack={onBack} />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">

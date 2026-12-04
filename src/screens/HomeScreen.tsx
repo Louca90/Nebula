@@ -42,6 +42,7 @@ import { usePullRefresh } from './home/usePullRefresh';
 import { PullPear, PullView } from '../components/pull';
 import { matchesSearch, previewFor, relativeTime, ringDelay } from './home/listFormat';
 import { popIn, popOut, reflow, timing } from '../motion';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 type Props = {
   contacts: Contact[];
@@ -316,6 +317,8 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
   if (contacts.length === 0) {
     return (
       <Screen>
+      <PageBackdrop page="accueil" />
+        <PageBackdrop page="accueil" />
         <Header title={title} avatar={logo} action={profileButton} />
         <View style={styles.empty}>
           <View style={styles.emptyPear}>

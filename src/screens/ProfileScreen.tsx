@@ -22,6 +22,7 @@ import { DURATION, enterUp, timing } from '../motion';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
 import { BackdropPicker } from '../components/BackdropPicker';
 import { t } from '../i18n';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 const AVATAR = 72;
 // Les blocs de la page arrivent l'un après l'autre à l'ouverture.
@@ -124,6 +125,7 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
 
   return (
     <Screen>
+      <PageBackdrop page="profil" />
       <Header title={t('profil.titre')} />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: barSpace + spacing.lg }]} keyboardShouldPersistTaps="handled">

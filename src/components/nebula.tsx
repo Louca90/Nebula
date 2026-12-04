@@ -14,6 +14,13 @@ const BACKDROPS = {
   amethyste: require('../../assets/backgrounds/amethyste.webp'),
   soie: require('../../assets/backgrounds/soie.webp'),
   aube: require('../../assets/backgrounds/aube.webp'),
+  // Fonds ajoutés (scripts/render-extra-backgrounds.mjs), même recette que ceux des planches.
+  nuit: require('../../assets/backgrounds/nuit.webp'),
+  rose: require('../../assets/backgrounds/rose.webp'),
+  lagune: require('../../assets/backgrounds/lagune.webp'),
+  braise: require('../../assets/backgrounds/braise.webp'),
+  brume: require('../../assets/backgrounds/brume.webp'),
+  eclipse: require('../../assets/backgrounds/eclipse.webp'),
 };
 export type BackdropKind = keyof typeof BACKDROPS;
 const GRAIN = require('../../assets/backgrounds/grain.webp');

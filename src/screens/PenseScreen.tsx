@@ -15,6 +15,7 @@ import { DURATION, timing } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { getDisplayName } from '../chat/displayName';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 // Planche « Pense à toi et pouce contre pouce » : un appui sur le lys envoie une pensée (une vibration
 // douce chez l'autre) ; en bas, les deux pouces posés en même temps font vibrer les deux téléphones.
@@ -135,6 +136,7 @@ export function PenseScreen({ contact, onBack }: Props) {
 
   return (
     <View style={[styles.screen, { paddingTop: top }]}>
+      <PageBackdrop page="pense" />
       <View style={styles.header}>
         <IconButton onPress={onBack} label={t('commun.retour')}>
           <ArrowLeft size={22} color={colors.text} strokeWidth={1.8} />
