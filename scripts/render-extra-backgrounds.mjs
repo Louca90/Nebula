@@ -5,6 +5,8 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Playwright n'est pas une dépendance du projet : à installer à part le jour où l'on régénère les fonds.
+// eslint-disable-next-line import/no-unresolved
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 
