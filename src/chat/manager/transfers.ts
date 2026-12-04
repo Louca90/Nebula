@@ -30,7 +30,7 @@ import { clearFileProgress, showFilePaused, showFileProgress } from '../notifica
 
 import { ChatCore } from './core';
 import { replyToOf } from './payloads';
-import { notifyMessage } from './notify';
+import { hasPreview, notifyMessage } from './notify';
 import { flush } from './outbox';
 import {
   CHUNK_INDEX_BYTES,
@@ -234,6 +234,10 @@ export function receiveFileOffer(core: ChatCore, contact: string, data: Payload)
       core.notify();
       return;
     }
+    // Photo ou vidéo avec sa mini-preview floue (arrivée dans l'annonce, avant les paquets) : la
+    // notification part tout de suite et la montre, sans attendre la fin du fichier.
+    const announced = getMessage(data.id, contact);
+    if (announced && hasPreview(announced) && AppState.currentState !== 'active') notifyMessage(core, contact, announced.created_at);
   } else if (existing.file_size !== size) {
     // L'expéditeur a corrigé la taille annoncée : on attend la vraie.
     setFileSize(data.id, contact, size);
@@ -367,7 +371,8 @@ function finishFile(core: ChatCore, contact: string, id: string, incoming: Incom
     setContactProfileField(contact, 'photo_uri', message.file_uri);
     deleteOldAvatars(contact, 0, id);
   }
-  if (!foreground && message && message.kind !== 'avatar') notifyMessage(core, contact);
+  // Déjà notifiée à l'arrivée de sa mini-preview : pas une seconde fois (ni un second son).
+  if (!foreground && message && message.kind !== 'avatar' && !hasPreview(message)) notifyMessage(core, contact);
   core.notify();
 }
 

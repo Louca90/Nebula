@@ -24,7 +24,7 @@ import { decideOffer } from '../limits';
 import { encodeMeta, parseMeta, sanitizeMeta } from '../meta';
 
 import { ChatCore } from './core';
-import { notifyMessage } from './notify';
+import { hasPreview, notifyMessage } from './notify';
 import { sendEvent } from './outbox';
 import { fileExtras, replyToOf, textPayload } from './payloads';
 import { noteAttempt } from './secure';
@@ -223,7 +223,12 @@ export function receiveRelayOffer(core: ChatCore, contact: string, data: Payload
   addRelayIncoming({ file_id: relay, contact, message_id: id, size });
   // Suivi par le réveil en arrière-plan : la tâche du push attend la fin du téléchargement. Sans ça,
   // Android rendormait l'app au milieu et le vocal restait « en réception » jusqu'à la réouverture.
-  if (auto) core.track(downloadRelayFile(core, contact, id).catch((e) => log.warn('réception par le relais', e)));
+  if (auto) {
+    core.track(downloadRelayFile(core, contact, id).catch((e) => log.warn('réception par le relais', e)));
+    // Sa mini-preview est déjà là : la notification la montre sans attendre le téléchargement.
+    const announced = getMessage(id, contact);
+    if (announced && hasPreview(announced) && AppState.currentState !== 'active') notifyMessage(core, contact, announced.created_at);
+  }
   // Un fichier proposé ne compte pas comme « non lu » : sans sa date, la notification ne partait pas.
   else if (AppState.currentState !== 'active') notifyMessage(core, contact, getMessage(id, contact)?.created_at);
   core.notify();
@@ -271,6 +276,7 @@ export async function downloadRelayFile(core: ChatCore, contact: string, id: str
   const peer = core.links.get(contact)?.peer;
   if (peer?.isOpen()) peer.send({ type: 'ack', id });
   else queuePushAck(core, contact, { id });
-  if (!foreground) notifyMessage(core, contact);
+  const done = getMessage(id, contact);
+  if (!foreground && !(done && hasPreview(done))) notifyMessage(core, contact);
   core.notify();
 }

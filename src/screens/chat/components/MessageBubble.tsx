@@ -23,7 +23,7 @@ import { LIKE, LONG_PRESS_MS, MEDIA_WIDTH, SWIPE_REPLY, SWIPE_START, TEXT_LINE_H
 
 // Largeur de l'icône de réponse (18) et de son souffle, pour la poser juste avant la ligne qui glisse.
 const SWIPE_ICON = 26;
-import { emojiOnly, isBareMedia, isMediaDeleted } from '../format';
+import { emojiOnly, isArrivingCover, isBareMedia, isMediaDeleted } from '../format';
 import { LikeBurst, useReactionAppear } from '../../../components/LikeAnimation';
 import { useDoubleTap } from '../hooks/useDoubleTap';
 import { useSwipeReply } from '../hooks/useSwipeReply';
@@ -148,7 +148,7 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
   const mine = message.mine === 1;
   // Une citation ou un transfert gardent la bulle : l'emoji seul n'y est pas mis en grand.
   const emojis = message.kind === 'text' && !message.reply_to && message.forwarded !== 1 ? emojiOnly(message.text) : 0;
-  const bare = !!album || isBareMedia(message) || emojis > 0;
+  const bare = !!album || isBareMedia(message) || isArrivingCover(message) || emojis > 0;
   // Message éphémère : bulle vide cernée de pointillés, pour le distinguer de ceux qui restent.
   const fleeting = message.expires_at ? ephemeralBubble(mine ? palettes.mine : palettes.theirs, colors) : null;
   const palette = fleeting ?? (mine ? palettes.mine : palettes.theirs);
