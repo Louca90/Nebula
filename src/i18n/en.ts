@@ -1380,6 +1380,10 @@ export const en: Dictionary = {
     titre: 'Distance',
     entreVous: 'between you two',
   },
+  flouMedias: {
+    titre: 'Blur recent media',
+    aide: 'On Us, thumbnails stay blurred until you open a media or the whole gallery',
+  },
   captures: {
     groupe: 'Screen',
     titre: 'Allow screenshots',

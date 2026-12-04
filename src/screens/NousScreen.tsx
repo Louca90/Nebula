@@ -1,5 +1,5 @@
 import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useSharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -11,7 +11,7 @@ import { cycleOwner, cycleSummary, useCycle } from '../couple/cycle';
 import { MoodId, MOODS, useMoods } from '../couple/mood';
 import { lastMoodReset, moodSheetRequests, subscribeMoodSheet, takeMoodSheetRequest } from '../couple/moodAsk';
 import { MoodIcon } from '../components/MoodIcon';
-import { Camera, ChevronRight, Droplet, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
+import { Camera, ChevronRight, Droplet, EyeOff, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
 import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
 import { Equalizer } from '../components/Equalizer';
 import { Sheet } from '../components/Sheet';
@@ -34,6 +34,7 @@ import { useThoughtsToday } from '../couple/thoughts';
 import { BackgroundCard } from './nous/BackgroundCard';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
+import { useRecentBlur } from '../chat/recentBlur';
 import { loadViewerMedia, MediaViewer, Viewing } from './chat/components/MediaViewer';
 
 // Onglet Nous : la planche « Elvira · Accueil ». Sa photo, son état, la conversation, Pense à toi,
@@ -73,15 +74,21 @@ function StaticLily({ size, color }: { size: number; color: string }) {
   return <Lily size={size} color={color} open={open} />;
 }
 
-// Une miniature de la carte des médias partagés. Un appui ouvre ce média, mesuré pour s'agrandir depuis sa place.
-function MediaTile({ message, onPress, index }: { message: Message; onPress: (view: ViewRef | null) => void; index: number }) {
+// Une miniature de la carte des médias partagés. blurred : « Flouter les médias récents » (le flou part
+// en ouvrant ce média ou toute la galerie). Un appui ouvre ce média, mesuré pour s'agrandir depuis sa place.
+function MediaTile({ message, onPress, index, blurred }: { message: Message; onPress: (view: ViewRef | null) => void; index: number; blurred: boolean }) {
   const styles = useStyles();
   const poster = useMediaPreview(message);
   const view = useRef<ViewRef>(null);
   return (
     <Reanimated.View entering={enterUp(8, 260, index * 30)} style={styles.tileWrap}>
       <Pressable ref={view} onPress={() => onPress(view.current)} style={styles.tile} accessibilityRole="button" accessibilityLabel={describeMessage(message)}>
-        {poster && <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
+        {poster && <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={blurred ? 28 : 0} />}
+        {blurred && (
+          <View pointerEvents="none" style={styles.tileVeil}>
+            <EyeOff size={18} color={fixed.white} strokeWidth={1.8} />
+          </View>
+        )}
       </Pressable>
     </Reanimated.View>
   );
@@ -150,9 +157,15 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const moods = useMoods();
   const music = useMusic();
   const [moodOpen, setMoodOpen] = useState(false);
-  // Médias récents : celui ouvert dans la visionneuse.
+  // Médias récents : celui ouvert dans la visionneuse, et ceux dont le flou est parti (tous après la galerie).
   const [viewing, setViewing] = useState<Viewing | null>(null);
-
+  const blurRecent = useRecentBlur();
+  const [revealed, setRevealed] = useState<Set<string> | 'all'>(() => new Set());
+  // De retour au premier plan, le flou revient.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => state === 'background' && setRevealed(new Set()));
+    return () => subscription.remove();
+  }, []);
   // Appui sur la question du matin : le choix de l'humeur s'ouvre.
   const moodRequests = useSyncExternalStore(subscribeMoodSheet, moodSheetRequests);
   useEffect(() => {
@@ -194,7 +207,11 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const last = getLastMessage(key);
   const unread = getUnreadCounts().get(key) ?? 0;
   const media = getMediaMessages(key).slice(0, MEDIA_COUNT);
-  const openGallery = () => onMedia(partner);
+  // La galerie entière : le flou des miniatures part aussi.
+  const openGallery = () => {
+    setRevealed('all');
+    onMedia(partner);
+  };
   // Un appui sur une miniature ouvre CE média dans la visionneuse (un fichier ouvre la galerie).
   const openRecent = (message: Message, view: ViewRef | null) => {
     if (message.kind !== 'image' && message.kind !== 'video') {
@@ -204,6 +221,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
     view?.measureInWindow(async (x, y, width, height) => {
       try {
         const loaded = await loadViewerMedia(message);
+        setRevealed((current) => (current === 'all' ? current : new Set(current).add(message.id)));
         setViewing({ message, rect: { x, y, width, height }, ...loaded });
       } catch (e) {
         log.warn('média récent', e);
@@ -348,7 +366,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
             </View>
             <View style={styles.media}>
               {media.map((message, index) => (
-                <MediaTile key={message.id} message={message} index={index} onPress={(view) => openRecent(message, view)} />
+                <MediaTile key={message.id} message={message} index={index} blurred={blurRecent && revealed !== 'all' && !revealed.has(message.id)} onPress={(view) => openRecent(message, view)} />
               ))}
             </View>
           </>
@@ -886,6 +904,12 @@ const useStyles = createStyles((colors) => ({
   },
   tileWrap: {
     flex: 1,
+  },
+  tileVeil: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(10, 7, 22, 0.25)',
   },
   tile: {
     aspectRatio: 1,

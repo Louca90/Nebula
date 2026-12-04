@@ -1385,6 +1385,10 @@ export const fr = {
     titre: 'Distance',
     entreVous: 'entre vous deux',
   },
+  flouMedias: {
+    titre: 'Flouter les médias récents',
+    aide: 'Sur Nous, les miniatures restent floues jusqu’à ce qu’on ouvre un média ou toute la galerie',
+  },
   captures: {
     groupe: 'Écran',
     titre: 'Autoriser les captures d’écran',
