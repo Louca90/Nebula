@@ -778,7 +778,14 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
               input={input}
               keyboardOpen={keyboardOpen}
               attachOpen={attachOpen}
-              onToggleAttach={() => setAttachOpen(!attachOpen)}
+              onToggleAttach={() => {
+                // Le « + » ferme le clavier : le menu Joindre prend sa place au lieu de s'empiler dessus.
+                if (!attachOpen) {
+                  input.current?.blur();
+                  Keyboard.dismiss();
+                }
+                setAttachOpen(!attachOpen);
+              }}
               onCloseAttach={() => setAttachOpen(false)}
               onPhotos={() => {
                 setAttachOpen(false);

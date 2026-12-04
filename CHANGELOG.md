@@ -5,6 +5,7 @@
 ### Détails
 
 - Notification d'un message : l'action « Marquer comme lu » devient « Liker » (cœur sur le dernier message reçu, puis la conversation est lue).
+- Conversation : le bouton « + » ferme le clavier avant d'ouvrir le menu Joindre.
 
 ## 1.1.16 (versionCode 18)
 
