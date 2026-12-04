@@ -1,7 +1,6 @@
 import { AppState } from 'react-native';
 
 import {
-  describeMessage,
   setMessagePinned,
   activateContact,
   addMessage,
@@ -134,11 +133,11 @@ function receiveEvent(core: ChatCore, contact: string, data: Payload) {
     const liked = data.emoji ? getMessage(data.id, contact) : null;
     if (liked?.mine === 1 && AppState.currentState !== 'active') {
       const name = getDisplayName(contact, core.names.get(contact) ?? 'Nébula');
-      const preview = liked.kind === 'text' ? liked.text.slice(0, 80) : describeMessage(liked);
+      // Simple : le pseudo en titre, « a liké votre message » dessous, sans recopier le message.
       showCoupleNotification(
         `like:${contact}`,
-        data.emoji === '❤️' ? t('reactions.notifAime', { nom: name }) : t('reactions.notifReaction', { nom: name, emoji: data.emoji as string }),
-        preview,
+        name,
+        data.emoji === '❤️' ? t('reactions.notifAime') : t('reactions.notifReaction', { emoji: data.emoji as string }),
         { contact },
       ).catch((e) => log.warn('notification', e));
     }

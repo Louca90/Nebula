@@ -21,14 +21,14 @@ export function notifyMessage(core: ChatCore, contact: string, since?: number) {
   const visible = messages.filter((message) => !muted.includes(message.kind));
   const name = getDisplayName(contact, core.names.get(contact) ?? 'Nébula');
   const lines = visible.map((message) => ({ text: describeMessage(message), at: message.created_at, mine: message.mine === 1 }));
-  // Une photo ou une vidéo reçue en dernier : « {nom} vous a envoyé une photo », les médias à la suite en une seule ligne.
+  // Une photo ou une vidéo reçue en dernier : « vous a envoyé une photo » (le nom est déjà le titre), les médias à la suite en une seule ligne.
   const run = trailingMediaRun(visible, visible.lastIndexOf(lastReceived));
   let cover: Message | undefined;
   if (run) {
     const last = visible.lastIndexOf(lastReceived);
     const { photos, videos } = run;
     const key = videos === 0 ? (photos === 1 ? 'photoDe' : 'photosDe') : photos === 0 ? (videos === 1 ? 'videoDe' : 'videosDe') : 'mediasDe';
-    lines.splice(run.start, last - run.start + 1, { text: t(`notifications.${key}`, { nom: name, n: photos + videos }), at: lastReceived.created_at, mine: false });
+    lines.splice(run.start, last - run.start + 1, { text: t(`notifications.${key}`, { n: photos + videos }), at: lastReceived.created_at, mine: false });
     // Jamais l'image d'un média à vue unique, même floue.
     cover = [...visible.slice(run.start, last + 1)].reverse().find((message) => message.file_uri && message.status !== 'offered' && !message.view_once);
   }
