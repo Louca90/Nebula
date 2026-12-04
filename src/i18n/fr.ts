@@ -1351,6 +1351,10 @@ export const fr = {
     malade: 'Malade',
     amoureuse: 'Amoureux·se',
   },
+  enCeMoment: {
+    titre: 'En ce moment',
+    position: 'Position partagée',
+  },
   distance: {
     titre: 'Distance',
     entreVous: 'entre vous deux',

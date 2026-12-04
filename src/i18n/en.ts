@@ -1352,6 +1352,10 @@ export const en: Dictionary = {
     malade: 'Sick',
     amoureuse: 'In love',
   },
+  enCeMoment: {
+    titre: 'Right now',
+    position: 'Shared location',
+  },
   distance: {
     titre: 'Distance',
     entreVous: 'between you two',

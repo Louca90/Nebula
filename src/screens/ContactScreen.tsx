@@ -12,6 +12,7 @@ import { AvatarViewer } from '../components/AvatarViewer';
 import { Avatar, Button, Header, Screen, usePressFeedback } from '../components/ui';
 import { enterUp, popIn, popOut, timing } from '../motion';
 import { ContactMedia } from './contact/ContactMedia';
+import { PartnerNowCard } from './contact/PartnerNowCard';
 import { ROUTE } from './chat/constants';
 import { ephemeralLabel } from './chat/format';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
@@ -235,6 +236,8 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
               <ContactMedia messages={messages} />
             ) : (
               <>
+                {/* Nébula : sa position et ce qu'il écoute, en tête de sa fiche. */}
+                <PartnerNowCard contactKey={contactKey} name={initialName} />
                 <View style={styles.card}>
                   {rows.map(({ icon: Icon, color, label, sub, onPress }, index) => (
                     <Pressable key={label} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [styles.row, index > 0 && styles.rowDivider, pressed && styles.rowPressed]}>

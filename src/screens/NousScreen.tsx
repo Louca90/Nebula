@@ -12,7 +12,8 @@ import { MoodId, MOODS, useMoods } from '../couple/mood';
 import { lastMoodReset, moodSheetRequests, subscribeMoodSheet, takeMoodSheetRequest } from '../couple/moodAsk';
 import { MoodIcon } from '../components/MoodIcon';
 import { Camera, ChevronRight, Droplet, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
-import { connectSpotify, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
+import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
+import { Equalizer } from '../components/Equalizer';
 import { Sheet } from '../components/Sheet';
 import { haptics } from '../haptics';
 import { log } from '../log';
@@ -142,6 +143,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const arriving = useRingArrival();
   const cycle = useCycle();
   const moods = useMoods();
+  const music = useMusic();
   const [moodOpen, setMoodOpen] = useState(false);
   // Appui sur la question du matin : le choix de l'humeur s'ouvre.
   const moodRequests = useSyncExternalStore(subscribeMoodSheet, moodSheetRequests);
@@ -180,6 +182,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const recording = chat.isRecordingVoice(key);
   const typing = chat.isTyping(key) || recording;
   const route = chat.getLink(key).route;
+  const listening = isListeningNow(music.theirs, now);
   const last = getLastMessage(key);
   const unread = getUnreadCounts().get(key) ?? 0;
   const media = getMediaMessages(key).slice(0, MEDIA_COUNT);
@@ -223,7 +226,11 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
             <Text style={styles.name} numberOfLines={1}>
               {name}
             </Text>
-            <Text style={[styles.status, { color: online || typing ? fixed.lilac : colors.textMuted }]}>{status}</Text>
+            <View style={styles.statusRow}>
+              <Text style={[styles.status, { color: online || typing ? fixed.lilac : colors.textMuted }]}>{status}</Text>
+              {/* Il écoute de la musique en ce moment : de petites barres qui bougent. */}
+              {listening && <Equalizer size={12} />}
+            </View>
           </View>
         </Reanimated.View>
 
@@ -426,7 +433,7 @@ function MusicRow({ name }: { name: string }) {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  const live = !!theirs && theirs.playing && now - theirs.at < 10 * 60_000;
+  const live = isListeningNow(theirs, now);
   const detail = connected ? t('musique.rien', { nom: name }) : t('musique.connecter');
   const onPress = () => {
     if (!connected) connectSpotify().catch((e) => log.warn('spotify', e));
@@ -449,6 +456,7 @@ function MusicRow({ name }: { name: string }) {
           <Text style={styles.musicTitle} numberOfLines={1}>{theirs.title}</Text>
           <Text style={styles.rowDetail} numberOfLines={1}>{theirs.artist}</Text>
         </View>
+        {live && <Equalizer size={16} />}
         <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
       </Pressable>
     );
@@ -473,6 +481,11 @@ function CalendarGlyph({ color, size = 24 }: { color: string; size?: number }) {
 }
 
 const useStyles = createStyles((colors) => ({
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   musicRow: {
     paddingVertical: 12,
   },

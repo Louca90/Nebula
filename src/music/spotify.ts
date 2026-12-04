@@ -200,3 +200,7 @@ export function receiveMusic(value: unknown) {
   const safe = (url: unknown) => (typeof url === 'string' && /^https:\/\/[a-z0-9.-]+\.(scdn\.co|spotify\.com|spotifycdn\.com)\//i.test(url) ? url : null);
   writeJson(MUSIC_KEY, { ...music, theirs: { title: value.title.slice(0, 120), artist: value.artist.slice(0, 120), art: safe(value.art), url: safe(value.url), playing: value.playing, at: Math.min(value.at, Date.now()) } });
 }
+
+// En train d'écouter : un morceau qui joue, relu il y a moins de 10 minutes (au-delà, l'info a vieilli).
+export const LIVE_TRACK_MS = 10 * 60_000;
+export const isListeningNow = (track: Track | null, now: number) => !!track && track.playing && now - track.at < LIVE_TRACK_MS;
