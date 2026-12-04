@@ -12,6 +12,7 @@
 - Profil → Spotify : la valeur affichée est l'état actuel (« Connecté » / « Non connecté »), et la déconnexion demande une confirmation.
 - Accueil → En écoute : carte de lecture avec une pochette plus grande (64 px, image Spotify 300 px) et le titre du morceau en gras blanc, l'artiste dessous.
 - Spotify : quand l'autre écoute en ce moment, de petites barres d'égaliseur bougent à côté de son statut (Nous) et sur la carte de lecture. Sa fiche (appui sur sa photo) commence par une carte « En ce moment » : sa position partagée (mini-carte, ville, heure) et la preview de ce qu'il écoute (pochette, titre, artiste).
+- Calendrier du cycle : en tournant la page, l'ancien mois ne réapparaît plus un instant. Chaque mois garde sa place et sa vue sur le ruban (clé stable, aucun recentrage), la page avance côté interface dans la même image, et deux mois sont pré-dessinés de chaque côté.
 
 ## 1.1.16 (versionCode 18)
 
