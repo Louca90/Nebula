@@ -17,6 +17,7 @@ import { dateLocale, t } from '../i18n';
 import { enterUp, timing } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 // Planche « Nos dates et compte à rebours ». Tout change des deux côtés : chaque modification part
 // chez l'autre téléphone (la plus récente gagne).
@@ -205,6 +206,7 @@ export function DatesScreen({ partner, onBack }: Props) {
 
   return (
     <View style={[styles.screen, { paddingTop: top }]}>
+      <PageBackdrop page="dates" />
       <View style={styles.header}>
         <IconButton onPress={onBack} label={t('commun.retour')}>
           <ArrowLeft size={22} color={colors.text} strokeWidth={1.8} />

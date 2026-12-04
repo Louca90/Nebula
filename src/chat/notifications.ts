@@ -46,7 +46,7 @@ async function ensureChannel() {
 }
 
 // Une notification par conversation, au style « messagerie » d'Android : photo du contact, derniers
-// messages, et deux actions (répondre sans ouvrir l'app, marquer comme lu).
+// messages, et deux actions (répondre sans ouvrir l'app, liker le dernier message reçu).
 // Avec une couverture, le style « grande image » remplace le style messagerie : la phrase sous le nom, l'image floue dessous.
 export async function showMessageNotification(contact: string, name: string, photoUri: string | null, lines: NotificationLine[], coverUri: string | null = null) {
   if (lines.length === 0) return;
@@ -75,7 +75,7 @@ export async function showMessageNotification(contact: string, name: string, pho
           },
       actions: [
         { title: t('notifications.repondre'), pressAction: { id: 'reply' }, input: { placeholder: t('chat.champMessage') } },
-        { title: t('notifications.marquerLu'), pressAction: { id: 'read' } },
+        { title: t('notifications.liker'), pressAction: { id: 'like' } },
       ],
     },
   });
@@ -127,7 +127,7 @@ export async function showThoughtNotification(contact: string, name: string, cou
   const time = new Intl.DateTimeFormat(dateLocale(), { hour: '2-digit', minute: '2-digit' }).format(last);
   await notifee.displayNotification({
     id: `thought:${contact}`,
-    title: t('pense.notificationTitre', { nom: name }),
+    title: name,
     body: count > 1 ? t('pense.notificationCompte', { n: count, heure: time }) : t('pense.notificationUne', { heure: time }),
     data: { thought: contact },
     android: {
@@ -186,8 +186,9 @@ export async function showStatusNotification(contact: string, name: string, stat
   await ensureChannel();
   await notifee.displayNotification({
     id: `status:${contact}`,
-    title: t(state === 'removed' ? 'statut.supprimeTitre' : 'statut.bloqueTitre', { nom: name }),
-    body: t(state === 'removed' ? 'statut.supprimeTexte' : 'statut.bloqueTexte'),
+    // Le nom en titre, l'action seule dessous (jamais le nom répété dans le texte).
+    title: name,
+    body: t(state === 'removed' ? 'statut.supprimeNotif' : 'statut.bloqueNotif'),
     data: { contact },
     android: {
       channelId: NOTIFICATION_CHANNEL_ID,
@@ -434,8 +435,8 @@ export async function showMissedCall(contact: string, name: string, video: boole
   await ensureChannel();
   await notifee.displayNotification({
     id: `missed:${contact}`,
-    title: t('appel.manqueTitre'),
-    body: t(video ? 'appel.manqueVideo' : 'appel.manqueAudio', { nom: name }),
+    title: name,
+    body: t(video ? 'appel.manqueVideo' : 'appel.manqueAudio'),
     data: { contact },
     android: {
       channelId: MISSED_CHANNEL_ID,

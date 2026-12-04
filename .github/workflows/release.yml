@@ -110,7 +110,24 @@ jobs:
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/keys/nebula-release.keystore" --ks-key-alias nebula \
             --ks-pass "file:$RUNNER_TEMP/keys/keystore-password.txt" --out "nebula-$VERSION.apk" aligned.apk
           "$BT/apksigner" verify "nebula-$VERSION.apk"
+      # Sans publication : l'APK signé (installable par-dessus celui du téléphone, conversations gardées)
+      # est déposé seul sur la branche « apk-test », en morceaux de 45 Mo recollés avec cat.
+      - name: APK de test sur la branche apk-test
+        if: ${{ !inputs.publier }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/out && cd /tmp/out
+          split -b 45m -d -a 2 "$GITHUB_WORKSPACE/nebula-$VERSION.apk" "nebula-$VERSION.apk.part"
+          sha256sum "$GITHUB_WORKSPACE/nebula-$VERSION.apk" | cut -d' ' -f1 > "nebula-$VERSION.apk.sha256"
+          git init -q -b apk-test
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add .
+          git commit -q -m "APK de test signé (${GITHUB_REF_NAME}, ${GITHUB_SHA::7})"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" apk-test
       - name: Description signée
+        if: inputs.publier
         env:
           KEY_FILE: ${{ runner.temp }}/keys/release-key.hex
         run: |

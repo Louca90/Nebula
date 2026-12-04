@@ -1,12 +1,15 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { BatteryCharging, Bell, Camera, Download, Eye, FileDown, FileText, FileUp, ImageIcon, Languages, PhoneIncoming, Link2, LucideIcon, MapPin, Share2, ShieldCheck, Sparkles, Stethoscope } from 'lucide-react-native';
+import { BatteryCharging, Bell, Camera, EyeOff, Download, Eye, FileDown, FileText, FileUp, ImageIcon, Languages, PhoneIncoming, Link2, LucideIcon, MapPin, Share2, ShieldCheck, Sparkles, Stethoscope } from 'lucide-react-native';
 
 import { appVersionCode, appVersionName, authenticate } from '../../../modules/pear-native';
 import { getSetting, setSetting } from '../../chat/database';
 import { linkPreviewsEnabled, setLinkPreviewsEnabled } from '../../chat/linkPreview';
+import { setRecentBlurEnabled, useRecentBlur } from '../../chat/recentBlur';
 import { BackupSheet } from '../../components/BackupSheet';
+import { PageBackdropSettings } from '../../components/BackdropPicker';
+import { PageBackdrop } from '../../components/PageBackdrop';
 import { screenshotsAllowed, setScreenshotsAllowed } from '../../secureScreen';
 import { showDialog } from '../../components/dialog';
 import { LanguageSheet } from '../../components/LanguageSheet';
@@ -35,6 +38,7 @@ function Page({ title, onBack, children }: { title: string; onBack: () => void; 
   const styles = useStyles();
   return (
     <Screen>
+      <PageBackdrop page="reglages" />
       <Header title={title} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
     </Screen>
@@ -130,6 +134,9 @@ export function AppearancePage({ onBack }: { onBack: () => void }) {
           />
         </SettingsGroup>
       </Block>
+      <Block index={4}>
+        <PageBackdropSettings />
+      </Block>
       {languageOpen && <LanguageSheet onClose={() => setLanguageOpen(false)} />}
     </Page>
   );
@@ -209,6 +216,7 @@ export function PrivacyPage({ onBack, onServers }: { onBack: () => void; onServe
   const [relay, setRelay] = useState(() => getSetting('relay_enabled') !== '0');
   const [linkPreviews, setLinkPreviews] = useState(linkPreviewsEnabled);
   const [captures, setCaptures] = useState(screenshotsAllowed);
+  const blurRecent = useRecentBlur();
   // On vérifie que l'empreinte ou le code marche avant d'activer : sinon on s'enfermerait dehors.
   const changeLock = async (value: boolean) => {
     if (value) {
@@ -258,6 +266,12 @@ export function PrivacyPage({ onBack, onServers }: { onBack: () => void; onServe
           />
         </SettingsGroup>
         <SettingsGroup title={t('captures.groupe')}>
+          <SettingRow
+            icon={EyeOff}
+            label={t('flouMedias.titre')}
+            detail={t('flouMedias.aide')}
+            right={<Toggle value={blurRecent} label={t('flouMedias.titre')} onChange={setRecentBlurEnabled} />}
+          />
           <SettingRow
             icon={Camera}
             label={t('captures.titre')}

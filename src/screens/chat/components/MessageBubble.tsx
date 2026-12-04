@@ -1,6 +1,6 @@
 import { memo, ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Reanimated, { Easing, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import Reanimated, { Easing, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue, type WithTimingConfig } from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { Forward, Reply } from 'lucide-react-native';
 
@@ -23,7 +23,7 @@ import { LIKE, LONG_PRESS_MS, MEDIA_WIDTH, SWIPE_REPLY, SWIPE_START, TEXT_LINE_H
 
 // Largeur de l'icône de réponse (18) et de son souffle, pour la poser juste avant la ligne qui glisse.
 const SWIPE_ICON = 26;
-import { emojiOnly, isBareMedia, isMediaDeleted } from '../format';
+import { emojiOnly, isArrivingCover, isBareMedia, isMediaDeleted } from '../format';
 import { LikeBurst, useReactionAppear } from '../../../components/LikeAnimation';
 import { useDoubleTap } from '../hooks/useDoubleTap';
 import { useSwipeReply } from '../hooks/useSwipeReply';
@@ -31,6 +31,7 @@ import { GroupPosition } from '../../../chat/grouping';
 import { Avatar } from '../../../components/ui';
 import { useChatStyles } from '../styles';
 import { Palettes, Rect, ViewRef } from '../types';
+import { takeSendOrigin } from '../sendOrigin';
 
 // Sans bulle, l'heure et les coches sont posées sur le fond : sur une image, elles gardent leur propre pastille sombre.
 
@@ -107,7 +108,12 @@ function groupCorners(position: GroupPosition, mine: boolean) {
 // (envoyés ou reçus) font leur entrée, pas ceux qu'on retrouve en défilant.
 const shownIds = new Set<string>();
 const POP_MS = 240;
-const config = (duration: number, easing = Easing.out(Easing.cubic)) => ({ duration, easing, reduceMotion: ReduceMotion.System });
+// Message envoyé : la bulle part du champ de saisie et glisse jusqu'à sa place (courbe douce, sans rebond).
+const FLY_MS = 420;
+const FLY_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+// Au-delà (fil défilé loin du bas), la bulle fait l'entrée simple.
+const FLY_MAX = 600;
+const config = (duration: number, easing: WithTimingConfig['easing'] = Easing.out(Easing.cubic)) => ({ duration, easing, reduceMotion: ReduceMotion.System });
 
 export function markMessagesShown(ids: string[]) {
   for (const id of ids) shownIds.add(id);
@@ -148,7 +154,7 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
   const mine = message.mine === 1;
   // Une citation ou un transfert gardent la bulle : l'emoji seul n'y est pas mis en grand.
   const emojis = message.kind === 'text' && !message.reply_to && message.forwarded !== 1 ? emojiOnly(message.text) : 0;
-  const bare = !!album || isBareMedia(message) || emojis > 0;
+  const bare = !!album || isBareMedia(message) || isArrivingCover(message) || emojis > 0;
   // Message éphémère : bulle vide cernée de pointillés, pour le distinguer de ceux qui restent.
   const fleeting = message.expires_at ? ephemeralBubble(mine ? palettes.mine : palettes.theirs, colors) : null;
   const palette = fleeting ?? (mine ? palettes.mine : palettes.theirs);
@@ -157,13 +163,41 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
   const linkPreview = message.kind === 'text' && message.meta ? parseMeta(message.meta).preview : undefined;
   const scale = useSharedValue(1);
   const pop = useSharedValue(shownIds.has(message.id) ? 1 : 0);
+  // Écart entre le champ de saisie et la place finale de la bulle (envoi), 0 sinon.
+  const fromX = useSharedValue(0);
+  const fromY = useSharedValue(0);
+  const flying = useSharedValue(0);
+  const flyer = useRef<ViewRef>(null);
+  const origin = useRef<Rect | null | undefined>(undefined);
+  if (origin.current === undefined) origin.current = mine && !shownIds.has(message.id) ? takeSendOrigin() : null;
 
-  // Arrivée : fondu, légère montée et zoom de 96 % à 100 %, sans rebond.
+  // Arrivée : fondu, légère montée et zoom de 96 % à 100 %, sans rebond. Un message qu'on vient
+  // d'envoyer attend d'être placé pour partir du champ de saisie (voir land).
   useEffect(() => {
     if (shownIds.has(message.id)) return;
     shownIds.add(message.id);
-    pop.set(withTiming(1, config(POP_MS)));
+    if (!origin.current) pop.set(withTiming(1, config(POP_MS)));
   }, [message.id, pop]);
+
+  // La bulle est placée : elle saute (invisible) à l'endroit du champ puis glisse jusqu'à sa place.
+  const land = () => {
+    const from = origin.current;
+    if (!from) return;
+    origin.current = null;
+    flyer.current?.measureInWindow((x, y, width, height) => {
+      // Bord droit sur le bord droit du champ, bas sur le bas du champ.
+      const dx = from.x + from.width - (x + width);
+      const dy = from.y + from.height - (y + height);
+      if (width > 0 && Math.abs(dy) < FLY_MAX) {
+        fromX.set(dx);
+        fromY.set(dy);
+        flying.set(1);
+        pop.set(withTiming(1, config(FLY_MS, FLY_EASING)));
+      } else {
+        pop.set(withTiming(1, config(POP_MS)));
+      }
+    });
+  };
 
   // Message rejoint (citation, épinglé) : il grossit un peu puis revient doucement.
   useEffect(() => {
@@ -181,10 +215,21 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
   });
   // L'avatar des messages reçus glisse avec la bulle : toute la ligne bouge ensemble.
   const avatarStyle = useAnimatedStyle(() => ({ transform: [{ translateX: swipe.get() }] }));
-  const bubbleStyle = useAnimatedStyle(() => ({
-    opacity: pop.get(),
-    transform: [{ translateX: swipe.get() }, { translateY: 10 * (1 - pop.get()) }, { scale: scale.get() * (0.96 + 0.04 * pop.get()) }],
-  }));
+  const bubbleStyle = useAnimatedStyle(() => {
+    const p = pop.get();
+    const rest = 1 - p;
+    if (flying.get()) {
+      // Envoi : visible dès le départ (elle sort de derrière la barre de saisie), légèrement réduite.
+      return {
+        opacity: interpolate(p, [0, 0.15], [0, 1], 'clamp'),
+        transform: [{ translateX: swipe.get() + fromX.get() * rest }, { translateY: fromY.get() * rest }, { scale: scale.get() * (0.92 + 0.08 * p) }],
+      };
+    }
+    return {
+      opacity: p,
+      transform: [{ translateX: swipe.get() }, { translateY: 10 * rest }, { scale: scale.get() * (0.96 + 0.04 * p) }],
+    };
+  });
 
   const select = () => {
     onSelect?.(message, (done) => container.current?.measureInWindow((x, y, width, height) => done({ x, y, width, height })));
@@ -246,7 +291,7 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
         </Reanimated.View>
       )}
       {!mine && position && <Reanimated.View style={[styles.avatarSlot, avatarStyle]}>{endsGroup && <Avatar uri={avatar} size={AVATAR_SIZE} />}</Reanimated.View>}
-      <Reanimated.View style={[mine ? styles.rowMine : styles.rowTheirs, bubbleStyle]}>
+      <Reanimated.View ref={flyer} onLayout={origin.current ? land : undefined} style={[mine ? styles.rowMine : styles.rowTheirs, bubbleStyle]}>
         <Pressable
           onPress={press}
           onLongPress={select}

@@ -22,7 +22,7 @@ const CONNECTED_KEY = 'spotify.connected';
 export type Track = {
   title: string;
   artist: string;
-  // Pochette (la plus petite d'au moins 64 px) et lien vers le morceau.
+  // Pochette (la plus petite d'au moins 300 px, assez nette pour la carte de lecture) et lien vers le morceau.
   art: string | null;
   url: string | null;
   // En train de jouer, ou dernier morceau écouté.
@@ -136,7 +136,7 @@ type SpotifyTrack = { name?: string; artists?: { name?: string }[]; album?: { im
 function toTrack(item: SpotifyTrack | undefined, playing: boolean, at: number): Track | null {
   if (!item?.name) return null;
   const images = [...(item.album?.images ?? [])].sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
-  const art = images.find((image) => (image.width ?? 0) >= 64)?.url ?? images[images.length - 1]?.url ?? null;
+  const art = images.find((image) => (image.width ?? 0) >= 300)?.url ?? images[images.length - 1]?.url ?? null;
   return {
     title: item.name.slice(0, 120),
     artist: (item.artists ?? []).map((artist) => artist.name).filter(Boolean).join(', ').slice(0, 120),
@@ -200,3 +200,7 @@ export function receiveMusic(value: unknown) {
   const safe = (url: unknown) => (typeof url === 'string' && /^https:\/\/[a-z0-9.-]+\.(scdn\.co|spotify\.com|spotifycdn\.com)\//i.test(url) ? url : null);
   writeJson(MUSIC_KEY, { ...music, theirs: { title: value.title.slice(0, 120), artist: value.artist.slice(0, 120), art: safe(value.art), url: safe(value.url), playing: value.playing, at: Math.min(value.at, Date.now()) } });
 }
+
+// En train d'écouter : un morceau qui joue, relu il y a moins de 10 minutes (au-delà, l'info a vieilli).
+export const LIVE_TRACK_MS = 10 * 60_000;
+export const isListeningNow = (track: Track | null, now: number) => !!track && track.playing && now - track.at < LIVE_TRACK_MS;

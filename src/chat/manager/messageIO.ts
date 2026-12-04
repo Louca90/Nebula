@@ -1,7 +1,6 @@
 import { AppState } from 'react-native';
 
 import {
-  describeMessage,
   setMessagePinned,
   activateContact,
   addMessage,
@@ -51,6 +50,7 @@ import { answerMusicAsk } from './music';
 import { dropIncomingFile, receiveFileOffer, setProgress, streamFile } from './transfers';
 import { AFTER_ACTIVITY_MS, asPayload, isCount, isSupportedVersion, UPDATE_REQUIRED, MAX_PROFILE_NAME_LENGTH, MAX_REACTION_LENGTH, MAX_SAVED_ID_LENGTH, MAX_TEXT_LENGTH, Payload } from './types';
 import { log } from '../../log';
+import { getDisplayName } from '../displayName';
 
 // L'état n'est enregistré que si le message est authentique : un message forgé ne change rien.
 // Appelée pour ce qui arrive en direct comme pour ce qui arrive dans un push. Un texte renvoyé à
@@ -100,7 +100,7 @@ function openRatchet(core: ChatCore, contact: string, envelope: unknown): string
 function receiveStatus(core: ChatCore, contact: string, data: Payload) {
   if (data.state !== 'removed' && data.state !== 'blocked' && data.state !== 'unblocked') return;
   setPeerState(contact, data.state === 'unblocked' ? null : data.state);
-  if (data.state !== 'unblocked') showStatusNotification(contact, core.names.get(contact) ?? 'Nébula', data.state).catch((e) => log.warn('notification', e));
+  if (data.state !== 'unblocked') showStatusNotification(contact, getDisplayName(contact, core.names.get(contact) ?? 'Nébula'), data.state).catch((e) => log.warn('notification', e));
   core.notify();
 }
 
@@ -132,12 +132,12 @@ function receiveEvent(core: ChatCore, contact: string, data: Payload) {
     // Nébula : une réaction à un de mes messages fait une notification, comme un « j'aime ».
     const liked = data.emoji ? getMessage(data.id, contact) : null;
     if (liked?.mine === 1 && AppState.currentState !== 'active') {
-      const name = core.names.get(contact) ?? 'Nébula';
-      const preview = liked.kind === 'text' ? liked.text.slice(0, 80) : describeMessage(liked);
+      const name = getDisplayName(contact, core.names.get(contact) ?? 'Nébula');
+      // Simple : le pseudo en titre, « a liké votre message » dessous, sans recopier le message.
       showCoupleNotification(
         `like:${contact}`,
-        data.emoji === '❤️' ? t('reactions.notifAime', { nom: name }) : t('reactions.notifReaction', { nom: name, emoji: data.emoji as string }),
-        preview,
+        name,
+        data.emoji === '❤️' ? t('reactions.notifAime') : t('reactions.notifReaction', { emoji: data.emoji as string }),
         { contact },
       ).catch((e) => log.warn('notification', e));
     }
@@ -182,7 +182,7 @@ function receiveEvent(core: ChatCore, contact: string, data: Payload) {
     const at = isCount(data.at) ? Math.min(data.at, Date.now()) : Date.now();
     if (addThought(false, at, data.eventId) && AppState.currentState !== 'active') {
       const today = theirThoughtsToday();
-      showThoughtNotification(contact, core.names.get(contact) ?? 'Nébula', today.count, today.last ?? at).catch((e) => log.warn('notification', e));
+      showThoughtNotification(contact, getDisplayName(contact, core.names.get(contact) ?? 'Nébula'), today.count, today.last ?? at).catch((e) => log.warn('notification', e));
     }
   } else if (data.action === 'music-ask') {
     // Nébula : l'autre a ouvert l'app et veut savoir ce que j'écoute. Même app fermée, on relit
@@ -190,7 +190,7 @@ function receiveEvent(core: ChatCore, contact: string, data: Payload) {
     core.track(answerMusicAsk(core, contact).catch((e) => log.warn('spotify', e)));
   } else if (isSharedAction(data.action)) {
     // Nébula : dates, cycle, humeur… modifiés sur l'autre téléphone (voir couple/shared.ts).
-    receiveShared(data, contact, core.names.get(contact) ?? 'Nébula');
+    receiveShared(data, contact, getDisplayName(contact, core.names.get(contact) ?? 'Nébula'));
   } else if (data.action === 'profile') {
     setContactProfileField(contact, 'name', typeof data.name === 'string' ? data.name.slice(0, MAX_PROFILE_NAME_LENGTH) : null);
     if (data.hasPhoto === false) {

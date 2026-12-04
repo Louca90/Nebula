@@ -1,5 +1,5 @@
-import { ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
-import { Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AppState, Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useSharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -11,8 +11,9 @@ import { cycleOwner, cycleSummary, useCycle } from '../couple/cycle';
 import { MoodId, MOODS, useMoods } from '../couple/mood';
 import { lastMoodReset, moodSheetRequests, subscribeMoodSheet, takeMoodSheetRequest } from '../couple/moodAsk';
 import { MoodIcon } from '../components/MoodIcon';
-import { Camera, ChevronRight, Droplet, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
-import { connectSpotify, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
+import { Camera, ChevronRight, Droplet, EyeOff, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
+import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
+import { Equalizer } from '../components/Equalizer';
 import { Sheet } from '../components/Sheet';
 import { haptics } from '../haptics';
 import { log } from '../log';
@@ -20,7 +21,7 @@ import type { PairMode } from '../components/PairSheet';
 import { useMediaPreview } from '../chat/media';
 import { useBottomBarSpace } from '../components/BottomBar';
 import { Lily } from '../components/Lily';
-import { Backdrop, Card, GrainButton } from '../components/nebula';
+import { Card, GrainButton } from '../components/nebula';
 import { OnlineRing, useRingArrival } from '../components/OnlineRing';
 import { Avatar, useInsets } from '../components/ui';
 import { dateLocale, t } from '../i18n';
@@ -31,6 +32,10 @@ import { relativeTime } from './home/listFormat';
 import { daysUntil, useNextDate } from '../couple/dates';
 import { useThoughtsToday } from '../couple/thoughts';
 import { BackgroundCard } from './nous/BackgroundCard';
+import { getDisplayName } from '../chat/displayName';
+import { PageBackdrop } from '../components/PageBackdrop';
+import { useRecentBlur } from '../chat/recentBlur';
+import { loadViewerMedia, MediaViewer, Viewing } from './chat/components/MediaViewer';
 
 // Onglet Nous : la planche « Elvira · Accueil ». Sa photo, son état, la conversation, Pense à toi,
 // le compte à rebours et les médias partagés, sur le fond Horizon.
@@ -51,6 +56,7 @@ type Props = {
 
 const AVATAR = 72;
 const MEDIA_COUNT = 4;
+type ViewRef = ComponentRef<typeof View>;
 
 // L'heure du dernier message aujourd'hui (« 19:02 »), « hier », puis « il y a 3 j » ou la date.
 function when(at: number, now: number) {
@@ -68,13 +74,21 @@ function StaticLily({ size, color }: { size: number; color: string }) {
   return <Lily size={size} color={color} open={open} />;
 }
 
-function MediaTile({ message, onPress, index }: { message: Message; onPress: () => void; index: number }) {
+// Une miniature de la carte des médias partagés. blurred : « Flouter les médias récents » (le flou part
+// en ouvrant ce média ou toute la galerie). Un appui ouvre ce média, mesuré pour s'agrandir depuis sa place.
+function MediaTile({ message, onPress, index, blurred }: { message: Message; onPress: (view: ViewRef | null) => void; index: number; blurred: boolean }) {
   const styles = useStyles();
   const poster = useMediaPreview(message);
+  const view = useRef<ViewRef>(null);
   return (
     <Reanimated.View entering={enterUp(8, 260, index * 30)} style={styles.tileWrap}>
-      <Pressable onPress={onPress} style={styles.tile}>
-        {poster && <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
+      <Pressable ref={view} onPress={() => onPress(view.current)} style={styles.tile} accessibilityRole="button" accessibilityLabel={describeMessage(message)}>
+        {poster && <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={blurred ? 28 : 0} />}
+        {blurred && (
+          <View pointerEvents="none" style={styles.tileVeil}>
+            <EyeOff size={18} color={fixed.white} strokeWidth={1.8} />
+          </View>
+        )}
       </Pressable>
     </Reanimated.View>
   );
@@ -141,7 +155,17 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const arriving = useRingArrival();
   const cycle = useCycle();
   const moods = useMoods();
+  const music = useMusic();
   const [moodOpen, setMoodOpen] = useState(false);
+  // Médias récents : celui ouvert dans la visionneuse, et ceux dont le flou est parti (tous après la galerie).
+  const [viewing, setViewing] = useState<Viewing | null>(null);
+  const blurRecent = useRecentBlur();
+  const [revealed, setRevealed] = useState<Set<string> | 'all'>(() => new Set());
+  // De retour au premier plan, le flou revient.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => state === 'background' && setRevealed(new Set()));
+    return () => subscription.remove();
+  }, []);
   // Appui sur la question du matin : le choix de l'humeur s'ouvre.
   const moodRequests = useSyncExternalStore(subscribeMoodSheet, moodSheetRequests);
   useEffect(() => {
@@ -165,7 +189,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   if (!partner || partner.pending) {
     return (
       <View style={styles.screen}>
-        <Backdrop kind="horizon" />
+        <PageBackdrop page="nous" />
         {header}
         <PairInvite pending={!!partner?.pending} request={getPendingRequests()[0] ?? null} onPair={onPair} onRequests={onRequests} />
       </View>
@@ -174,14 +198,37 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
 
   const key = partner.publicKey;
   const profile = getContactProfile(key);
-  const name = profile.name ?? partner.name;
+  const name = getDisplayName(key, partner.name);
   const online = chat.isContactOnline(key);
   const recording = chat.isRecordingVoice(key);
   const typing = chat.isTyping(key) || recording;
   const route = chat.getLink(key).route;
+  const listening = isListeningNow(music.theirs, now);
   const last = getLastMessage(key);
   const unread = getUnreadCounts().get(key) ?? 0;
   const media = getMediaMessages(key).slice(0, MEDIA_COUNT);
+  // La galerie entière : le flou des miniatures part aussi.
+  const openGallery = () => {
+    setRevealed('all');
+    onMedia(partner);
+  };
+  // Un appui sur une miniature ouvre CE média dans la visionneuse (un fichier ouvre la galerie).
+  const openRecent = (message: Message, view: ViewRef | null) => {
+    if (message.kind !== 'image' && message.kind !== 'video') {
+      openGallery();
+      return;
+    }
+    view?.measureInWindow(async (x, y, width, height) => {
+      try {
+        const loaded = await loadViewerMedia(message);
+        setRevealed((current) => (current === 'all' ? current : new Set(current).add(message.id)));
+        setViewing({ message, rect: { x, y, width, height }, ...loaded });
+      } catch (e) {
+        log.warn('média récent', e);
+        openGallery();
+      }
+    });
+  };
   const status = recording ? t('chat.enregistreVocal') : typing ? t('nous.ecrit') : online ? (route === 'relay' ? t('nous.enLigneRelais') : t('nous.enLigneDirect')) : t('nous.horsLigne');
   const days = nextDate ? daysUntil(nextDate, now) : null;
   const away = distanceBetween(key, located, now);
@@ -206,7 +253,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
 
   return (
     <View style={styles.screen}>
-      <Backdrop kind="horizon" />
+      <PageBackdrop page="nous" />
       <ScrollView contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
         {header}
 
@@ -222,7 +269,11 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
             <Text style={styles.name} numberOfLines={1}>
               {name}
             </Text>
-            <Text style={[styles.status, { color: online || typing ? fixed.lilac : colors.textMuted }]}>{status}</Text>
+            <View style={styles.statusRow}>
+              <Text style={[styles.status, { color: online || typing ? fixed.lilac : colors.textMuted }]}>{status}</Text>
+              {/* Il écoute de la musique en ce moment : de petites barres qui bougent. */}
+              {listening && <Equalizer size={12} />}
+            </View>
           </View>
         </Reanimated.View>
 
@@ -309,18 +360,28 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
           <>
             <View style={styles.mediaHead}>
               <Text style={styles.cap}>{t('nous.mediasPartages')}</Text>
-              <Pressable onPress={() => onMedia(partner)} hitSlop={10}>
+              <Pressable onPress={openGallery} hitSlop={10}>
                 <Text style={styles.seeAll}>{t('nous.toutVoir')}</Text>
               </Pressable>
             </View>
             <View style={styles.media}>
               {media.map((message, index) => (
-                <MediaTile key={message.id} message={message} index={index} onPress={() => onMedia(partner)} />
+                <MediaTile key={message.id} message={message} index={index} blurred={blurRecent && revealed !== 'all' && !revealed.has(message.id)} onPress={(view) => openRecent(message, view)} />
               ))}
             </View>
           </>
         )}
       </ScrollView>
+      {/* Un média de la carte, ouvert seul ; en le fermant, on arrive dans la galerie. */}
+      {viewing && (
+        <MediaViewer
+          viewing={viewing}
+          onClose={() => {
+            setViewing(null);
+            openGallery();
+          }}
+        />
+      )}
       {moodOpen && <MoodSheet current={myMood?.mood ?? null} onClose={() => setMoodOpen(false)} onPick={pickMood} />}
     </View>
   );
@@ -417,6 +478,7 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
 // pas encore connecté ici, il propose de connecter son compte.
 function MusicRow({ name }: { name: string }) {
   const styles = useStyles();
+  const colors = useColors();
   const { theirs } = useMusic();
   const connected = useSpotifyConnected();
   const [now, setNow] = useState(Date.now);
@@ -424,19 +486,40 @@ function MusicRow({ name }: { name: string }) {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  const live = !!theirs && theirs.playing && now - theirs.at < 10 * 60_000;
-  const detail = theirs ? `${theirs.title} · ${theirs.artist}` : connected ? t('musique.rien', { nom: name }) : t('musique.connecter');
+  const live = isListeningNow(theirs, now);
+  const detail = connected ? t('musique.rien', { nom: name }) : t('musique.connecter');
   const onPress = () => {
     if (!connected) connectSpotify().catch((e) => log.warn('spotify', e));
     else if (theirs?.url) Linking.openURL(theirs.url).catch((e) => log.warn('spotify', e));
   };
+  // La carte de lecture : grande pochette, titre en gras blanc, artiste dessous.
+  if (theirs) {
+    const label = `${live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })} · ${live ? t('musique.maintenant') : relativeTime(theirs.at, now)}`;
+    return (
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={({ pressed }) => [styles.row, styles.rowBorder, styles.musicRow, pressed && styles.rowPressed]}>
+        {theirs.art ? (
+          <Image source={{ uri: theirs.art }} style={styles.musicCover} />
+        ) : (
+          <View style={[styles.musicCover, styles.musicCoverEmpty]}>
+            <Music size={24} color={fixed.lilac} strokeWidth={1.8} />
+          </View>
+        )}
+        <View style={styles.flex}>
+          <Text style={styles.musicLabel} numberOfLines={1}>{label}</Text>
+          <Text style={styles.musicTitle} numberOfLines={1}>{theirs.title}</Text>
+          <Text style={styles.rowDetail} numberOfLines={1}>{theirs.artist}</Text>
+        </View>
+        {live && <Equalizer size={16} />}
+        <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
+      </Pressable>
+    );
+  }
   return (
     <TodayRow
-      label={theirs ? (live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })) : t('musique.titre')}
+      label={t('musique.titre')}
       detail={detail}
-      value={theirs ? (live ? t('musique.maintenant') : relativeTime(theirs.at, now)) : undefined}
       onPress={onPress}
-      icon={theirs?.art ? <Image source={{ uri: theirs.art }} style={styles.musicArt} /> : <Music size={18} color={fixed.lilac} strokeWidth={1.8} />}
+      icon={<Music size={18} color={fixed.lilac} strokeWidth={1.8} />}
     />
   );
 }
@@ -451,10 +534,33 @@ function CalendarGlyph({ color, size = 24 }: { color: string; size?: number }) {
 }
 
 const useStyles = createStyles((colors) => ({
-  musicArt: {
-    width: 26,
-    height: 26,
-    borderRadius: 6,
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  musicRow: {
+    paddingVertical: 12,
+  },
+  musicCover: {
+    width: 64,
+    height: 64,
+    borderRadius: 10,
+  },
+  musicCoverEmpty: {
+    backgroundColor: colors.signature,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  musicLabel: {
+    fontSize: 12,
+    color: fixed.mutedLight,
+  },
+  musicTitle: {
+    marginTop: 2,
+    fontSize: 16,
+    fontWeight: '700',
+    color: fixed.white,
   },
   screen: {
     flex: 1,
@@ -798,6 +904,12 @@ const useStyles = createStyles((colors) => ({
   },
   tileWrap: {
     flex: 1,
+  },
+  tileVeil: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(10, 7, 22, 0.25)',
   },
   tile: {
     aspectRatio: 1,

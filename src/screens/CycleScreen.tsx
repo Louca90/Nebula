@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -7,7 +7,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { ArrowLeft, ChevronLeft, ChevronRight, Droplet, Minus, Pill, Plus } from 'lucide-react-native';
 
 import { chat } from '../chat/manager';
-import { acceptedPairingFrom, getContactProfile } from '../chat/database';
+import { acceptedPairingFrom } from '../chat/database';
 import { addMedDose, cycleOwner, cycleStats, CycleData, cycleSummary, deleteMedDose, deletePeriod, endPeriod, PainLevel, setCycleOwner, setCycleSettings, setPain, startPeriod, useCycle } from '../couple/cycle';
 import { DAY_MS, dayInfo, dayKey, dayStart, MAX_CYCLE, MIN_CYCLE, Phase, sortedPeriods } from '../couple/cycleMath';
 import { painLabel } from '../couple/cycleNotifications';
@@ -25,6 +25,8 @@ import { enterUp, timing } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { MonthPicker } from './DatesScreen';
+import { getDisplayName } from '../chat/displayName';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 // Nébula : le suivi du cycle (carte « Cycle » de l'onglet Nous), sur le modèle de la planche « Nos dates » :
 // un anneau en haut (le jour du cycle), puis des listes sur fond de surface. Elle note ses règles (même
@@ -112,6 +114,13 @@ const MonthGrid = memo(function MonthGrid({ month, data, now, width, onDay }: { 
   );
 });
 
+// Le numéro d'un mois (année × 12 + mois) : sa place sur le ruban du calendrier.
+const monthNumber = (month: number) => {
+  const date = new Date(month);
+  return date.getFullYear() * 12 + date.getMonth();
+};
+const PRERENDERED = [-2, -1, 0, 1, 2];
+
 const monthAfter = (month: number, step: number) => {
   const date = new Date(month);
   return new Date(date.getFullYear(), date.getMonth() + step, 1).getTime();
@@ -132,28 +141,31 @@ function CycleCalendar({ data, now, onDay }: { data: CycleData; now: number; onD
   const weekdays = Array.from({ length: 7 }, (_, index) => format(new Date(2024, 0, 1 + index).getTime(), { weekday: 'narrow' }));
   const [width, setWidth] = useState(0);
   const pageWidth = useSharedValue(0);
-  // Le déplacement du ruban sous le doigt : 0 = le mois affiché, au milieu.
+  // Chaque mois a une place fixe sur le ruban (son numéro depuis le mois d'ouverture) et garde la même
+  // vue d'un rendu à l'autre (clé stable) : tourner la page ne fait que déplacer le ruban. Avant, le ruban
+  // était recentré après le changement de mois ; ce recentrage et le nouveau rendu n'arrivaient pas dans
+  // la même image, et l'ancien mois réapparaissait un instant.
+  const origin = useRef(monthNumber(month)).current;
+  const index = monthNumber(month) - origin;
+  // La page posée (côté interface) et le déplacement sous le doigt.
+  const page = useSharedValue(index);
   const offset = useSharedValue(0);
   const turning = useSharedValue(false);
-  const reset = useRef(false);
   const commit = (step: number) => {
     haptics.select();
-    reset.current = true;
     setMonth((current) => monthAfter(current, step));
   };
-  // Le nouveau mois est dessiné au milieu : on recentre le ruban dans la même image (pas de saut).
-  useLayoutEffect(() => {
-    if (!reset.current) return;
-    reset.current = false;
-    offset.set(0);
-    turning.set(false);
-  }, [month, offset, turning]);
   const turn = (step: number) => {
     'worklet';
     turning.set(true);
     offset.set(
       withTiming(-step * pageWidth.get(), PAGE_TURN, (finished) => {
-        if (finished) scheduleOnRN(commit, step);
+        if (!finished) return;
+        // Dans la même image : la page avance et le déplacement revient à zéro, sans attendre React.
+        page.set(page.get() + step);
+        offset.set(0);
+        turning.set(false);
+        scheduleOnRN(commit, step);
       }),
     );
   };
@@ -173,7 +185,7 @@ function CycleCalendar({ data, now, onDay }: { data: CycleData; now: number; onD
       else turn(step);
     },
   });
-  const ribbon = useAnimatedStyle(() => ({ transform: [{ translateX: -pageWidth.get() + offset.get() }] }));
+  const ribbon = useAnimatedStyle(() => ({ transform: [{ translateX: -page.get() * pageWidth.get() + offset.get() }] }));
   return (
     <View style={styles.calendar}>
       <View style={styles.monthRow}>
@@ -202,10 +214,13 @@ function CycleCalendar({ data, now, onDay }: { data: CycleData; now: number; onD
           }}
         >
           {width > 0 && (
-            <Reanimated.View style={[styles.ribbon, { width: width * 3 }, ribbon]}>
-              <MonthGrid month={monthAfter(month, -1)} data={data} now={now} width={width} onDay={onDay} />
-              <MonthGrid month={month} data={data} now={now} width={width} onDay={onDay} />
-              <MonthGrid month={monthAfter(month, 1)} data={data} now={now} width={width} onDay={onDay} />
+            <Reanimated.View style={[styles.ribbon, ribbon]}>
+              {/* Deux mois déjà dessinés de chaque côté : la page suivante est prête avant d'y arriver. */}
+              {PRERENDERED.map((step) => (
+                <View key={index + step} style={[styles.page, { left: (index + step) * width, width }]}>
+                  <MonthGrid month={monthAfter(month, step)} data={data} now={now} width={width} onDay={onDay} />
+                </View>
+              ))}
             </Reanimated.View>
           )}
         </View>
@@ -412,7 +427,7 @@ export function CycleScreen({ partner, onBack }: Props) {
   const data = useCycle();
   const [now] = useState(() => Date.now());
   const [sheet, setSheet] = useState<'start' | 'end' | null>(null);
-  const name = partner ? (getContactProfile(partner.publicKey).name ?? partner.name) : '';
+  const name = partner ? getDisplayName(partner.publicKey, partner.name) : '';
   const summary = cycleSummary(data, now);
   // Lui voit son cycle à elle sans le modifier. Tant que rien n'est noté, le téléphone qui a accepté la
   // liaison (le sien) propose de noter ; l'autre attend, sans bouton.
@@ -461,6 +476,7 @@ export function CycleScreen({ partner, onBack }: Props) {
 
   return (
     <View style={[styles.screen, { paddingTop: top }]}>
+      <PageBackdrop page="cycle" />
       <View style={styles.header}>
         <IconButton onPress={onBack} label={t('commun.retour')}>
           <ArrowLeft size={22} color={colors.text} strokeWidth={1.8} />
@@ -676,7 +692,8 @@ const useStyles = createStyles((colors) => ({
   monthTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.text, textTransform: 'capitalize' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   pager: { height: GRID_HEIGHT, overflow: 'hidden' },
-  ribbon: { flexDirection: 'row' },
+  ribbon: { ...StyleSheet.absoluteFill },
+  page: { position: 'absolute', top: 0, bottom: 0 },
   weekday: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 12, color: colors.textMuted, paddingVertical: 4, textTransform: 'uppercase' },
   cell: { width: `${100 / 7}%`, height: 46, alignItems: 'center', justifyContent: 'center' },
   day: { width: 36, height: 36, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: fixed.transparent },

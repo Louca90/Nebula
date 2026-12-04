@@ -1,5 +1,7 @@
 import { useRef } from 'react';
-import { Image, ImageStyle, Pressable, StyleProp, Text, View } from 'react-native';
+import { Image, ImageStyle, Pressable, StyleProp, StyleSheet, Text, View } from 'react-native';
+import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { timing } from '../../../motion';
 import { FileText, Images, Mic, Play } from 'lucide-react-native';
 
 import { Message } from '../../../chat/database';
@@ -11,7 +13,7 @@ import { chat } from '../../../chat/manager';
 import { Pear } from '../../../components/Pear';
 import { TransferPear } from '../../../components/TransferPear';
 import { useTransferAnimation } from '../hooks/useTransferAnimation';
-import { BubblePalette, createStyles, radius, spacing, useColors } from '../../../theme';
+import { BubblePalette, createStyles, fixed, radius, spacing, useColors } from '../../../theme';
 
 import { LONG_PRESS_MS, MEDIA_WIDTH } from '../constants';
 import { isBareMedia, isMediaDeleted, isSticker } from '../format';
@@ -64,12 +66,23 @@ export function ImagePreview({ message, style }: { message: Message; style?: Sty
 
 // Miniature floue (lot 4.4) : la toute petite image reçue avec l'offre, agrandie et floutée, pendant
 // que le fichier arrive.
-export function BlurThumb({ thumb, label, style }: { thumb: string; label?: string; style?: StyleProp<ImageStyle> }) {
+// icon : l'icône du média (lecture pour une vidéo, photo sinon) posée au centre une fois l'image chargée.
+export function BlurThumb({ thumb, label, icon, style }: { thumb: string; label?: string; icon?: 'image' | 'video'; style?: StyleProp<ImageStyle> }) {
   const styles = useStyles();
   const colors = useColors();
+  // La couverture et son icône apparaissent en fondu, une fois l'image décodée (jamais de cadre vide qui saute).
+  const shown = useSharedValue(0);
+  const shownStyle = useAnimatedStyle(() => ({ opacity: shown.get() }));
   return (
-    <View style={[styles.video, style]}>
-      <Image source={{ uri: jpegDataUri(thumb) }} style={[styles.image, style]} resizeMode="cover" blurRadius={6} />
+    <View style={[styles.video, !!icon && styles.coverBare, style]}>
+      <Reanimated.Image source={{ uri: jpegDataUri(thumb) }} style={[styles.image, style, shownStyle]} resizeMode="cover" blurRadius={6} onLoad={() => shown.set(timing(1, 180))} />
+      {icon && (
+        <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.coverIcon, shownStyle]}>
+          <View style={styles.playButton}>
+            {icon === 'video' ? <Play size={24} color={colors.onMedia} fill={colors.onMedia} strokeWidth={1.75} /> : <Images size={22} color={colors.onMedia} strokeWidth={1.75} />}
+          </View>
+        </Reanimated.View>
+      )}
       {label && (
         <View style={[styles.metaPill, styles.thumbLabel]}>
           <Text style={[styles.time, { color: colors.onMedia }]}>{label}</Text>
@@ -141,7 +154,8 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
           <VideoPreview message={message} />
         </View>
       ) : thumb && !offered ? (
-        <BlurThumb thumb={thumb} label={formatSize(message.file_size ?? 0)} />
+        // En réception : seulement la couverture floutée et l'icône, sans bulle ni étiquette.
+        <BlurThumb thumb={thumb} icon={message.kind === 'video' ? 'video' : 'image'} />
       ) : (
         <View style={styles.fileRow}>
           {thumb ? (
@@ -195,6 +209,14 @@ const useLocalStyles = createStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+  },
+  // Pas de fond tant que l'image n'est pas chargée : rien n'apparaît avant la couverture.
+  coverBare: {
+    backgroundColor: fixed.transparent,
+  },
+  coverIcon: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   offerThumb: {
     width: 40,

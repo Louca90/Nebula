@@ -1,6 +1,7 @@
 import type { Message } from '../../chat/database';
 import { UPDATE_REQUIRED } from '../../chat/protocol';
 import { parseEphemeralSystem } from '../../chat/ephemeral';
+import { parseMeta } from '../../chat/meta';
 import { t } from '../../i18n';
 
 export function formatTime(timestamp: number) {
@@ -21,6 +22,12 @@ export function isMediaDeleted(message: Message) {
 export function isBareMedia(message: Message) {
   const available = message.status !== 'receiving' && message.status !== 'offered' && message.status !== 'refused';
   return (message.kind === 'image' || message.kind === 'video') && available && !message.view_once && !isMediaDeleted(message);
+}
+
+// Photo ou vidéo en cours de réception qui a sa mini-preview floue : seule la couverture floutée et son
+// icône s'affichent, sans bulle autour (comme le média une fois arrivé).
+export function isArrivingCover(message: Message) {
+  return (message.kind === 'image' || message.kind === 'video') && message.status === 'receiving' && !message.view_once && !!message.meta && !!parseMeta(message.meta).thumb;
 }
 
 // Sticker maison (lot 4.9) : une image envoyée comme telle, montrée petite et sans cadre.

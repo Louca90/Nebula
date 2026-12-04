@@ -1,6 +1,6 @@
 {
-  "version": "1.1.16",
-  "versionCode": 18,
-  "summary": "- Spotify : voyez ce que l'autre écoute en ce moment, ou son dernier morceau, sur l'accueil.",
+  "version": "1.1.17",
+  "versionCode": 19,
+  "summary": "- Glissez entre les photos d'un album, sautez directement à un message épinglé, nouveaux fonds pour chaque page.\n- Notifications plus claires (le pseudo en titre, « Liker » depuis la notification) et aperçu flou dès qu'un média arrive.\n- Spotify : barres animées quand l'autre écoute, et sa carte « En ce moment ».",
   "pages": {}
 }

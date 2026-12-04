@@ -1,6 +1,6 @@
-import { ComponentRef, RefObject, useEffect, useMemo, useState } from 'react';
+import { ComponentRef, RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { findNodeHandle, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Reanimated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Reanimated, { SharedValue, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { EASE } from '../../../motion';
 import { setIncognitoKeyboard } from '../../../../modules/pear-native';
 import { Check, Smile } from 'lucide-react-native';
@@ -14,6 +14,7 @@ import { createStyles, fixed, radius, spacing, useColors } from '../../../theme'
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { useChatStyles } from '../styles';
 import { ComposerModeCard } from './ComposerModeCard';
+import { setSendOrigin } from '../sendOrigin';
 import { RecordingRow } from './RecordingRow';
 import { AttachButton, AttachScrim, AttachSheet } from './AttachMenu';
 import { PickedFile } from '../../../chat/manager';
@@ -32,7 +33,8 @@ type Props = {
   // Appui long sur Envoyer : programmer le message.
   onSchedule: () => void;
   input: RefObject<ComponentRef<typeof TextInput> | null>;
-  keyboardOpen: boolean;
+  // Hauteur du clavier, suivie sur le fil de l'interface (useAnimatedKeyboard).
+  keyboardHeight: SharedValue<number>;
   // Pièces jointes : le « + » ouvre le menu Joindre au-dessus de la saisie.
   attachOpen: boolean;
   onToggleAttach: () => void;
@@ -63,7 +65,7 @@ export function Composer({
   onSend,
   onSchedule,
   input,
-  keyboardOpen,
+  keyboardHeight,
   attachOpen,
   onToggleAttach,
   onCloseAttach,
@@ -82,6 +84,7 @@ export function Composer({
   const colors = useColors();
   const bottom = useNavigationBarHeight();
   const voice = useVoiceRecorder(onVoiceRecorded, onVoiceTooShort);
+  const inputBox = useRef<ComponentRef<typeof View>>(null);
   // Les icônes jouent leur geste : l'avion part à chaque envoi, les ondes s'allument quand le micro est tenu.
   const [sent, setSent] = useState(0);
   const [holds, setHolds] = useState(0);
@@ -104,6 +107,10 @@ export function Composer({
   }, [voice.phase, field]);
   const fieldStyle = useAnimatedStyle(() => ({ opacity: field.get(), transform: [{ scaleX: 0.92 + 0.08 * field.get() }], transformOrigin: 'left center' }));
 
+  // Sous la saisie : la barre de navigation, que le clavier recouvre peu à peu en montant (sans saut à la
+  // fin de son ouverture, quand l'événement JS arrivait).
+  const bottomPad = useAnimatedStyle(() => ({ paddingBottom: spacing.sm + Math.max(0, bottom - keyboardHeight.get()) }));
+
   const mode = useMemo(
     () => (editing ? { kind: 'edit' as const, message: editing } : replyingTo ? { kind: 'reply' as const, message: replyingTo } : null),
     [editing, replyingTo],
@@ -117,12 +124,12 @@ export function Composer({
       {attachOpen && <AttachScrim onClose={onCloseAttach} style={styles.scrimDown} />}
       {attachOpen && <AttachSheet onPhotos={onPhotos} onFile={onFile} onLocation={onLocation} onStickers={onStickers} onCamera={onCamera} onOnce={onOnce} onSendRecent={onSendRecent} />}
       <ComposerModeCard mode={mode} name={name} onCancel={onCancelMode} onJump={onJump} />
-      <View style={[styles.composer, { paddingBottom: keyboardOpen ? spacing.sm : bottom + spacing.sm }]}>
+      <Reanimated.View style={[styles.composer, bottomPad]}>
         {/* Le champ reste en place sous la barre du vocal : il s'efface (planche « Vocal ») au lieu de disparaître d'un coup. */}
         {(
           <Reanimated.View style={[styles.field, fieldStyle]} pointerEvents={voice.phase === 'idle' ? 'auto' : 'none'}>
             <AttachButton open={attachOpen} onToggle={onToggleAttach} />
-            <View style={styles.inputBox}>
+            <View ref={inputBox} collapsable={false} style={styles.inputBox}>
             <TextInput
               ref={input}
               onLayout={() => {
@@ -155,6 +162,8 @@ export function Composer({
         ) : (draft.trim() || editing) ? (
           <IconButton
             onPress={() => {
+              // La bulle du message partira du champ de saisie (pas pour une modification).
+              if (!editing) inputBox.current?.measureInWindow((x, y, width, height) => setSendOrigin({ x, y, width, height }));
               setSent((count) => count + 1);
               onSend();
             }}
@@ -187,7 +196,7 @@ export function Composer({
         )}
         {/* Menu ouvert : un appui sur le bouton d'envoi ou le micro referme seulement le menu. */}
         {attachOpen && <Pressable onPress={onCloseAttach} accessibilityLabel={t('commun.fermer')} style={styles.sendCover} />}
-      </View>
+      </Reanimated.View>
     </View>
   );
 }

@@ -5,7 +5,6 @@ import Svg, { Circle } from 'react-native-svg';
 import { ArrowLeft } from 'lucide-react-native';
 
 import { chat } from '../chat/manager';
-import { getContactProfile } from '../chat/database';
 import { clearThoughtNotification } from '../chat/notifications';
 import { useThoughtStats } from '../couple/thoughts';
 import { haptics } from '../haptics';
@@ -15,6 +14,8 @@ import { t } from '../i18n';
 import { DURATION, timing } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
+import { getDisplayName } from '../chat/displayName';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 // Planche « Pense à toi et pouce contre pouce » : un appui sur le lys envoie une pensée (une vibration
 // douce chez l'autre) ; en bas, les deux pouces posés en même temps font vibrer les deux téléphones.
@@ -74,7 +75,7 @@ export function PenseScreen({ contact, onBack }: Props) {
   useSyncExternalStore(chat.subscribe, chat.getVersion);
   // Nébula : ouvrir Pense à toi efface ses notifications.
   useEffect(() => clearThoughtNotification(contact.publicKey), [contact.publicKey]);
-  const name = getContactProfile(contact.publicKey).name ?? contact.name;
+  const name = getDisplayName(contact.publicKey, contact.name);
   const stats = useThoughtStats();
   const [wave, setWave] = useState(0);
   const [sent, setSent] = useState(false);
@@ -135,6 +136,7 @@ export function PenseScreen({ contact, onBack }: Props) {
 
   return (
     <View style={[styles.screen, { paddingTop: top }]}>
+      <PageBackdrop page="pense" />
       <View style={styles.header}>
         <IconButton onPress={onBack} label={t('commun.retour')}>
           <ArrowLeft size={22} color={colors.text} strokeWidth={1.8} />

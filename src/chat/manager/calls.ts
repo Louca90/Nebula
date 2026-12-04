@@ -17,6 +17,7 @@ import { addSystemMessage } from './outbox';
 import { pushKeysFor } from './secure';
 import { asPayload, Payload } from './types';
 import { resolveToken } from './wake';
+import { getDisplayName } from '../displayName';
 
 // Appels audio et vidéo (vague 5). Tout passe par la connexion directe déjà chiffrée avec le contact :
 // l'invitation, la réponse et les pistes (peer.ts). Le push « call » ne fait que réveiller l'autre
@@ -182,7 +183,7 @@ const live = () => !!state && state.phase !== 'ended';
 const newId = () => to_base64(randombytes_buf(12));
 
 function nameOf(core: ChatCore, contact: string) {
-  return getContactProfile(contact).name ?? core.names.get(contact) ?? 'Nébula';
+  return getDisplayName(contact, core.names.get(contact) ?? 'Nébula');
 }
 
 function sendCall(core: ChatCore, contact: string, message: Payload) {

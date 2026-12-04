@@ -22,6 +22,7 @@ import { DURATION, enterUp, timing } from '../motion';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
 import { BackdropPicker } from '../components/BackdropPicker';
 import { t } from '../i18n';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 const AVATAR = 72;
 // Les blocs de la page arrivent l'un après l'autre à l'ouverture.
@@ -124,6 +125,7 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
 
   return (
     <Screen>
+      <PageBackdrop page="profil" />
       <Header title={t('profil.titre')} />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: barSpace + spacing.lg }]} keyboardShouldPersistTaps="handled">
@@ -168,9 +170,19 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
                 <SettingRow
                   icon={Music}
                   label="Spotify"
-                  detail={spotifyConnected ? t('musique.connecte') : t('musique.connecterAide')}
-                  value={spotifyConnected ? t('musique.deconnecter') : t('musique.connecterCourt')}
-                  onPress={() => (spotifyConnected ? disconnectSpotify() : connectSpotify()).catch((e) => log.warn('spotify', e))}
+                  // L'état actuel (« Connecté »), pas l'action suivante. Se déconnecter demande confirmation.
+                  detail={spotifyConnected ? t('musique.connecteAide') : t('musique.connecterAide')}
+                  value={spotifyConnected ? t('musique.etatConnecte') : t('musique.etatDeconnecte')}
+                  onPress={() => {
+                    if (!spotifyConnected) {
+                      connectSpotify().catch((e) => log.warn('spotify', e));
+                      return;
+                    }
+                    showDialog(t('musique.deconnecterQuestion'), t('musique.deconnecterAide'), [
+                      { label: t('musique.deconnecter'), style: 'danger', onPress: () => disconnectSpotify().catch((e) => log.warn('spotify', e)) },
+                      { label: t('commun.annuler'), style: 'cancel' },
+                    ]);
+                  }}
                 />
               )}
             </SettingsGroup>

@@ -12,11 +12,12 @@ import { AvatarViewer } from '../components/AvatarViewer';
 import { Avatar, Button, Header, Screen, usePressFeedback } from '../components/ui';
 import { enterUp, popIn, popOut, timing } from '../motion';
 import { ContactMedia } from './contact/ContactMedia';
+import { PartnerNowCard } from './contact/PartnerNowCard';
 import { ROUTE } from './chat/constants';
 import { ephemeralLabel } from './chat/format';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
-import { Backdrop } from '../components/nebula';
 import { t, TextKey } from '../i18n';
+import { PageBackdrop } from '../components/PageBackdrop';
 
 type Props = {
   initialName: string;
@@ -196,7 +197,7 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
   return (
     <Screen>
       {/* Nébula : son profil sur le fond Horizon à grain des planches. */}
-      <Backdrop kind="horizon" />
+      <PageBackdrop page="contact" />
       <Header title="" onBack={onBack} />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -208,7 +209,6 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
               {online && <Reanimated.View entering={popIn()} exiting={popOut()} style={styles.onlineDot} />}
             </Reanimated.View>
             <Text style={styles.name} numberOfLines={1}>{initialName}</Text>
-            {profile.name && profile.name !== initialName && <Text style={styles.chosenName} numberOfLines={1}>{profile.name}</Text>}
             <Reanimated.Text key={presence} entering={enterUp(0)} style={[styles.presence, online && styles.presenceOnline]} numberOfLines={1}>
               {presence}
             </Reanimated.Text>
@@ -236,6 +236,8 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
               <ContactMedia messages={messages} />
             ) : (
               <>
+                {/* Nébula : sa position et ce qu'il écoute, en tête de sa fiche. */}
+                <PartnerNowCard contactKey={contactKey} name={initialName} />
                 <View style={styles.card}>
                   {rows.map(({ icon: Icon, color, label, sub, onPress }, index) => (
                     <Pressable key={label} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [styles.row, index > 0 && styles.rowDivider, pressed && styles.rowPressed]}>
@@ -296,10 +298,6 @@ const useStyles = createStyles((colors) => ({
     fontWeight: '700',
     letterSpacing: -0.4,
     color: colors.text,
-  },
-  chosenName: {
-    fontSize: 14,
-    color: colors.textMuted,
   },
   presence: {
     fontSize: 13,

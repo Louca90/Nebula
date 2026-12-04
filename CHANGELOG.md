@@ -1,5 +1,37 @@
 # Journal des versions
 
+## 1.1.17 (versionCode 19)
+
+### Résumé
+
+- Glissez entre les photos d'un album, sautez directement à un message épinglé, nouveaux fonds pour chaque page.
+- Notifications plus claires (le pseudo en titre, « Liker » depuis la notification) et aperçu flou dès qu'un média arrive.
+- Spotify : barres animées quand l'autre écoute, et sa carte « En ce moment ».
+
+### Détails
+
+#### Nouveautés
+
+- Notification d'un message : l'action « Marquer comme lu » devient « Liker » (cœur sur le dernier message reçu, puis la conversation est lue).
+- Noms : partout (conversation, notifications, profil, j'aime, appels, Nous, cycle, médias) seul le pseudo donné au contact s'affiche, jamais le nom qu'il s'est choisi. Helper centralisé `getDisplayName()` (src/chat/displayName.ts).
+- Notifications : le pseudo en titre et seulement l'action dans le texte, jamais le nom répété (« vous a envoyé une photo », « a liké votre message », « a essayé de vous appeler », « pense à toi · … », « vous a bloqué »). Le serveur n'envoie que des pushs de données, aucun texte n'y est construit.
+- Message épinglé (et citation, recherche) : saut direct au lieu de faire défiler toute la conversation. Seule une fenêtre autour du message est chargée, la pagination repart de là dans les deux sens, puis le message est mis en évidence brièvement. La notification de j'aime est simplifiée en « <pseudo> · a liké votre message » (voir la ligne des notifications).
+- Profil → Spotify : la valeur affichée est l'état actuel (« Connecté » / « Non connecté »), et la déconnexion demande une confirmation.
+- Accueil → En écoute : carte de lecture avec une pochette plus grande (64 px, image Spotify 300 px) et le titre du morceau en gras blanc, l'artiste dessous.
+- Spotify : quand l'autre écoute en ce moment, de petites barres d'égaliseur bougent à côté de son statut (Nous) et sur la carte de lecture. Sa fiche (appui sur sa photo) commence par une carte « En ce moment » : sa position partagée (mini-carte, ville, heure) et la preview de ce qu'il écoute (pochette, titre, artiste).
+- Fonds : six nouveaux fonds à grain (Nuit, Rose, Lagune, Braise, Brume, Éclipse, générés par scripts/render-extra-backgrounds.mjs), au choix dans Profil → Fond des conversations (défilement horizontal). Réglages → Apparence → Fond des pages : un choix pour toutes les pages, puis un réglage par page (Nous, Conversations, Pense à toi, dates, cycle, médias, fiche, appel, verrouillage, demandes, profil, réglages) qui l'emporte ; « Par défaut » garde le fond d'origine.
+- Visionneuse : plusieurs photos ou vidéos envoyées d'un coup (album) se parcourent en glissant à gauche ou à droite, avec un compteur « 2 / 5 ». Pareil dans la galerie des médias, sur toute la grille.
+- Nous → Médias partagés : un appui sur une miniature ouvre directement ce média dans la visionneuse (il s'agrandit depuis sa place) ; en la fermant, on arrive dans la galerie.
+- Réglages → Confidentialité → « Flouter les médias récents » (gardé sur le téléphone) : sur Nous, les miniatures des médias partagés sont floutées. Le flou ne part qu'en ouvrant un média (celui-là) ou en affichant toute la galerie, et revient quand l'app passe en arrière-plan.
+- Réception d'une photo ou d'une vidéo : plus de bulle autour, seulement la couverture floutée et l'icône du média, en fondu une fois chargée. La mini-preview floue (32 px, déjà envoyée dans l'annonce du fichier, avant les paquets) déclenche maintenant la notification dès son arrivée, et la notification l'affiche en grand (floutée) ; pas de seconde notification à la fin du fichier. Le format du protocole ne change pas.
+- Conversation : un message envoyé part du champ de saisie (bord droit et bas alignés) et glisse jusqu'à sa place dans le fil en 420 ms, sur le fil de l'interface, en grossissant de 92 % à 100 % ; repli sur l'entrée habituelle si le fil est défilé loin du bas, respect du réglage « réduire les animations ».
+
+#### Corrections
+
+- Conversation : le bouton « + » ferme le clavier avant d'ouvrir le menu Joindre.
+- Calendrier du cycle : en tournant la page, l'ancien mois ne réapparaît plus un instant. Chaque mois garde sa place et sa vue sur le ruban (clé stable, aucun recentrage), la page avance côté interface dans la même image, et deux mois sont pré-dessinés de chaque côté.
+- Conversation : la carte de réponse et la saisie montent avec le clavier image par image (useAnimatedKeyboard sur le fil de l'interface, plus de KeyboardAvoidingView), la carte mesure sa hauteur sans nouveau rendu et ne saute plus ; répondre avec le clavier déjà ouvert ne le referme plus.
+
 ## 1.1.16 (versionCode 18)
 
 ### Résumé
