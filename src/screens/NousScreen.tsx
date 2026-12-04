@@ -418,6 +418,7 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
 // pas encore connecté ici, il propose de connecter son compte.
 function MusicRow({ name }: { name: string }) {
   const styles = useStyles();
+  const colors = useColors();
   const { theirs } = useMusic();
   const connected = useSpotifyConnected();
   const [now, setNow] = useState(Date.now);
@@ -426,18 +427,38 @@ function MusicRow({ name }: { name: string }) {
     return () => clearInterval(timer);
   }, []);
   const live = !!theirs && theirs.playing && now - theirs.at < 10 * 60_000;
-  const detail = theirs ? `${theirs.title} · ${theirs.artist}` : connected ? t('musique.rien', { nom: name }) : t('musique.connecter');
+  const detail = connected ? t('musique.rien', { nom: name }) : t('musique.connecter');
   const onPress = () => {
     if (!connected) connectSpotify().catch((e) => log.warn('spotify', e));
     else if (theirs?.url) Linking.openURL(theirs.url).catch((e) => log.warn('spotify', e));
   };
+  // La carte de lecture : grande pochette, titre en gras blanc, artiste dessous.
+  if (theirs) {
+    const label = `${live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })} · ${live ? t('musique.maintenant') : relativeTime(theirs.at, now)}`;
+    return (
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={({ pressed }) => [styles.row, styles.rowBorder, styles.musicRow, pressed && styles.rowPressed]}>
+        {theirs.art ? (
+          <Image source={{ uri: theirs.art }} style={styles.musicCover} />
+        ) : (
+          <View style={[styles.musicCover, styles.musicCoverEmpty]}>
+            <Music size={24} color={fixed.lilac} strokeWidth={1.8} />
+          </View>
+        )}
+        <View style={styles.flex}>
+          <Text style={styles.musicLabel} numberOfLines={1}>{label}</Text>
+          <Text style={styles.musicTitle} numberOfLines={1}>{theirs.title}</Text>
+          <Text style={styles.rowDetail} numberOfLines={1}>{theirs.artist}</Text>
+        </View>
+        <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
+      </Pressable>
+    );
+  }
   return (
     <TodayRow
-      label={theirs ? (live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })) : t('musique.titre')}
+      label={t('musique.titre')}
       detail={detail}
-      value={theirs ? (live ? t('musique.maintenant') : relativeTime(theirs.at, now)) : undefined}
       onPress={onPress}
-      icon={theirs?.art ? <Image source={{ uri: theirs.art }} style={styles.musicArt} /> : <Music size={18} color={fixed.lilac} strokeWidth={1.8} />}
+      icon={<Music size={18} color={fixed.lilac} strokeWidth={1.8} />}
     />
   );
 }
@@ -452,10 +473,28 @@ function CalendarGlyph({ color, size = 24 }: { color: string; size?: number }) {
 }
 
 const useStyles = createStyles((colors) => ({
-  musicArt: {
-    width: 26,
-    height: 26,
-    borderRadius: 6,
+  musicRow: {
+    paddingVertical: 12,
+  },
+  musicCover: {
+    width: 64,
+    height: 64,
+    borderRadius: 10,
+  },
+  musicCoverEmpty: {
+    backgroundColor: colors.signature,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  musicLabel: {
+    fontSize: 12,
+    color: fixed.mutedLight,
+  },
+  musicTitle: {
+    marginTop: 2,
+    fontSize: 16,
+    fontWeight: '700',
+    color: fixed.white,
   },
   screen: {
     flex: 1,
