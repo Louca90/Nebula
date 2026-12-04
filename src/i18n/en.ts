@@ -1382,7 +1382,7 @@ export const en: Dictionary = {
   },
   flouMedias: {
     titre: 'Blur recent media',
-    aide: 'On Us, thumbnails stay blurred until you open a media or the whole gallery',
+    aide: 'On Us, thumbnails are blurred; only the media you open is sharp, and it blurs again once closed',
   },
   captures: {
     groupe: 'Screen',

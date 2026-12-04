@@ -1,5 +1,11 @@
 # Journal des versions
 
+## Prochaine version
+
+### Détails
+
+- Nous → Médias partagés (flou activé) : seul le média ouvert est net ; une fois refermé, il redevient flou, sans attendre le passage en arrière-plan. Ouvrir la galerie ne retire plus le flou de la carte.
+
 ## 1.1.17 (versionCode 19)
 
 ### Résumé

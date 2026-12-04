@@ -1387,7 +1387,7 @@ export const fr = {
   },
   flouMedias: {
     titre: 'Flouter les médias récents',
-    aide: 'Sur Nous, les miniatures restent floues jusqu’à ce qu’on ouvre un média ou toute la galerie',
+    aide: 'Sur Nous, les miniatures sont floues ; seul le média ouvert est net, et il redevient flou une fois fermé',
   },
   captures: {
     groupe: 'Écran',
