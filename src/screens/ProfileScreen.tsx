@@ -168,9 +168,19 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
                 <SettingRow
                   icon={Music}
                   label="Spotify"
-                  detail={spotifyConnected ? t('musique.connecte') : t('musique.connecterAide')}
-                  value={spotifyConnected ? t('musique.deconnecter') : t('musique.connecterCourt')}
-                  onPress={() => (spotifyConnected ? disconnectSpotify() : connectSpotify()).catch((e) => log.warn('spotify', e))}
+                  // L'état actuel (« Connecté »), pas l'action suivante. Se déconnecter demande confirmation.
+                  detail={spotifyConnected ? t('musique.connecteAide') : t('musique.connecterAide')}
+                  value={spotifyConnected ? t('musique.etatConnecte') : t('musique.etatDeconnecte')}
+                  onPress={() => {
+                    if (!spotifyConnected) {
+                      connectSpotify().catch((e) => log.warn('spotify', e));
+                      return;
+                    }
+                    showDialog(t('musique.deconnecterQuestion'), t('musique.deconnecterAide'), [
+                      { label: t('musique.deconnecter'), style: 'danger', onPress: () => disconnectSpotify().catch((e) => log.warn('spotify', e)) },
+                      { label: t('commun.annuler'), style: 'cancel' },
+                    ]);
+                  }}
                 />
               )}
             </SettingsGroup>

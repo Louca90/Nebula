@@ -9,6 +9,7 @@
 - Noms : partout (conversation, notifications, profil, j'aime, appels, Nous, cycle, médias) seul le pseudo donné au contact s'affiche, jamais le nom qu'il s'est choisi. Helper centralisé `getDisplayName()` (src/chat/displayName.ts).
 - Notifications : le pseudo en titre et seulement l'action dans le texte, jamais le nom répété (« vous a envoyé une photo », « a liké votre message », « a essayé de vous appeler », « pense à toi · … », « vous a bloqué »). Le serveur n'envoie que des pushs de données, aucun texte n'y est construit.
 - Message épinglé (et citation, recherche) : saut direct au lieu de faire défiler toute la conversation. Seule une fenêtre autour du message est chargée, la pagination repart de là dans les deux sens, puis le message est mis en évidence brièvement. La notification de j'aime est simplifiée en « <pseudo> · a liké votre message » (voir la ligne des notifications).
+- Profil → Spotify : la valeur affichée est l'état actuel (« Connecté » / « Non connecté »), et la déconnexion demande une confirmation.
 
 ## 1.1.16 (versionCode 18)
 
