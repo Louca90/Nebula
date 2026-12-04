@@ -15,6 +15,7 @@
 - Calendrier du cycle : en tournant la page, l'ancien mois ne réapparaît plus un instant. Chaque mois garde sa place et sa vue sur le ruban (clé stable, aucun recentrage), la page avance côté interface dans la même image, et deux mois sont pré-dessinés de chaque côté.
 - Fonds : six nouveaux fonds à grain (Nuit, Rose, Lagune, Braise, Brume, Éclipse, générés par scripts/render-extra-backgrounds.mjs), au choix dans Profil → Fond des conversations (défilement horizontal). Réglages → Apparence → Fond des pages : un choix pour toutes les pages, puis un réglage par page (Nous, Conversations, Pense à toi, dates, cycle, médias, fiche, appel, verrouillage, demandes, profil, réglages) qui l'emporte ; « Par défaut » garde le fond d'origine.
 - Visionneuse : plusieurs photos ou vidéos envoyées d'un coup (album) se parcourent en glissant à gauche ou à droite, avec un compteur « 2 / 5 ». Pareil dans la galerie des médias, sur toute la grille.
+- Nous → Médias partagés : un appui sur une miniature ouvre directement ce média dans la visionneuse (il s'agrandit depuis sa place) ; en la fermant, on arrive dans la galerie.
 
 ## 1.1.16 (versionCode 18)
 

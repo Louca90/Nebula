@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
+import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useSharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -34,6 +34,7 @@ import { useThoughtsToday } from '../couple/thoughts';
 import { BackgroundCard } from './nous/BackgroundCard';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
+import { loadViewerMedia, MediaViewer, Viewing } from './chat/components/MediaViewer';
 
 // Onglet Nous : la planche « Elvira · Accueil ». Sa photo, son état, la conversation, Pense à toi,
 // le compte à rebours et les médias partagés, sur le fond Horizon.
@@ -54,6 +55,7 @@ type Props = {
 
 const AVATAR = 72;
 const MEDIA_COUNT = 4;
+type ViewRef = ComponentRef<typeof View>;
 
 // L'heure du dernier message aujourd'hui (« 19:02 »), « hier », puis « il y a 3 j » ou la date.
 function when(at: number, now: number) {
@@ -71,12 +73,14 @@ function StaticLily({ size, color }: { size: number; color: string }) {
   return <Lily size={size} color={color} open={open} />;
 }
 
-function MediaTile({ message, onPress, index }: { message: Message; onPress: () => void; index: number }) {
+// Une miniature de la carte des médias partagés. Un appui ouvre ce média, mesuré pour s'agrandir depuis sa place.
+function MediaTile({ message, onPress, index }: { message: Message; onPress: (view: ViewRef | null) => void; index: number }) {
   const styles = useStyles();
   const poster = useMediaPreview(message);
+  const view = useRef<ViewRef>(null);
   return (
     <Reanimated.View entering={enterUp(8, 260, index * 30)} style={styles.tileWrap}>
-      <Pressable onPress={onPress} style={styles.tile}>
+      <Pressable ref={view} onPress={() => onPress(view.current)} style={styles.tile} accessibilityRole="button" accessibilityLabel={describeMessage(message)}>
         {poster && <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
       </Pressable>
     </Reanimated.View>
@@ -146,6 +150,9 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const moods = useMoods();
   const music = useMusic();
   const [moodOpen, setMoodOpen] = useState(false);
+  // Médias récents : celui ouvert dans la visionneuse.
+  const [viewing, setViewing] = useState<Viewing | null>(null);
+
   // Appui sur la question du matin : le choix de l'humeur s'ouvre.
   const moodRequests = useSyncExternalStore(subscribeMoodSheet, moodSheetRequests);
   useEffect(() => {
@@ -187,6 +194,23 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const last = getLastMessage(key);
   const unread = getUnreadCounts().get(key) ?? 0;
   const media = getMediaMessages(key).slice(0, MEDIA_COUNT);
+  const openGallery = () => onMedia(partner);
+  // Un appui sur une miniature ouvre CE média dans la visionneuse (un fichier ouvre la galerie).
+  const openRecent = (message: Message, view: ViewRef | null) => {
+    if (message.kind !== 'image' && message.kind !== 'video') {
+      openGallery();
+      return;
+    }
+    view?.measureInWindow(async (x, y, width, height) => {
+      try {
+        const loaded = await loadViewerMedia(message);
+        setViewing({ message, rect: { x, y, width, height }, ...loaded });
+      } catch (e) {
+        log.warn('média récent', e);
+        openGallery();
+      }
+    });
+  };
   const status = recording ? t('chat.enregistreVocal') : typing ? t('nous.ecrit') : online ? (route === 'relay' ? t('nous.enLigneRelais') : t('nous.enLigneDirect')) : t('nous.horsLigne');
   const days = nextDate ? daysUntil(nextDate, now) : null;
   const away = distanceBetween(key, located, now);
@@ -318,18 +342,28 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
           <>
             <View style={styles.mediaHead}>
               <Text style={styles.cap}>{t('nous.mediasPartages')}</Text>
-              <Pressable onPress={() => onMedia(partner)} hitSlop={10}>
+              <Pressable onPress={openGallery} hitSlop={10}>
                 <Text style={styles.seeAll}>{t('nous.toutVoir')}</Text>
               </Pressable>
             </View>
             <View style={styles.media}>
               {media.map((message, index) => (
-                <MediaTile key={message.id} message={message} index={index} onPress={() => onMedia(partner)} />
+                <MediaTile key={message.id} message={message} index={index} onPress={(view) => openRecent(message, view)} />
               ))}
             </View>
           </>
         )}
       </ScrollView>
+      {/* Un média de la carte, ouvert seul ; en le fermant, on arrive dans la galerie. */}
+      {viewing && (
+        <MediaViewer
+          viewing={viewing}
+          onClose={() => {
+            setViewing(null);
+            openGallery();
+          }}
+        />
+      )}
       {moodOpen && <MoodSheet current={myMood?.mood ?? null} onClose={() => setMoodOpen(false)} onPick={pickMood} />}
     </View>
   );
