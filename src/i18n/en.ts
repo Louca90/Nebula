@@ -473,6 +473,7 @@ export const en: Dictionary = {
     canal: 'Messages',
     repondre: 'Reply',
     marquerLu: 'Mark as read',
+    liker: 'Like',
     reception: 'Receiving a file from {nom}',
     receptionPause: 'Download paused, open Nébula',
     photoDe: '{nom} sent you a photo',

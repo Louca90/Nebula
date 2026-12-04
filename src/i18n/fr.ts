@@ -472,6 +472,7 @@ export const fr = {
     canal: 'Messages',
     repondre: 'Répondre',
     marquerLu: 'Marquer comme lu',
+    liker: 'Liker',
     reception: 'Réception d\'un fichier de {nom}',
     receptionPause: 'Réception en pause, ouvre Nébula',
     photoDe: '{nom} vous a envoyé une photo',

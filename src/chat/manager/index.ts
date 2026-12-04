@@ -5,7 +5,7 @@ import { Identity } from '../../crypto/pairing';
 import { PeerStatus, RouteType } from '../../network/peer';
 import { Contact, loadContacts, loadOrCreateIdentity, saveContacts } from '../../storage';
 import { t } from '../../i18n';
-import { getPartnerKey, addMessage, blockKey, dropMessageFile, getExpiredMessages, getSpentOnce, markOnceOpened, deleteMessage, deleteRelayIncoming, editMessage, getMessage, getPendingRequests, getRelayIncoming, unblockKey, markConversationRead, Message, addScheduledMessage, getDueScheduled, releaseScheduled, setConversationSetting, setMessagePinned, setIncomingStatus, setReaction, setStatus, getUndelivered, getReadMessages, getOutboxEvents, getUpload, removeOutboxEventsWithAction } from '../database';
+import { getPartnerKey, addMessage, blockKey, dropMessageFile, getExpiredMessages, getSpentOnce, markOnceOpened, deleteMessage, deleteRelayIncoming, editMessage, getMessage, getPendingRequests, getRelayIncoming, unblockKey, markConversationRead, Message, addScheduledMessage, getDueScheduled, releaseScheduled, setConversationSetting, setMessagePinned, setIncomingStatus, setReaction, setStatus, getUndelivered, getReadMessages, getOutboxEvents, getUpload, removeOutboxEventsWithAction, getNotificationMessages } from '../database';
 import { latestReadId } from '../readCursor';
 import { clearMessageNotification, startSendingService, stopSendingService } from '../notifications';
 import { encodeMeta, MessageMeta, parseMeta } from '../meta';
@@ -63,6 +63,7 @@ const BACKGROUND_SEND_POLL_MS = 1000;
 const BACKGROUND_RECENT_MS = 10 * 60 * 1000;
 
 // Attente native : en arrière-plan, setTimeout ne tourne pas (voir backgroundSleep).
+const NOTIFICATION_LIKE = '❤️';
 const sleep = backgroundSleep;
 
 class ChatManager extends ChatCore {
@@ -218,6 +219,15 @@ class ChatManager extends ChatCore {
     this.queueReadCursor(contact);
     await deliverNow(this, contact).catch((e) => log.warn('lecture', e));
     this.notify();
+  }
+
+  // « Liker » de la notification : le cœur part sur le dernier message reçu (sans le retirer s'il y est
+  // déjà), puis la conversation est marquée comme lue, comme avec l'ancien « Marquer comme lu ».
+  async likeFromNotification(contact: string) {
+    await this.ensurePrepared();
+    const last = [...getNotificationMessages(contact)].reverse().find((message) => message.mine === 0);
+    if (last && last.my_reaction !== NOTIFICATION_LIKE) this.react(contact, last.id, NOTIFICATION_LIKE);
+    await this.markReadFromNotification(contact);
   }
 
   // --- Suppression et blocage d'un contact ---
