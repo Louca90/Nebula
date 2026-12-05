@@ -7,6 +7,7 @@
 - Nous → Médias partagés (flou activé) : seul le média ouvert est net ; une fois refermé, il redevient flou, sans attendre le passage en arrière-plan. Ouvrir la galerie ne retire plus le flou de la carte.
 - Nous → Médias partagés : refermer un média ouvert depuis la carte revient sur Nous (la galerie ne s'ouvre plus).
 - Réglages → Apparence → Fond des pages : nouvel éditeur. Un aperçu en forme de téléphone montre la page avec le fond choisi, les fonds défilent dessous en vignettes portrait (« Par défaut » montre le fond hérité, « Aucun » un écran noir), la feuille a une hauteur fixe et rien n'est coupé. Dans la liste, chaque page affiche le nom de son fond, avec « Choisi pour cette page » quand il est personnalisé.
+- Carte : glisser à gauche ou à droite depuis le panneau du bas (contact, position partagée) change d'onglet, comme sur Nous et Profil ; sur la carte elle-même, les glissés restent pour la déplacer.
 
 ## 1.1.17 (versionCode 19)
 
