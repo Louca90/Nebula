@@ -1,6 +1,6 @@
 {
-  "version": "1.1.20",
-  "versionCode": 22,
-  "summary": "- Changer d'onglet en glissant est maintenant fluide : plus d'éclair de l'onglet précédent, et pas d'animation d'entrée au glissé.",
+  "version": "1.1.21",
+  "versionCode": 23,
+  "summary": "- Les animations des onglets ne jouent plus qu'en touchant la barre du bas : plus d'animation au retour d'une conversation ou des réglages.",
   "pages": {}
 }
