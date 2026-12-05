@@ -1,5 +1,11 @@
 # Journal des versions
 
+## Prochaine version
+
+### Détails
+
+- Onglets : les animations d'entrée de Nous, Carte et Profil ne jouent plus qu'en touchant un onglet de la barre du bas. Revenir d'une conversation ou des réglages, glisser entre les onglets ou ouvrir l'app affiche la page directement. Corrige aussi la 1.1.20, où la page gardée sous une conversation était recréée au retour (l'enveloppe des pages du dessous est de nouveau la même que celle du dessus).
+
 ## 1.1.20 (versionCode 22)
 
 ### Résumé
