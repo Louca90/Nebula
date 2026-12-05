@@ -1,8 +1,9 @@
 import { ComponentRef, useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import { File as FsFile } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { Check } from 'lucide-react-native';
 
 import { Message } from '../../chat/database';
 import { formatSize } from '../../chat/files';
@@ -13,7 +14,8 @@ import { usePressFeedback } from '../../components/ui';
 import { dateLocale, t } from '../../i18n';
 import { EmptyState } from '../../components/EmptyState';
 import { DURATION, EASE, enterUp, timing } from '../../motion';
-import { createStyles, radius, spacing, useColors } from '../../theme';
+import { createStyles, fixed, radius, spacing, useColors } from '../../theme';
+import { haptics } from '../../haptics';
 import { browsable, loadViewerMedia, MediaViewer, Viewing } from '../chat/components/MediaViewer';
 import { dayLabel } from '../chat/format';
 
@@ -46,8 +48,31 @@ function extension(name: string) {
   return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1, dot + 5).toUpperCase() : '';
 }
 
+// Sélection (appui long dans la galerie) : la case rétrécit un peu et une coche lilas s'allume.
+function useSelectedStyle(selected: boolean) {
+  const on = useSharedValue(selected ? 1 : 0);
+  useEffect(() => {
+    on.set(timing(selected ? 1 : 0, DURATION.small));
+  }, [selected, on]);
+  const shrink = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.08 * on.get() }] }));
+  const mark = useAnimatedStyle(() => ({ opacity: on.get(), transform: [{ scale: 0.6 + 0.4 * on.get() }] }));
+  return { shrink, mark };
+}
+
+function SelectMark({ style, selecting }: { style: ReturnType<typeof useSelectedStyle>['mark']; selecting: boolean }) {
+  const styles = useStyles();
+  return (
+    <>
+      {selecting && <View pointerEvents="none" style={styles.markEmpty} />}
+      <Reanimated.View pointerEvents="none" style={[styles.markOn, style]}>
+        <Check size={12} color={fixed.black} strokeWidth={3} />
+      </Reanimated.View>
+    </>
+  );
+}
+
 // Une case de la grille : la photo, ou l'image de la vidéo avec la petite icône de lecture arrondie.
-function Tile({ message, size, index, onOpen }: { message: Message; size: number; index: number; onOpen: (message: Message, view: ViewRef | null) => void }) {
+function Tile({ message, size, index, onOpen, selection }: { message: Message; size: number; index: number; onOpen: (message: Message, view: ViewRef | null) => void; selection?: SelectionProps }) {
   const colors = useColors();
   const styles = useStyles();
   const view = useRef<ViewRef>(null);
@@ -55,10 +80,21 @@ function Tile({ message, size, index, onOpen }: { message: Message; size: number
   const poster = useMediaPreview(message);
   const appear = useSharedValue(0);
   const imageStyle = useAnimatedStyle(() => ({ opacity: appear.get() }));
+  const selected = !!selection?.selected.has(message.id);
+  const selecting = !!selection && selection.selected.size > 0;
+  const { shrink, mark } = useSelectedStyle(selected);
 
   return (
     <Reanimated.View entering={index < CASCADE ? tileIn(index * CASCADE_STEP) : undefined}>
-      <Pressable ref={view} onPress={() => onOpen(message, view.current)} style={{ width: size, height: size }}>
+      <Pressable
+        ref={view}
+        onPress={() => (selecting ? selection.onToggle(message) : onOpen(message, view.current))}
+        onLongPress={selection ? () => selection.onLongPress(message) : undefined}
+        delayLongPress={320}
+        accessibilityState={selecting ? { selected } : undefined}
+        style={{ width: size, height: size }}
+      >
+        <Reanimated.View style={[StyleSheet.absoluteFill, shrink]}>
         <View style={styles.tileBackground} />
         {poster && (
           <Reanimated.Image
@@ -73,6 +109,8 @@ function Tile({ message, size, index, onOpen }: { message: Message; size: number
             <PlayIcon size={10} color={colors.onMedia} />
           </View>
         )}
+        </Reanimated.View>
+        <SelectMark style={mark} selecting={selecting} />
       </Pressable>
     </Reanimated.View>
   );
@@ -99,11 +137,73 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
   );
 }
 
+// Une ligne de fichier, sélectionnable comme les cases.
+function FileRow({ message, index, now, locale, onOpen, selection }: { message: Message; index: number; now: number; locale: string; onOpen: (message: Message) => void; selection?: SelectionProps }) {
+  const styles = useStyles();
+  const selected = !!selection?.selected.has(message.id);
+  const selecting = !!selection && selection.selected.size > 0;
+  const { shrink, mark } = useSelectedStyle(selected);
+  return (
+    <Reanimated.View entering={index < CASCADE ? enterUp(8, 240, index * CASCADE_STEP) : undefined}>
+      <Pressable
+        onPress={() => (selecting ? selection.onToggle(message) : onOpen(message))}
+        onLongPress={selection ? () => selection.onLongPress(message) : undefined}
+        delayLongPress={320}
+        accessibilityState={selecting ? { selected } : undefined}
+        style={({ pressed }) => [pressed && styles.pressed]}
+      >
+        <Reanimated.View style={[styles.file, selected && styles.fileSelected, shrink]}>
+          <View style={styles.fileIcon}>
+            <Text style={styles.fileExt} numberOfLines={1}>{extension(message.text)}</Text>
+          </View>
+          <View style={styles.fileText}>
+            <Text style={styles.fileName} numberOfLines={1}>{message.text}</Text>
+            <Text style={styles.fileMeta} numberOfLines={1}>
+              {[
+                message.mine ? t('contact.envoye') : t('contact.recu'),
+                message.file_size ? formatSize(message.file_size) : null,
+                dayLabel(message.created_at, now, locale),
+              ].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          {selecting && (
+            <View style={styles.fileMark}>
+              <SelectMark style={mark} selecting />
+            </View>
+          )}
+        </Reanimated.View>
+      </Pressable>
+    </Reanimated.View>
+  );
+}
+
+// La sélection, tenue par l'écran qui affiche la grille (galerie Médias) : un appui long sélectionne,
+// puis chaque appui ajoute ou retire.
+export type SelectionProps = { selected: Set<string>; onToggle: (message: Message) => void; onLongPress: (message: Message) => void };
+
+export function useMediaSelection() {
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const toggle = (message: Message) => {
+    haptics.select();
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(message.id)) next.delete(message.id);
+      else next.add(message.id);
+      return next;
+    });
+  };
+  const longPress = (message: Message) => {
+    haptics.action();
+    setSelected((current) => new Set(current).add(message.id));
+  };
+  return { selected, clear: () => setSelected(new Set()), props: { selected, onToggle: toggle, onLongPress: longPress } satisfies SelectionProps };
+}
+
 // L'onglet « Médias » du profil d'un contact : photos et vidéos envoyées et reçues, puis les fichiers.
 // Les messages sont lus par ContactScreen (le nombre s'affiche dans l'onglet).
 // fixedKind : la sorte imposée de l'extérieur (écran Médias de Nébula, qui a ses propres onglets) ; les
 // pastilles disparaissent alors.
-export function ContactMedia({ messages, fixedKind }: { messages: Message[]; fixedKind?: Kind }) {
+export function ContactMedia({ messages, fixedKind, selection }: { messages: Message[]; fixedKind?: Kind; selection?: SelectionProps }) {
   const styles = useStyles();
   const [chosenKind, setKind] = useState<Kind>('media');
   const kind = fixedKind ?? chosenKind;
@@ -156,29 +256,13 @@ export function ContactMedia({ messages, fixedKind }: { messages: Message[]; fix
         ) : kind === 'media' ? (
           <View style={styles.grid} onLayout={({ nativeEvent }) => setGridWidth(nativeEvent.layout.width)}>
             {tileSize > 0 && media.map((message, index) => (
-              <Tile key={message.id} message={message} size={tileSize} index={index} onOpen={openMedia} />
+              <Tile key={message.id} message={message} size={tileSize} index={index} onOpen={openMedia} selection={selection} />
             ))}
           </View>
         ) : (
           <View style={styles.files}>
             {files.map((message, index) => (
-              <Reanimated.View key={message.id} entering={index < CASCADE ? enterUp(8, 240, index * CASCADE_STEP) : undefined}>
-                <Pressable onPress={() => openFile(message)} style={({ pressed }) => [styles.file, pressed && styles.pressed]}>
-                  <View style={styles.fileIcon}>
-                    <Text style={styles.fileExt} numberOfLines={1}>{extension(message.text)}</Text>
-                  </View>
-                  <View style={styles.fileText}>
-                    <Text style={styles.fileName} numberOfLines={1}>{message.text}</Text>
-                    <Text style={styles.fileMeta} numberOfLines={1}>
-                      {[
-                        message.mine ? t('contact.envoye') : t('contact.recu'),
-                        message.file_size ? formatSize(message.file_size) : null,
-                        dayLabel(message.created_at, now, locale),
-                      ].filter(Boolean).join(' · ')}
-                    </Text>
-                  </View>
-                </Pressable>
-              </Reanimated.View>
+              <FileRow key={message.id} message={message} index={index} now={now} locale={locale} onOpen={openFile} selection={selection} />
             ))}
           </View>
         )}
@@ -270,5 +354,34 @@ const useStyles = createStyles((colors) => ({
   },
   pressed: {
     opacity: 0.6,
+  },
+  fileSelected: {
+    backgroundColor: colors.border,
+  },
+  fileMark: {
+    width: 34,
+    height: 34,
+  },
+  markEmpty: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: fixed.white,
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+  },
+  markOn: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: fixed.lilac,
   },
 }));

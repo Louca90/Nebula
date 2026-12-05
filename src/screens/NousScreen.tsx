@@ -35,6 +35,7 @@ import { BackgroundCard } from './nous/BackgroundCard';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
 import { useRecentBlur } from '../chat/recentBlur';
+import { useHiddenMedia } from '../chat/hiddenMedia';
 import { loadViewerMedia, MediaViewer, Viewing } from './chat/components/MediaViewer';
 
 // Onglet Nous : la planche « Elvira · Accueil ». Sa photo, son état, la conversation, Pense à toi,
@@ -161,6 +162,8 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   // temps qu'il reste ouvert ; refermé, il redevient flou.
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const blurRecent = useRecentBlur();
+  // Les médias masqués de la galerie ne reviennent pas dans la carte.
+  const hiddenMedia = useHiddenMedia();
   // Appui sur la question du matin : le choix de l'humeur s'ouvre.
   const moodRequests = useSyncExternalStore(subscribeMoodSheet, moodSheetRequests);
   useEffect(() => {
@@ -201,7 +204,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const listening = isListeningNow(music.theirs, now);
   const last = getLastMessage(key);
   const unread = getUnreadCounts().get(key) ?? 0;
-  const media = getMediaMessages(key).slice(0, MEDIA_COUNT);
+  const media = hiddenMedia.visible(getMediaMessages(key)).slice(0, MEDIA_COUNT);
   const openGallery = () => onMedia(partner);
   // Un appui sur une miniature ouvre CE média dans la visionneuse (un fichier ouvre la galerie).
   const openRecent = (message: Message, view: ViewRef | null) => {

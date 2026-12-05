@@ -8,6 +8,8 @@
 - Nous → Médias partagés : refermer un média ouvert depuis la carte revient sur Nous (la galerie ne s'ouvre plus).
 - Réglages → Apparence → Fond des pages : nouvel éditeur. Un aperçu en forme de téléphone montre la page avec le fond choisi, les fonds défilent dessous en vignettes portrait (« Par défaut » montre le fond hérité, « Aucun » un écran noir), la feuille a une hauteur fixe et rien n'est coupé. Dans la liste, chaque page affiche le nom de son fond, avec « Choisi pour cette page » quand il est personnalisé.
 - Carte : glisser à gauche ou à droite depuis le panneau du bas (contact, position partagée) change d'onglet, comme sur Nous et Profil ; sur la carte elle-même, les glissés restent pour la déplacer.
+- Médias partagés : on passe de Photos à Vidéos puis Fichiers en glissant horizontalement ; les pages et la pastille suivent le doigt (résistance au bout, geste rapide accepté).
+- Médias partagés : appui long sur une photo, une vidéo ou un fichier pour sélectionner, puis d'autres appuis pour en ajouter. « Enregistrer » copie les photos et vidéos dans la galerie du téléphone (l'autre est prévenu comme depuis la conversation) ; « Masquer » les retire de la galerie, de la fiche et de la carte des médias récents, sans les effacer de la conversation. L'icône œil en haut ouvre les médias masqués pour les réafficher. La liste reste sur ce téléphone.
 
 ## 1.1.17 (versionCode 19)
 
