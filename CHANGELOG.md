@@ -10,6 +10,7 @@
 - Carte : glisser à gauche ou à droite depuis le panneau du bas (contact, position partagée) change d'onglet, comme sur Nous et Profil ; sur la carte elle-même, les glissés restent pour la déplacer.
 - Médias partagés : on passe de Photos à Vidéos puis Fichiers en glissant horizontalement ; les pages et la pastille suivent le doigt (résistance au bout, geste rapide accepté).
 - Médias partagés : appui long sur une photo, une vidéo ou un fichier pour sélectionner, puis d'autres appuis pour en ajouter. « Enregistrer » copie les photos et vidéos dans la galerie du téléphone (l'autre est prévenu comme depuis la conversation) ; « Masquer » les retire de la galerie, de la fiche et de la carte des médias récents, sans les effacer de la conversation. L'icône œil en haut ouvre les médias masqués pour les réafficher. La liste reste sur ce téléphone.
+- Lecteur vidéo : les boutons (lecture, vitesse, son) sont en verre dépoli, avec la vidéo floutée en direct derrière eux, image par image, comme sur le lecteur de Samsung. Le flou passe par NebulaBlurView, déjà utilisé par la barre des onglets ; Android 11 et moins gardent un fond gris translucide.
 
 ## 1.1.17 (versionCode 19)
 
