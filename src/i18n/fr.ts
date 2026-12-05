@@ -1121,6 +1121,8 @@ export const fr = {
     parDefaut: 'Par défaut',
     aucun: 'Aucun',
     auto: 'auto',
+    personnalise: 'Choisi pour cette page',
+    origine: 'Chaque page garde son fond d’origine',
     nous: 'Nous',
     accueil: 'Conversations',
     pense: 'Pense à toi',

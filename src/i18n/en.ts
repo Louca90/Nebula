@@ -1116,6 +1116,8 @@ export const en: Dictionary = {
     parDefaut: 'Default',
     aucun: 'None',
     auto: 'auto',
+    personnalise: 'Chosen for this page',
+    origine: 'Each page keeps its original background',
     nous: 'Us',
     accueil: 'Chats',
     pense: 'Thinking of you',
