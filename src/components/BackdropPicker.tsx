@@ -2,6 +2,7 @@ import { ComponentRef, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { Ban, Check, ImageIcon, Layers } from 'lucide-react-native';
+import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 
 import { CHAT_BACKDROPS, PAGE_BACKDROPS, type PageChoice, type PageId, PAGES, resolvePageBackdrop, setAllPagesBackdrop, setChatBackdrop, setPageBackdrop, useChatBackdrop, usePageSettings } from '../couple/backdrop';
 import { haptics } from '../haptics';
@@ -46,12 +47,13 @@ function Swatch({ kind, selected, onPress, width }: { kind: PageChoice; selected
 
 const choiceLabel = (kind: PageChoice) => (kind === 'default' ? t('fondsPages.parDefaut') : kind === 'none' ? t('fondsPages.aucun') : t(`fonds.${kind}`));
 
-// Profil → Fond des conversations : les fonds défilent sur une ligne.
+// Profil → Fond des conversations : les fonds défilent sur une ligne. Défilement de gesture-handler : il
+// prend le glissé horizontal avant le geste qui change d'onglet (voir tabSwipeLock).
 export function BackdropPicker() {
   const styles = useStyles();
   const current = useChatBackdrop();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <GestureScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {CHAT_BACKDROPS.map((kind) => (
         <Swatch
           key={kind}
@@ -65,7 +67,7 @@ export function BackdropPicker() {
           }}
         />
       ))}
-    </ScrollView>
+    </GestureScrollView>
   );
 }
 
