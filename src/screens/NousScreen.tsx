@@ -362,16 +362,8 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
           </>
         )}
       </ScrollView>
-      {/* Un média de la carte, ouvert seul ; en le fermant, on arrive dans la galerie. */}
-      {viewing && (
-        <MediaViewer
-          viewing={viewing}
-          onClose={() => {
-            setViewing(null);
-            openGallery();
-          }}
-        />
-      )}
+      {/* Un média de la carte, ouvert seul ; en le fermant, on revient sur Nous. */}
+      {viewing && <MediaViewer viewing={viewing} onClose={() => setViewing(null)} />}
       {moodOpen && <MoodSheet current={myMood?.mood ?? null} onClose={() => setMoodOpen(false)} onPick={pickMood} />}
     </View>
   );
