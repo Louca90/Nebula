@@ -1,5 +1,11 @@
 # Journal des versions
 
+## Prochaine version
+
+### Détails
+
+- Onglets : en glissant, l'onglet quitté ne réapparaît plus un instant à la fin du geste (le décalage ne revient à zéro qu'une fois la nouvelle page dessinée, au moment où la page voisine sort), et la page arrive sans animation d'entrée. Les animations d'entrée restent quand on touche l'onglet dans la barre du bas.
+
 ## 1.1.19 (versionCode 21)
 
 ### Résumé
