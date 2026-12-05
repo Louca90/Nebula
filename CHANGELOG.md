@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 1.1.21 (versionCode 23)
+
+### Résumé
+
+- Les animations des onglets ne jouent plus qu'en touchant la barre du bas : plus d'animation au retour d'une conversation ou des réglages.
+
+### Détails
+
+#### Corrections
+
+- Onglets : les animations d'entrée de Nous, Carte et Profil ne jouent plus qu'en touchant un onglet de la barre du bas. Revenir d'une conversation ou des réglages, glisser entre les onglets ou ouvrir l'app affiche la page directement. Corrige aussi la 1.1.20, où la page gardée sous une conversation était recréée au retour (l'enveloppe des pages du dessous est de nouveau la même que celle du dessus).
+
 ## 1.1.20 (versionCode 22)
 
 ### Résumé

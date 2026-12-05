@@ -518,6 +518,12 @@ function App() {
   // voisin qui occupe l'écran. Deux images plus tard (elle est dessinée), le décalage revient à zéro : dans
   // la même image, la page prend la place et le voisin sort. Puis le voisin est retiré.
   const swipeArrival = useRef<string | null>(null);
+  // L'onglet touché dans la barre du bas : seule arrivée qui joue les animations d'entrée de la page.
+  const barArrival = useRef<string | null>(null);
+  // La page touchée vient d'être montée (avec ses animations) : un retour plus tard ne les rejoue pas.
+  useLayoutEffect(() => {
+    barArrival.current = null;
+  }, [route.name]);
   useLayoutEffect(() => {
     if (swipeArrival.current !== route.name) return;
     let frame = requestAnimationFrame(() => {
@@ -954,16 +960,20 @@ function App() {
           const isParent = index === layers.length - 2;
           return (
             <PageLayer key={key} kind={isParent ? 'parent' : 'hidden'} top={top} tabDrag={tabDrag}>
-              {/* Même enveloppe que la page du dessus : en devenant la page du dessus, elle n'est pas remontée. */}
-              <View style={StyleSheet.absoluteFill}>{renderPage(layer, false)}</View>
+              {/* Même enveloppe que la page du dessus : en devenant la page du dessus, elle n'est pas remontée
+                  (ni ne rejoue ses animations d'entrée au retour d'une conversation ou des réglages). */}
+              <LayoutAnimationConfig skipEntering>
+                <View style={StyleSheet.absoluteFill}>{renderPage(layer, false)}</View>
+              </LayoutAnimationConfig>
               {!TAB_ROUTES.includes(route.name) && TAB_ROUTES.includes(layer.name) && <BottomBar active={layer.name as Tab} onChange={() => {}} />}
             </PageLayer>
           );
         }
         return (
           <PageLayer key={key} kind="top" top={top} tabDrag={tabDrag}>
-            {/* Arrivée par glissé : pas d'animation d'entrée (seulement en touchant l'onglet dans la barre). */}
-            <LayoutAnimationConfig skipEntering={swipeArrival.current === layer.name}>
+            {/* Les animations d'entrée ne jouent qu'en touchant un onglet de la barre du bas : pas au glissé,
+                ni au retour d'une page, ni au lancement. */}
+            <LayoutAnimationConfig skipEntering={barArrival.current !== layer.name}>
               <View style={[StyleSheet.absoluteFill, leavingKey === key && styles.hidden]}>{renderPage(layer, true)}</View>
             </LayoutAnimationConfig>
           </PageLayer>
@@ -995,7 +1005,11 @@ function App() {
         />
       )}
       {identity && !error && !filming && TAB_ROUTES.includes(route.name) && (
-        <BottomBar blurTarget={pagesRef} active={route.name as Tab} onChange={(tab) => setRoute(tab === 'map' ? { name: 'map', focus: null } : ({ name: tab } as Route))} />
+        <BottomBar blurTarget={pagesRef} active={route.name as Tab} onChange={(tab) => {
+            barArrival.current = tab;
+            setRoute(tab === 'map' ? { name: 'map', focus: null } : ({ name: tab } as Route));
+          }}
+        />
       )}
       {updatedInfo && identity && route.name === 'home' && (
         // Des pages « Quoi de neuf » pour cette version : elles remplacent la popup courte.
