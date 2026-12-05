@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 1.1.20 (versionCode 22)
+
+### Résumé
+
+- Changer d'onglet en glissant est maintenant fluide : plus d'éclair de l'onglet précédent, et pas d'animation d'entrée au glissé.
+
+### Détails
+
+#### Corrections
+
+- Onglets : en glissant, l'onglet quitté ne réapparaît plus un instant à la fin du geste (le décalage ne revient à zéro qu'une fois la nouvelle page dessinée, au moment où la page voisine sort), et la page arrive sans animation d'entrée. Les animations d'entrée restent quand on touche l'onglet dans la barre du bas.
+
 ## 1.1.19 (versionCode 21)
 
 ### Résumé

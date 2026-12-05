@@ -1,6 +1,6 @@
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Reanimated, { Easing, makeMutable, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Reanimated, { Easing, LayoutAnimationConfig, makeMutable, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
@@ -502,16 +502,35 @@ function App() {
       release: (dx, vx) => {
         const next = neighborOf(dx);
         if (next && (Math.abs(dx) > screenWidth * TAB_SWIPE_RATIO || Math.abs(vx) > 0.5)) {
+          // Le voisin est en place. L'onglet change, mais le décalage ne revient à zéro qu'une fois la
+          // nouvelle page dessinée (voir plus bas) : remis tout de suite, il ramenait l'ancienne page au
+          // centre le temps que la nouvelle se dessine (un éclair de l'onglet quitté).
           settleTab(-next.side * screenWidth, () => {
+            swipeArrival.current = next.name;
             setRoute({ name: next.name } as Route);
-            tabDrag.set(0);
-            setNeighbor(null);
           });
         } else settleTab(0, () => setNeighbor(null));
       },
       cancel: () => settleTab(0, () => setNeighbor(null)),
     });
   });
+  // Arrivée par glissé : la nouvelle page est montée hors de l'écran (décalée comme l'ancienne), sous le
+  // voisin qui occupe l'écran. Deux images plus tard (elle est dessinée), le décalage revient à zéro : dans
+  // la même image, la page prend la place et le voisin sort. Puis le voisin est retiré.
+  const swipeArrival = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (swipeArrival.current !== route.name) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        tabDrag.set(0);
+        frame = requestAnimationFrame(() => {
+          swipeArrival.current = null;
+          setNeighbor(null);
+        });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [route.name, tabDrag]);
   // Sur toutes les pages d'onglet sauf la carte, qui garde ses glissés : elle a le geste sur son panneau du bas.
   const pageSwipe = useTabSwipeGesture(TAB_ROUTES.includes(route.name) && route.name !== 'map', { edges: true });
 
@@ -943,14 +962,21 @@ function App() {
         }
         return (
           <PageLayer key={key} kind="top" top={top} tabDrag={tabDrag}>
-            <View style={[StyleSheet.absoluteFill, leavingKey === key && styles.hidden]}>{renderPage(layer, true)}</View>
+            {/* Arrivée par glissé : pas d'animation d'entrée (seulement en touchant l'onglet dans la barre). */}
+            <LayoutAnimationConfig skipEntering={swipeArrival.current === layer.name}>
+              <View style={[StyleSheet.absoluteFill, leavingKey === key && styles.hidden]}>{renderPage(layer, true)}</View>
+            </LayoutAnimationConfig>
           </PageLayer>
         );
       })}
       {neighbor && (
         <NeighborLayer tabDrag={tabDrag} offset={neighbor.side * screenWidth}>
           {/* La caméra n'est pas allumée pour un simple glissement : un fond noir la représente. */}
-          {neighbor.name === 'camera' || neighbor.name === 'map' ? <View style={styles.cameraPlaceholder} /> : render({ name: neighbor.name } as Route, true)}
+          {neighbor.name === 'camera' || neighbor.name === 'map' ? (
+            <View style={styles.cameraPlaceholder} />
+          ) : (
+            <LayoutAnimationConfig skipEntering>{render({ name: neighbor.name } as Route, true)}</LayoutAnimationConfig>
+          )}
         </NeighborLayer>
       )}
       </NebulaBlurTarget>
