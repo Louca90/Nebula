@@ -20,6 +20,7 @@ import { MapColors, mapColorsOf, mapStyleOf } from '../map/pearStyle';
 import { EASE, enterUp, timing } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, Palette, radius, spacing, useIsDark } from '../theme';
+import { touchMapPanel } from '../components/tabSwipeLock';
 
 // Nébula : la planche « Nébula · Carte » (violette, calme, grain). Clair (non utilisé) : la même
 // carte en clair, pastilles et fiche blanches.
@@ -381,7 +382,14 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
         </RoundButton>
       </Reanimated.View>
 
-      <Reanimated.View entering={cardIn} style={[styles.sheet, { bottom: bottom + 26 }]}>
+      {/* Le panneau du bas : un glissé horizontal qui part d'ici change d'onglet (voir tabSwipeLock). */}
+      <Reanimated.View
+        entering={cardIn}
+        style={[styles.sheet, { bottom: bottom + 26 }]}
+        onTouchStart={() => touchMapPanel(true)}
+        onTouchEnd={() => touchMapPanel(false)}
+        onTouchCancel={() => touchMapPanel(false)}
+      >
         {!hasMap ? (
           <View style={styles.download}>
             <Text style={styles.cardTitle}>{t('carte.telechargerTitre')}</Text>

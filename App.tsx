@@ -63,7 +63,7 @@ import { checkForUpdate, isBlocking, useUpdateState } from './src/update/updates
 import { UpdateScreen } from './src/update/UpdateScreen';
 import { log } from './src/log';
 import { interceptBack } from './src/navigation/backInterceptors';
-import { isTabSwipeLocked } from './src/components/tabSwipeLock';
+import { isMapPanelTouched, isTabSwipeLocked } from './src/components/tabSwipeLock';
 import { markCameraRequested } from './src/screens/cameraTiming';
 import { isCameraLive, setCameraShown, wakeCamera } from './src/screens/cameraStandby';
 import { ShareReceiver } from './src/components/ShareReceiver';
@@ -483,8 +483,8 @@ function App() {
 
   const isTabSwipe = ({ dx, dy, x0 }: { dx: number; dy: number; x0: number }) =>
     TAB_ROUTES.includes(latestRouteName.current) &&
-    // La carte garde tous les glissés (déplacer, zoomer) : on change d'onglet par la barre du bas.
-    latestRouteName.current !== 'map' &&
+    // La carte garde ses glissés (déplacer, zoomer) : on y change d'onglet depuis le panneau du bas.
+    (latestRouteName.current !== 'map' || isMapPanelTouched()) &&
     !isTabSwipeLocked() && x0 > TAB_EDGE && x0 < screenWidth - TAB_EDGE && Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 2;
 
   const settleTab = (toValue: number, then: () => void) =>

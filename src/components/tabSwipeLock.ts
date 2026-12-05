@@ -9,3 +9,15 @@ export function lockTabSwipe(value: boolean) {
 export function isTabSwipeLocked() {
   return locked;
 }
+
+// Sur la carte, tous les glissés vont à la carte (déplacer, zoomer), sauf ceux qui partent du panneau du
+// bas : tant qu'il est touché, glisser à gauche ou à droite change d'onglet.
+let mapPanel = false;
+
+export function touchMapPanel(value: boolean) {
+  mapPanel = value;
+}
+
+export function isMapPanelTouched() {
+  return mapPanel;
+}

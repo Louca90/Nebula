@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Dimensions, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, findNodeHandle, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming, type EntryExitAnimationFunction, interpolate } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
@@ -23,6 +23,7 @@ import { useChatStyles } from '../styles';
 import { Rect } from '../types';
 import { t } from '../../../i18n';
 import { holdSecureScreen } from '../../../secureScreen';
+import { NebulaBlurTarget, NebulaBlurView } from '../../../../modules/pear-native/blur';
 
 // Plein écran. Toucher la vidéo affiche ou masque les commandes (elles se masquent seules après 2,5 s de
 // lecture) ; double-toucher à gauche ou à droite recule ou avance de 10 s, avec une onde à l'endroit
@@ -55,7 +56,34 @@ function SeekRipple({ side }: { side: 'back' | 'forward' }) {
   );
 }
 
-function VideoControls({ player }: { player: VideoPlayer }) {
+// Le verre des commandes vidéo (lecture, vitesse, son) : la vidéo qui passe dessous, floutée et un peu
+// saturée en direct, image par image (NebulaBlurView rejoue la TextureView de la vidéo à chaque image),
+// sous un voile sombre et un filet clair, comme le lecteur de Samsung. Android 11 et moins : un gris
+// translucide à la place.
+const GLASS_BLUR = 22;
+const GLASS_SATURATION = 1.6;
+const GLASS_TINT = 'rgba(16, 12, 22, 0.30)';
+const GLASS_FALLBACK = 'rgba(40, 40, 46, 0.72)';
+const GLASS_EDGE = 'rgba(255, 255, 255, 0.14)';
+
+function Glass({ targetId, corner }: { targetId: number | null; corner: number }) {
+  return (
+    <NebulaBlurView
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      targetId={targetId}
+      blurRadius={GLASS_BLUR}
+      saturation={GLASS_SATURATION}
+      tint={GLASS_TINT}
+      fallbackColor={GLASS_FALLBACK}
+      edgeColor={GLASS_EDGE}
+      edgeWidth={1}
+      cornerRadius={corner}
+    />
+  );
+}
+
+function VideoControls({ player, targetId }: { player: VideoPlayer; targetId: number | null }) {
   const styles = useStyles();
   const colors = useMediaColors();
   const bottom = useNavigationBarHeight();
@@ -149,6 +177,7 @@ function VideoControls({ player }: { player: VideoPlayer }) {
       <Reanimated.View pointerEvents={chromeOn ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, chromeStyle]}>
         <View pointerEvents="box-none" style={styles.centerSlot}>
           <IconButton onPress={toggle} label={isPlaying ? t('chat.pause') : t('chat.lire')} style={styles.bigPlay}>
+            <Glass targetId={targetId} corner={36} />
             <View style={styles.bigPlayIcon}>
               <Reanimated.View style={[StyleSheet.absoluteFill, styles.iconCenter, playStyle]}>
                 <PlayIcon size={30} color={colors.background} />
@@ -175,9 +204,11 @@ function VideoControls({ player }: { player: VideoPlayer }) {
               {formatClock(currentTime)} / {formatClock(duration > 0 ? duration : 0)}
             </Text>
             <Pressable onPress={changeRate} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('chat.vitesseVideo', { vitesse: rateText })} style={styles.videoChip}>
+              <Glass targetId={targetId} corner={15} />
               <Text style={styles.videoChipText}>{rateText}</Text>
             </Pressable>
             <IconButton onPress={toggleMute} label={muted ? t('chat.activerSon') : t('chat.couperSon')} style={styles.videoRound}>
+              <Glass targetId={targetId} corner={18} />
               {muted ? <VolumeX size={18} color={colors.background} strokeWidth={1.9} /> : <Volume2 size={18} color={colors.background} strokeWidth={1.9} />}
             </IconButton>
           </View>
@@ -267,6 +298,22 @@ export function MediaViewer({ viewing: { message: first, rect, poster: firstPost
   const [opened, setOpened] = useState(false);
   const [closing, setClosing] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
+  // La couche du média, que le verre des commandes vidéo floute : son numéro natif, cherché quelques
+  // images de suite (elle n'est pas encore montée au premier rendu).
+  const mediaLayer = useRef<View>(null);
+  const [mediaLayerId, setMediaLayerId] = useState<number | null>(null);
+  useEffect(() => {
+    if (!isVideo || !opened) return;
+    let frame = 0;
+    let tries = 0;
+    const find = () => {
+      const id = mediaLayer.current ? findNodeHandle(mediaLayer.current as never) : null;
+      if (id) setMediaLayerId(id);
+      else if (tries++ < 30) frame = requestAnimationFrame(find);
+    };
+    find();
+    return () => cancelAnimationFrame(frame);
+  }, [isVideo, opened]);
   const { width, height } = Dimensions.get('screen');
   const player = useVideoPlayer(null, (created) => {
     created.timeUpdateEventInterval = 0.25;
@@ -552,6 +599,7 @@ export function MediaViewer({ viewing: { message: first, rect, poster: firstPost
       {/* collapsable : sans contrôles vidéo, cette vue doit exister pour recevoir le doigt sur une photo. */}
       <GestureDetector gesture={gestures}>
       <View collapsable={false} style={StyleSheet.absoluteFill}>
+        <NebulaBlurTarget ref={mediaLayer} pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, dragged]}>
           <Reanimated.View style={[StyleSheet.absoluteFill, panned]}>
           <Reanimated.View style={[StyleSheet.absoluteFill, zoomed_]}>
@@ -571,9 +619,10 @@ export function MediaViewer({ viewing: { message: first, rect, poster: firstPost
           </Reanimated.View>
           </Reanimated.View>
         </Reanimated.View>
+        </NebulaBlurTarget>
         {isVideo && opened && !closing && (
           <Reanimated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, chrome]}>
-            <VideoControls key={message.id} player={player} />
+            <VideoControls key={message.id} player={player} targetId={mediaLayerId} />
           </Reanimated.View>
         )}
         {list && position >= 0 && opened && !closing && (
@@ -624,7 +673,7 @@ const useLocalStyles = createMediaStyles((colors) => ({
     width: 72,
     height: 72,
     borderRadius: radius.full,
-    backgroundColor: colors.onDarkTrack,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -685,7 +734,7 @@ const useLocalStyles = createMediaStyles((colors) => ({
     height: 30,
     paddingHorizontal: spacing.md,
     borderRadius: radius.full,
-    backgroundColor: colors.onDarkTrack,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -698,7 +747,7 @@ const useLocalStyles = createMediaStyles((colors) => ({
     width: 36,
     height: 36,
     borderRadius: radius.full,
-    backgroundColor: colors.onDarkTrack,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },

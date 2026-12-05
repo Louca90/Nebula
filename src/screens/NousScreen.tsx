@@ -1,5 +1,5 @@
 import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useSharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -35,6 +35,7 @@ import { BackgroundCard } from './nous/BackgroundCard';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
 import { useRecentBlur } from '../chat/recentBlur';
+import { useHiddenMedia } from '../chat/hiddenMedia';
 import { loadViewerMedia, MediaViewer, Viewing } from './chat/components/MediaViewer';
 
 // Onglet Nous : la planche « Elvira · Accueil ». Sa photo, son état, la conversation, Pense à toi,
@@ -157,15 +158,12 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const moods = useMoods();
   const music = useMusic();
   const [moodOpen, setMoodOpen] = useState(false);
-  // Médias récents : celui ouvert dans la visionneuse, et ceux dont le flou est parti (tous après la galerie).
+  // Médias récents : celui ouvert dans la visionneuse. Avec le flou, seule sa miniature est nette, le
+  // temps qu'il reste ouvert ; refermé, il redevient flou.
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const blurRecent = useRecentBlur();
-  const [revealed, setRevealed] = useState<Set<string> | 'all'>(() => new Set());
-  // De retour au premier plan, le flou revient.
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => state === 'background' && setRevealed(new Set()));
-    return () => subscription.remove();
-  }, []);
+  // Les médias masqués de la galerie ne reviennent pas dans la carte.
+  const hiddenMedia = useHiddenMedia();
   // Appui sur la question du matin : le choix de l'humeur s'ouvre.
   const moodRequests = useSyncExternalStore(subscribeMoodSheet, moodSheetRequests);
   useEffect(() => {
@@ -206,12 +204,8 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const listening = isListeningNow(music.theirs, now);
   const last = getLastMessage(key);
   const unread = getUnreadCounts().get(key) ?? 0;
-  const media = getMediaMessages(key).slice(0, MEDIA_COUNT);
-  // La galerie entière : le flou des miniatures part aussi.
-  const openGallery = () => {
-    setRevealed('all');
-    onMedia(partner);
-  };
+  const media = hiddenMedia.visible(getMediaMessages(key)).slice(0, MEDIA_COUNT);
+  const openGallery = () => onMedia(partner);
   // Un appui sur une miniature ouvre CE média dans la visionneuse (un fichier ouvre la galerie).
   const openRecent = (message: Message, view: ViewRef | null) => {
     if (message.kind !== 'image' && message.kind !== 'video') {
@@ -221,7 +215,6 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
     view?.measureInWindow(async (x, y, width, height) => {
       try {
         const loaded = await loadViewerMedia(message);
-        setRevealed((current) => (current === 'all' ? current : new Set(current).add(message.id)));
         setViewing({ message, rect: { x, y, width, height }, ...loaded });
       } catch (e) {
         log.warn('média récent', e);
@@ -366,22 +359,14 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
             </View>
             <View style={styles.media}>
               {media.map((message, index) => (
-                <MediaTile key={message.id} message={message} index={index} blurred={blurRecent && revealed !== 'all' && !revealed.has(message.id)} onPress={(view) => openRecent(message, view)} />
+                <MediaTile key={message.id} message={message} index={index} blurred={blurRecent && viewing?.message.id !== message.id} onPress={(view) => openRecent(message, view)} />
               ))}
             </View>
           </>
         )}
       </ScrollView>
-      {/* Un média de la carte, ouvert seul ; en le fermant, on arrive dans la galerie. */}
-      {viewing && (
-        <MediaViewer
-          viewing={viewing}
-          onClose={() => {
-            setViewing(null);
-            openGallery();
-          }}
-        />
-      )}
+      {/* Un média de la carte, ouvert seul ; en le fermant, on revient sur Nous. */}
+      {viewing && <MediaViewer viewing={viewing} onClose={() => setViewing(null)} />}
       {moodOpen && <MoodSheet current={myMood?.mood ?? null} onClose={() => setMoodOpen(false)} onPick={pickMood} />}
     </View>
   );
