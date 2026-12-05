@@ -1,6 +1,6 @@
 {
-  "version": "1.1.17",
-  "versionCode": 19,
-  "summary": "- Glissez entre les photos d'un album, sautez directement à un message épinglé, nouveaux fonds pour chaque page.\n- Notifications plus claires (le pseudo en titre, « Liker » depuis la notification) et aperçu flou dès qu'un média arrive.\n- Spotify : barres animées quand l'autre écoute, et sa carte « En ce moment ».",
+  "version": "1.1.18",
+  "versionCode": 20,
+  "summary": "- Galerie : glissez entre Photos, Vidéos et Fichiers, et appui long pour enregistrer ou masquer plusieurs médias.\n- Lecteur vidéo : boutons en verre dépoli, avec la vidéo floutée en direct derrière.\n- Nouvel éditeur des fonds de page avec aperçu, et changement d'onglet en glissant depuis la carte.",
   "pages": {}
 }
