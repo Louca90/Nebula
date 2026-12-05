@@ -1,5 +1,11 @@
 # Journal des versions
 
+## Prochaine version
+
+### Détails
+
+- Onglets : glisser horizontalement change vraiment d'onglet, partout sur Nous et Profil, et sur la carte depuis le panneau du bas (contact, dernière position, bouton message, « Carte hors ligne · chiffré »). Le geste passe maintenant par gesture-handler : le PanResponder d'avant ne recevait jamais rien, les listes qui défilent prenant le doigt sur Android. Un glissé vertical reste au défilement, les bords de l'écran au retour d'Android, et la bande des fonds de Profil garde son défilement horizontal.
+
 ## 1.1.18 (versionCode 20)
 
 ### Résumé
