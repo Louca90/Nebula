@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Reanimated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Reanimated, { Easing, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { spring } from '../motion';
 import Svg, { Path } from 'react-native-svg';
 
 import { authenticate } from '../../modules/pear-native';
@@ -49,6 +50,13 @@ export function LockScreen({ onUnlock, waiting = false }: { onUnlock: () => void
   const open = useSharedValue(0);
   const shake = useSharedValue(0);
   const ring = useSharedValue(0);
+  // Planche 20 : reconnu, la fleur grossit en tournant d'un rien et s'efface (éclosion), puis l'écran se
+  // fend au milieu et s'ouvre en deux battants sur l'accueil, déjà là derrière. « Réduire les
+  // animations » : un simple fondu.
+  const bloom = useSharedValue(0);
+  const doors = useSharedValue(0);
+  const still = useReducedMotion();
+  const { width } = useWindowDimensions();
 
   const ask = useCallback(async () => {
     if (asking.current) return;
@@ -61,17 +69,22 @@ export function LockScreen({ onUnlock, waiting = false }: { onUnlock: () => void
         haptics.success();
         setState('ok');
         open.set(withTiming(1, { duration: 620, easing: EASE }));
+        bloom.set(withDelay(180, withTiming(1, { duration: 300, easing: EASE })));
+        doors.set(withDelay(360, still ? withTiming(1, { duration: 150 }) : spring(1, 'doux')));
         setTimeout(onUnlock, OPEN_DELAY_MS);
       } else {
         haptics.error();
         setState('bad');
-        shake.set(withSequence(...[-8, 7, -4, 2, 0].map((x) => withTiming(x, { duration: 80, easing: EASE }))));
+        // Non de la tête : deux chocs sourds, tremblement amorti (−14, +12, −8, +5).
+        haptics.thud();
+        setTimeout(() => haptics.thud(), 120);
+        shake.set(withSequence(...[-14, 12, -8, 5, 0].map((x) => withTiming(x, { duration: 80, easing: EASE }))));
         setTimeout(() => setState((current) => (current === 'bad' ? 'idle' : current)), 1200);
       }
     } finally {
       asking.current = false;
     }
-  }, [onUnlock, open, shake]);
+  }, [onUnlock, open, shake, bloom, doors, still]);
 
   useEffect(() => {
     if (!waiting) ask();
@@ -87,16 +100,38 @@ export function LockScreen({ onUnlock, waiting = false }: { onUnlock: () => void
   }, [idle, ring]);
   const ringStyle = useAnimatedStyle(() => ({ opacity: 0.6 * (1 - ring.get()), transform: [{ scale: 0.9 + 0.7 * ring.get() }] }));
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.get() }] }));
+  const bloomStyle = useAnimatedStyle(() => {
+    const b = bloom.get();
+    return { opacity: 1 - b, transform: [{ scale: b < 0.3 ? 1 + (0.4 * b) / 0.3 : 1.4 + (1.6 * (b - 0.3)) / 0.7 }, { rotate: `${8 * b}deg` }] };
+  });
+  // Le contenu s'efface au moment où les battants partent.
+  const contentStyle = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, doors.get() * 3) }));
+  const leftDoor = useAnimatedStyle(() => (still ? { opacity: 1 - doors.get() } : { transform: [{ translateX: -(width / 2 + 40) * doors.get() }] }));
+  const rightDoor = useAnimatedStyle(() => (still ? { opacity: 1 - doors.get() } : { transform: [{ translateX: (width / 2 + 40) * doors.get() }] }));
 
-  if (waiting) return <View style={[StyleSheet.absoluteFill, styles.root]} />;
+  // En attente, l'écran couvre l'app d'un fond plein (rien ne doit transparaître).
+  if (waiting) return <View style={[StyleSheet.absoluteFill, styles.root, styles.cover]} />;
   const ridgeColor = state === 'ok' ? fixed.lilac : state === 'bad' ? colors.danger : colors.text;
   const title = state === 'ok' ? t('verrou.bonRetour') : t('verrou.titre');
   const hint = state === 'scan' ? t('verrou.garde') : state === 'bad' ? t('verrou.echec') : state === 'ok' ? '' : t('verrou.poser');
   return (
     <View style={[StyleSheet.absoluteFill, styles.root]}>
-      <PageBackdrop page="verrouillage" />
+      {/* Les deux battants : chacun garde sa moitié du fond, découpée dans le fond entier. */}
+      <Reanimated.View pointerEvents="none" style={[styles.door, { left: 0, width: width / 2 }, leftDoor]}>
+        <View style={[styles.doorFill, { width, left: 0 }]}>
+          <PageBackdrop page="verrouillage" />
+        </View>
+      </Reanimated.View>
+      <Reanimated.View pointerEvents="none" style={[styles.door, { left: width / 2, width: width / 2 }, rightDoor]}>
+        <View style={[styles.doorFill, { width, left: -width / 2 }]}>
+          <PageBackdrop page="verrouillage" />
+        </View>
+      </Reanimated.View>
+      <Reanimated.View style={[styles.content, contentStyle]}>
       <View style={styles.top}>
-        <Lily size={58} color={colors.text} open={open} />
+        <Reanimated.View style={bloomStyle}>
+          <Lily size={58} color={colors.text} open={open} />
+        </Reanimated.View>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.subtitle}>{t('verrou.sousTitre')}</Text>
       </View>
@@ -114,16 +149,36 @@ export function LockScreen({ onUnlock, waiting = false }: { onUnlock: () => void
         </Pressable>
       </Reanimated.View>
       <Text style={styles.hint}>{hint}</Text>
+      </Reanimated.View>
     </View>
   );
 }
 
 const useStyles = createStyles((colors) => ({
   root: {
-    backgroundColor: colors.background,
     alignItems: 'center',
     zIndex: 100,
     elevation: 100,
+  },
+  cover: {
+    backgroundColor: colors.background,
+  },
+  door: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    overflow: 'hidden',
+  },
+  doorFill: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    backgroundColor: colors.background,
+  },
+  content: {
+    flex: 1,
+    alignSelf: 'stretch',
+    alignItems: 'center',
   },
   top: {
     marginTop: 140,
