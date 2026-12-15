@@ -1,6 +1,14 @@
 # Journal des versions
 
-## Prochaine version
+## 1.1.24 (versionCode 26)
+
+### Résumé
+
+- Double appui sur une photo ou une vidéo pour la liker, sans gêner l'ouverture ni les options.
+- L'accueil répond au doigt : roue des humeurs, rail de durée pour la position, glisser pour répondre.
+- Ses pensées arrivent en lanternes, le compte à rebours se détaille à la seconde, l'anneau du cycle se fait tourner.
+- Les gros transferts continuent quand l'un des deux quitte l'app, et vont plus vite.
+- Mise à jour bien plus légère à télécharger (environ 70 Mo au lieu de 110 Mo).
 
 ### Détails
 
