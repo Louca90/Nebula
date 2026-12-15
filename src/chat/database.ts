@@ -635,10 +635,11 @@ export function getNotificationMessages(contact: string, since?: number): Messag
 // --- Relais des fichiers (lot 7) ---
 
 // Un envoi par le relais : reprend au dernier morceau envoyé, même après fermeture de l'app.
-export type RelayUpload = { file_id: string; message_id: string; contact: string; parts_done: number; state: 'uploading' | 'uploaded'; size: number };
+// saved_at : dernière avancée enregistrée (lecture seule).
+export type RelayUpload = { file_id: string; message_id: string; contact: string; parts_done: number; state: 'uploading' | 'uploaded'; size: number; saved_at?: number };
 
 export function getUpload(messageId: string, contact: string): RelayUpload | null {
-  return db().getFirstSync<RelayUpload>('SELECT file_id, message_id, contact, parts_done, state, size FROM uploads WHERE message_id = ? AND contact = ?', messageId, contact);
+  return db().getFirstSync<RelayUpload>('SELECT file_id, message_id, contact, parts_done, state, size, created_at AS saved_at FROM uploads WHERE message_id = ? AND contact = ?', messageId, contact);
 }
 
 export function saveUpload(upload: RelayUpload) {

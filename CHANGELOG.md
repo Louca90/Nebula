@@ -1,5 +1,25 @@
 # Journal des versions
 
+## 1.1.22 (versionCode 24)
+
+### Résumé
+
+- Les messages et leurs accusés arrivent même quand l'autre vient de quitter l'app : plus de message bloqué pendant des heures.
+- Photos, vidéos et fichiers partent bien plus vite, passent par le relais quand l'autre n'est pas dans l'app et ne restent plus « en réception ».
+- « Répondre » dans la notification d'un appel décroche vraiment.
+- Le journal et la sauvegarde se téléchargent directement dans Téléchargements, sans passer par « Partager ».
+
+### Détails
+
+#### Corrections
+
+- Messages : un texte ou un événement envoyé en direct sans accusé au bout de 3 s repart aussi par push (même paquet, doublon ignoré à l'arrivée) ; une connexion perdue fait partir tout de suite ce qui attendait ; quitter l'app attend que chaque texte soit accepté par push, pas seulement essayé en direct (des messages restaient bloqués des heures) ; les accusés mis de côté faute de connexion partent par la connexion qui s'ouvre au lieu d'être oubliés. Fichiers : relais dès que l'autre app est en arrière-plan ou la nôtre se ferme (plus de transfert direct coupé et repris de zéro), dépôt et téléchargement 4 morceaux à la fois, tout ce qui est accepté arrive seul (vidéos et fichiers compris), progression en notification pendant un téléchargement du relais, morceaux directs de 56 Ko négociés entre téléphones (14 Ko avec une ancienne version), fenêtre de 4 Mo et attentes natives (l'envoi ne gèle plus écran éteint).
+- Appels : « Répondre » dans la notification d'appel décroche (le bouton ouvrait l'app sans que l'action soit lue nulle part) ; touché avant que l'appel sonne dans l'app tout juste relancée, il décroche dès l'arrivée de l'invitation (30 s au plus).
+- Journal et sauvegarde : « Télécharger » enregistre le fichier directement dans un dossier du téléphone (Téléchargements proposé d'abord), copié côté natif par flux, sans passer par « Partager » (qui reste en second choix pour la sauvegarde) ; l'export du journal attend la fin de la copie (le fichier pouvait être lu avant d'être écrit) et une ligne du journal ne dépasse plus 1 500 caractères.
+- Appels (revue) : « Répondre » lu deux fois (événement de la notification puis ouverture de l'app) ne laisse plus de demande en attente qui décrochait seul un nouvel appel du même contact dans les 30 s ; la notification de lancement n'est plus relue au premier passage au premier plan.
+- Journal et sauvegarde (revue) : « Télécharger » écrit le fichier tout droit dans Téléchargements (Android 10 et plus), sans sélecteur ni autorisation ; le sélecteur de dossier ne sert plus qu'en secours (Android 11+ y refuse Téléchargements lui-même) et sa copie ne plante plus (le fichier créé d'avance était supprimé avant l'écriture) ; le dossier s'affiche par son nom (« Nebula », plus « primary%3ADownload »). Demande une nouvelle version native (APK).
+- Messages et fichiers (revue des pires cas) : un message reçu par push alors qu'une connexion semble ouverte est confirmé aussi par push (la connexion était peut-être morte et l'accusé s'y perdait) ; le contrôle d'accusé direct suit chaque envoi (un 2e message pendant l'attente du 1er n'attendait plus 15 s) et compte depuis le départ réel d'un événement ; une réponse depuis la notification attend son accusé direct puis part par push ; un événement renvoyé par push garde le même paquet chiffré (chaque nouvel essai consommait une clé du ratchet, et trop de clés sautées pouvaient rendre un ancien message indéchiffrable) et un doublon est reconnu sans être déchiffré (il comptait comme session cassée) ; un seul envoi de pushs à la fois par contact, la suite d'une rafale part 2 s après, un push raté est retenté 3 s après, une limite du serveur met en pause 20 s au lieu de réessayer chaque seconde, une requête bloquée (Wi-Fi → 4G) est abandonnée au bout de 15 s, le retour du réseau fait tout partir aussitôt. Relais : un refus du serveur (20 fichiers par jour, budget) ou un dépôt qui échoue 3 fois fait passer le fichier en direct au lieu de le bloquer ; un dépôt commencé reprend même les deux apps ouvertes (il ne partait plus) et repart de zéro après 20 h ; une annonce par le relais prend la suite d'une réception directe figée (le fichier restait « en réception » pour toujours) ou attend « Recevoir » ; un fichier expiré du relais est redemandé en direct ; téléchargements ratés repris de plus en plus espacés au lieu d'une fois par lancement ; direct et relais n'écrivent jamais le même fichier en même temps ; l'envoi direct s'arrête après 30 s sans accusé de morceau ; le fichier suivant d'un album part dès la fin du précédent ; l'annonce d'un fichier tient dans un push (mini-preview retirée si besoin) ; l'app reste éveillée tant qu'un fichier avance (15 min au plus) ; l'accusé et la notification d'un fichier reçu n'attendent plus la suppression du relais.
+
 ## 1.1.21 (versionCode 23)
 
 ### Résumé

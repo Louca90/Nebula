@@ -1,6 +1,7 @@
 package expo.modules.pearnative
 
 import android.app.PictureInPictureParams
+import android.content.ContentValues
 import android.content.Intent
 import android.util.Rational
 import androidx.core.app.PictureInPictureModeChangedInfo
@@ -15,6 +16,7 @@ import android.graphics.Matrix
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
+import android.os.Environment
 import android.view.WindowManager
 import android.widget.EditText
 import androidx.annotation.RequiresApi
@@ -518,6 +520,10 @@ class PearNativeModule : Module() {
 
     AsyncFunction("sha256File") { fileUri: String -> sha256File(fileUri) }
 
+    // Nébula : copie un fichier de l'app dans Téléchargements, sans sélecteur ni autorisation (Android 10
+    // et plus). Rend le nom final (Android ajoute « (1) » si le nom est déjà pris), null avant Android 10.
+    AsyncFunction("saveToDownloads") { fileUri: String, name: String, mime: String -> saveToDownloads(fileUri, name, mime) }
+
     // Réduit une image (photo de profil) : plus grand côté maxSize, recompressée en JPEG.
     // Vignette d'une photo ou d'une vidéo de la galerie : celle qu'Android garde déjà (loadThumbnail,
     // la même que la galerie du téléphone), enregistrée une fois dans le cache de Pear. Bien plus
@@ -896,6 +902,36 @@ class PearNativeModule : Module() {
     if (output !== turned) output.recycle()
     turned.recycle()
     return outputUri
+  }
+
+  private fun saveToDownloads(fileUri: String, name: String, mime: String): String? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+    val context = appContext.reactContext ?: throw IllegalStateException("Contexte introuvable.")
+    val resolver = context.contentResolver
+    val source = File(pathOf(fileUri))
+    if (!source.exists()) throw IllegalArgumentException("Fichier introuvable.")
+    val values = ContentValues().apply {
+      put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+      put(MediaStore.MediaColumns.MIME_TYPE, mime)
+      put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+      // Invisible pour les autres apps tant que la copie n'est pas finie.
+      put(MediaStore.MediaColumns.IS_PENDING, 1)
+    }
+    val item = resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
+      ?: throw IllegalStateException("Téléchargements inaccessible.")
+    try {
+      val output = resolver.openOutputStream(item) ?: throw IllegalStateException("Téléchargements inaccessible.")
+      // Par flux : une sauvegarde de plusieurs centaines de Mo ne passe jamais en entier par la mémoire.
+      output.use { out -> source.inputStream().use { it.copyTo(out, 256 * 1024) } }
+      resolver.update(item, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+    } catch (e: Exception) {
+      resolver.delete(item, null, null)
+      throw e
+    }
+    resolver.query(item, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use {
+      if (it.moveToFirst()) return it.getString(0) ?: name
+    }
+    return name
   }
 
   private fun sha256File(fileUri: String): String {

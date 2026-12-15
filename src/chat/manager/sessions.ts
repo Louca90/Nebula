@@ -72,6 +72,7 @@ export function decryptIncoming(core: ChatCore, contact: string, envelope: unkno
     deleteRatchet(pendingKey(contact));
     // Les textes chiffrés d'avance l'étaient dans l'ancienne session : ils seront rechiffrés.
     clearSealedPackets(contact);
+    core.forgetEventPushes(contact);
     log.info('session v2 active');
   } else if (result.slot === 'current') {
     saveRatchet(contact, result.state);
@@ -118,6 +119,7 @@ export function receiveRekeyAck(core: ChatCore, contact: string, data: Payload) 
   saveRatchet(contact, createSessionV2(core.identity, contact, secretFor(core, contact), ephemeral, data.e));
   saveEphemeral(contact, null);
   clearSealedPackets(contact);
+  core.forgetEventPushes(contact);
   // Premier message v2 : l'autre téléphone bascule en le recevant.
   sendSecure(core, contact, { type: 'rekey-done' });
   log.info('session v2 active');
@@ -174,6 +176,7 @@ function replaceSession(core: ChatCore, contact: string, session: RatchetState) 
   saveEphemeral(contact, null);
   setSetting(failuresKey(contact), null);
   clearSealedPackets(contact);
+  core.forgetEventPushes(contact);
   log.info('session réparée');
 }
 

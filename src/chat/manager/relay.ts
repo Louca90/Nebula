@@ -10,6 +10,7 @@ import {
   deleteUpload,
   finishIncomingFile,
   getMessage,
+  getOutboxEvents,
   getPendingIncomingBytes,
   getRelayIncoming,
   getStalledRelayDownloads,
@@ -17,6 +18,7 @@ import {
   getUpload,
   Message,
   saveUpload,
+  setFileKey,
 } from '../database';
 import { isValidFileId, storedFile } from '../files';
 import { createStored, openStored, StoredWriter } from '../media';
@@ -25,12 +27,13 @@ import { encodeMeta, parseMeta, sanitizeMeta } from '../meta';
 
 import { ChatCore } from './core';
 import { hasPreview, notifyMessage } from './notify';
-import { sendEvent } from './outbox';
+import { flush, sendEvent } from './outbox';
 import { fileExtras, replyToOf, textPayload } from './payloads';
 import { noteAttempt } from './secure';
 import { expiryFor, validTtl } from '../ephemeral';
-import { setProgress } from './transfers';
+import { dropIncomingFile, requestDirect, setProgress } from './transfers';
 import { FILE_KEY_BYTES, isCount, isFileKind, Payload, PROTOCOL_VERSION } from './types';
+import { clearFileProgress } from '../notifications';
 import { isRelayEnabled, queuePushAck, textPushPayload } from './wake';
 import { t } from '../../i18n';
 import { log } from '../../log';
@@ -39,11 +42,31 @@ import { log } from '../../log';
 // secondes. Le fichier est chiffré avec sa clé (celle du transfert direct), découpé en morceaux de
 // 512 Ko et rangé dans Firebase ; la clé ne voyage que dans le message chiffré du ratchet.
 
-const RELAY_DELAY_MS = 8 * 1000;
+// App ouverte et pas de connexion : on laisse ce temps au direct pour s'ouvrir (le réveil est parti).
+const RELAY_DELAY_MS = 2 * 1000;
+// Morceaux envoyés ou téléchargés en même temps : chaque aller-retour avec Firebase ne bloque plus le suivant.
+const RELAY_PARALLEL = 4;
 const RELAY_KINDS = ['image', 'video', 'audio', 'file'];
 const RELAY_ID = /^[A-Za-z0-9_-]{22}$/;
-// Une photo arrive toute seule ; le reste attend un appui sur « Recevoir ».
-const AUTO_DOWNLOAD_BYTES = 10 * 1024 * 1024;
+// Nébula : au-delà (jamais, le relais s'arrête à 25 Mo), le fichier attendrait un appui sur « Recevoir ».
+const AUTO_DOWNLOAD_BYTES = RELAY_MAX_BYTES;
+// Nébula : relais refusé par le serveur (20 fichiers par jour, budget du mois) : les fichiers passent
+// en direct pendant ce temps, au lieu d'attendre un relais qui ne viendra pas. Serveur injoignable :
+// nouvel essai bien plus tôt.
+const RELAY_REFUSED_PAUSE_MS = 10 * 60 * 1000;
+const RELAY_RETRY_MS = 20 * 1000;
+// Un dépôt commencé et jamais fini est effacé du serveur au bout de 24 h : passé ce délai, on ne le
+// reprend pas, on recommence avec une nouvelle réservation.
+const UPLOAD_STALE_MS = 20 * 60 * 60 * 1000;
+// Téléchargement raté : nouvel essai de plus en plus espacé (30 s, 1 min, 2 min… jusqu'à 30 min).
+const DOWNLOAD_RETRY_MS = 30 * 1000;
+const DOWNLOAD_RETRY_MAX_MS = 30 * 60 * 1000;
+// Morceau illisible (clé qui ne correspond pas) : après ces essais, le fichier attend le direct.
+const MAX_UNREADABLE = 3;
+// Dépôt qui échoue à chaque essai : après ces essais, il est abandonné et le fichier part en direct
+// pendant RELAY_REFUSED_PAUSE_MS.
+const MAX_UPLOAD_FAILURES = 3;
+const uploadFailures = new Map<string, number>();
 
 const relayContext = (relayId: string, index: number) => `pear-relay-v1.${relayId}.${index}`;
 const chunkCount = (size: number) => Math.ceil(size / RELAY_CHUNK_BYTES);
@@ -53,61 +76,184 @@ export { isRelayEnabled };
 // Un texte trop long pour un push part par le relais s'il n'est pas parti en direct après ce délai.
 const TEXT_RELAY_DELAY_MS = 3 * 1000;
 
-// Appelée régulièrement (app ouverte) : les fichiers qui n'ont pas pu partir en direct passent par le relais.
+// Nébula : un fichier passe par le relais dès que le direct risque de ne pas le livrer d'une traite :
+// pas de connexion, l'app de l'autre en arrière-plan (réveillée par un push, Android la rendort au
+// bout de quelques secondes et le transfert direct était coupé puis repris de zéro), ou la nôtre qui
+// se ferme. Un transfert direct déjà en cours continue en direct.
+export function prefersRelay(core: ChatCore, contact: string, message: Message) {
+  if (!isRelayEnabled() || !RELAY_KINDS.includes(message.kind) || core.relayPausedUntil > Date.now()) return false;
+  // Nébula : son dépôt vient d'échouer : en attendant le prochain essai, le direct peut le livrer.
+  if ((core.relayRetryAt.get(message.id) ?? 0) > Date.now()) return false;
+  if (!message.file_uri || !message.file_size || message.file_size > RELAY_MAX_BYTES) return false;
+  if (core.sendingFiles.has(message.id)) return false;
+  if (!isConnected(core, contact)) return true;
+  return !core.isContactOnline(contact) || AppState.currentState !== 'active';
+}
+
+// Nébula : ce fichier ne doit pas partir en direct maintenant : il est en dépôt dans le relais (ou un
+// dépôt commencé va reprendre), son annonce n'a pas encore été confirmée, ou le relais le livrera
+// mieux (prefersRelay). Une fois l'annonce confirmée, l'offre directe repart : le destinataire
+// l'ignore s'il télécharge depuis le relais, et la prend si le relais n'a plus le fichier (expiré).
+export function relayHolds(core: ChatCore, contact: string, message: Message) {
+  if (!isRelayEnabled()) return false;
+  if (core.relaying.has(message.id)) return true;
+  const upload = getUpload(message.id, contact);
+  // Un dépôt commencé reprendra, sauf s'il est trop vieux ou vient d'échouer.
+  if (upload?.state === 'uploading') return Date.now() - (upload.saved_at ?? 0) < UPLOAD_STALE_MS && (core.relayRetryAt.get(message.id) ?? 0) <= Date.now();
+  if (upload?.state === 'uploaded') return relayAnnounced(contact, message.id);
+  return prefersRelay(core, contact, message);
+}
+
+// L'annonce « relay » de ce fichier attend encore son accusé.
+function relayAnnounced(contact: string, id: string) {
+  return getOutboxEvents(contact).some((event) => {
+    try {
+      const body = JSON.parse(event.payload) as { action?: unknown; id?: unknown };
+      return body.action === 'relay' && body.id === id;
+    } catch {
+      return false;
+    }
+  });
+}
+
+// Appelée à chaque envoi, à chaque perte de connexion et régulièrement : les fichiers que le direct ne
+// livrera pas passent par le relais, les textes trop longs pour un push aussi.
 export function relayPending(core: ChatCore, contact: string) {
-  if (!isRelayEnabled() || !core.online || isConnected(core, contact)) return;
+  if (!isRelayEnabled() || !core.online) return;
+  const connected = isConnected(core, contact);
+  const now = Date.now();
   for (const message of getUndelivered(contact)) {
     if (message.kind === 'text') {
-      if (!relayTextNeeded(core, contact, message)) continue;
+      if (connected || core.relayPausedUntil > now || !relayTextNeeded(core, contact, message)) continue;
       core.relaying.add(message.id);
       uploadText(core, contact, message)
         .catch((e) => log.warn('texte par le relais', e))
         .finally(() => core.relaying.delete(message.id));
       return;
     }
-    if (!RELAY_KINDS.includes(message.kind) || core.relaying.has(message.id)) continue;
-    if (!message.file_uri || !message.file_key || !message.file_size || message.file_size > RELAY_MAX_BYTES) continue;
-    if (Date.now() - message.created_at < RELAY_DELAY_MS || getUpload(message.id, contact)?.state === 'uploaded') continue;
+    if (core.relaying.has(message.id) || message.status === 'refused' || (core.relayRetryAt.get(message.id) ?? 0) > now) continue;
+    let upload = getUpload(message.id, contact);
+    if (upload?.state === 'uploaded') continue;
+    // Nébula : un dépôt resté en route plus d'un jour n'existe plus sur le serveur : on repart de zéro.
+    if (upload && now - (upload.saved_at ?? 0) >= UPLOAD_STALE_MS) {
+      deleteRelay(upload.file_id).catch((e) => log.warn('suppression du relais', e));
+      deleteUpload(message.id, contact);
+      upload = null;
+    }
+    // Nébula : un dépôt commencé (app fermée en route) reprend où il en était, sans nouvelle réservation,
+    // même si les deux apps sont maintenant ouvertes : avant, il ne partait plus ni en direct ni par le relais.
+    if (upload) {
+      if (core.sendingFiles.has(message.id) || !message.file_uri) continue;
+    } else {
+      if (!prefersRelay(core, contact, message)) continue;
+      if (!connected && AppState.currentState === 'active' && now - message.created_at < RELAY_DELAY_MS) continue;
+    }
+    // La clé du transfert naît d'habitude avec l'offre directe, qui n'est peut-être jamais partie.
+    if (!message.file_key) {
+      message.file_key = to_base64(randombytes_buf(FILE_KEY_BYTES));
+      setFileKey(message.id, contact, message.file_key);
+    }
     core.relaying.add(message.id);
-    upload(core, contact, message)
-      .catch((e) => log.warn('envoi par le relais', e))
-      .finally(() => core.relaying.delete(message.id));
+    uploadFile(core, contact, message)
+      .then(() => uploadFailures.delete(message.id))
+      .catch((e) => {
+        log.warn('envoi par le relais', e);
+        const failures = (uploadFailures.get(message.id) ?? 0) + 1;
+        uploadFailures.set(message.id, failures);
+        core.relayRetryAt.set(message.id, Date.now() + (failures >= MAX_UPLOAD_FAILURES ? RELAY_REFUSED_PAUSE_MS : RELAY_RETRY_MS));
+        // Nébula : trop d'échecs : ce dépôt est abandonné (un prochain repartira de zéro), et l'offre
+        // directe part si une connexion est ouverte.
+        if (failures >= MAX_UPLOAD_FAILURES) {
+          uploadFailures.delete(message.id);
+          const stuck = getUpload(message.id, contact);
+          if (stuck?.state === 'uploading') {
+            deleteRelay(stuck.file_id).catch((err) => log.warn('suppression du relais', err));
+            deleteUpload(message.id, contact);
+          }
+        }
+        flush(core, contact);
+      })
+      .finally(() => {
+        core.relaying.delete(message.id);
+        // Nébula : le fichier suivant (album, vocaux à la suite) part aussitôt, sans attendre le tour
+        // suivant (jusqu'à 15 s app ouverte).
+        relayPending(core, contact);
+      });
     // Un fichier à la fois : le réseau n'est pas partagé entre plusieurs envois.
     return;
   }
 }
 
-async function upload(core: ChatCore, contact: string, message: Message) {
+// Nébula : réservation refusée ou impossible : pause du relais, et l'offre directe part (flush) si
+// une connexion est ouverte.
+function pauseRelay(core: ChatCore, contact: string, refused: boolean) {
+  core.relayPausedUntil = Date.now() + (refused ? RELAY_REFUSED_PAUSE_MS : RELAY_RETRY_MS);
+  log.info(refused ? 'relais refusé par le serveur, fichiers en direct' : 'relais injoignable, nouvel essai bientôt');
+  flush(core, contact);
+}
+
+async function uploadFile(core: ChatCore, contact: string, message: Message) {
   const size = message.file_size ?? 0;
   let state = getUpload(message.id, contact);
   if (!state) {
     const reservation = await reserveRelay(size);
-    if (!reservation) return;
+    if (!reservation || reservation === 'refused') {
+      pauseRelay(core, contact, reservation === 'refused');
+      return;
+    }
     state = { file_id: reservation.id, message_id: message.id, contact, parts_done: 0, state: 'uploading', size };
     saveUpload(state);
   }
   const chunks = chunkCount(size);
   const key = from_base64(message.file_key ?? '');
+  const fileId = state.file_id;
   // Le fichier stocké est déchiffré (lot 2.3) puis rechiffré pour le relais avec la clé du transfert.
+  // Nébula : lu dans l'ordre, envoyé à RELAY_PARALLEL morceaux à la fois. parts_done reste le nombre
+  // de morceaux envoyés d'affilée depuis le début (une reprise repart de là).
   const reader = openStored(message.file_uri ?? '');
+  const done = new Set<number>();
+  let contiguous = state.parts_done;
+  const inFlight = new Set<Promise<void>>();
   try {
     for (let index = state.parts_done; index < chunks; index += 1) {
-      // Le contact s'est connecté : le direct reprend la main, le fichier partiel est supprimé.
-      if (isConnected(core, contact) || !isRelayEnabled() || !getMessage(message.id, contact)) {
-        await deleteRelay(state.file_id);
+      // Message supprimé ou relais coupé : le fichier partiel est supprimé. Déjà reçu en direct
+      // (transfert direct qui a abouti entre-temps) : pareil, il ne sert plus.
+      const current = getMessage(message.id, contact);
+      if (!isRelayEnabled() || !current || current.status === 'delivered' || current.status === 'read' || current.status === 'refused') {
+        await Promise.allSettled([...inFlight]);
+        // Sans attendre : hors réseau, la suppression attend son retour et l'app resterait éveillée.
+        deleteRelay(fileId).catch((e) => log.warn('suppression du relais', e));
         deleteUpload(message.id, contact);
         return;
       }
       const plain = await reader.read(index * RELAY_CHUNK_BYTES, Math.min(RELAY_CHUNK_BYTES, size - index * RELAY_CHUNK_BYTES));
-      await uploadRelayChunk(state.file_id, index, to_base64(sealBytes(plain, key, relayContext(state.file_id, index))));
-      state = { ...state, parts_done: index + 1 };
-      saveUpload(state);
-      setProgress(core, message.id, (index + 1) / chunks);
+      const sealed = to_base64(sealBytes(plain, key, relayContext(fileId, index)));
+      const part = index;
+      const sending: Promise<void> = uploadRelayChunk(fileId, part, sealed).then(() => {
+        done.add(part);
+        while (done.has(contiguous)) {
+          done.delete(contiguous);
+          contiguous += 1;
+        }
+        saveUpload({ file_id: fileId, message_id: message.id, contact, parts_done: contiguous, state: 'uploading', size });
+        setProgress(core, message.id, contiguous / chunks);
+      });
+      inFlight.add(sending);
+      sending.finally(() => inFlight.delete(sending)).catch(() => undefined);
+      if (inFlight.size >= RELAY_PARALLEL) await Promise.race(inFlight);
     }
+    await Promise.all(inFlight);
   } finally {
     reader.close();
   }
-  saveUpload({ ...state, state: 'uploaded' });
+  // Nébula : reçu en direct (ou supprimé) pendant les derniers morceaux : pas d'annonce inutile.
+  const after = getMessage(message.id, contact);
+  if (!after || after.status === 'delivered' || after.status === 'read' || after.status === 'refused') {
+    deleteRelay(fileId).catch((e) => log.warn('suppression du relais', e));
+    deleteUpload(message.id, contact);
+    return;
+  }
+  saveUpload({ ...state, parts_done: chunks, state: 'uploaded' });
   core.progress.delete(message.id);
   // Le destinataire n'est prévenu qu'une fois tout le fichier en ligne.
   sendEvent(core, contact, {
@@ -125,6 +271,30 @@ async function upload(core: ChatCore, contact: string, message: Message) {
     ...(message.album ? { album: message.album } : {}),
     ...fileExtras(message),
   });
+  // Le dépôt compte comme un essai (heure sous le message) : l'annonce part en direct ou par push.
+  noteAttempt(core, contact, message.id);
+}
+
+// Nébula : un téléchargement raté est repris plus tard, de plus en plus espacé. Un fichier que le relais
+// n'a plus (expiré, supprimé) ou qu'on ne sait pas ouvrir n'y est plus attendu : l'expéditeur, dont
+// l'annonce a été confirmée, le propose de nouveau en direct à la prochaine connexion.
+function relayDownloadFailed(core: ChatCore, contact: string, id: string, failure: 'expired' | 'unreadable' | 'network') {
+  core.progress.delete(id);
+  const failures = (downloadFailures.get(id) ?? 0) + 1;
+  downloadFailures.set(id, failures);
+  core.relayRetryAt.set(id, Date.now() + Math.min(DOWNLOAD_RETRY_MAX_MS, DOWNLOAD_RETRY_MS * 2 ** (failures - 1)));
+  const unreadableCount = failure === 'unreadable' ? (unreadable.get(id) ?? 0) + 1 : 0;
+  if (failure === 'unreadable') unreadable.set(id, unreadableCount);
+  if (failure === 'expired' || unreadableCount >= MAX_UNREADABLE) {
+    log.warn('fichier plus disponible dans le relais, attente du direct', failure);
+    deleteRelayIncoming(id, contact);
+    downloadFailures.delete(id);
+    unreadable.delete(id);
+    core.relayRetryAt.delete(id);
+    // Connecté : on le demande en direct tout de suite.
+    requestDirect(core, contact, id);
+  }
+  core.notify();
 }
 
 // --- Textes trop longs pour un push ---
@@ -146,7 +316,10 @@ async function uploadText(core: ChatCore, contact: string, message: Message) {
   // On réserve la taille du texte chiffré : c'est elle qui compte dans le budget du relais.
   const probe = seal(plain, key, textContext('0'.repeat(22)));
   const reservation = await reserveRelay(probe.length);
-  if (!reservation) return;
+  if (!reservation || reservation === 'refused') {
+    core.relayPausedUntil = Date.now() + (reservation === 'refused' ? RELAY_REFUSED_PAUSE_MS : RELAY_RETRY_MS);
+    return;
+  }
   const sealed = seal(plain, key, textContext(reservation.id));
   await uploadRelayChunk(reservation.id, 0, sealed);
   saveUpload({ file_id: reservation.id, message_id: message.id, contact, parts_done: 1, state: 'uploaded', size: sealed.length });
@@ -191,14 +364,50 @@ export function receiveRelayOffer(core: ChatCore, contact: string, data: Payload
   if (!isValidFileId(id) || typeof relay !== 'string' || !RELAY_ID.test(relay) || !isCount(size) || size > RELAY_MAX_BYTES) return;
   if (!isFileKind(kind) || !RELAY_KINDS.includes(kind) || typeof data.name !== 'string') return;
   if (typeof data.key !== 'string' || from_base64(data.key).length !== FILE_KEY_BYTES) return;
-  // Déjà reçu (en direct ou par un premier avis) : rien à refaire.
-  if (getMessage(id, contact)) return;
+  const existing = getMessage(id, contact);
+  // Nébula : déjà annoncé en direct, pas encore reçu : il arrive maintenant par le relais. L'expéditeur
+  // ne dépose dans le relais qu'un fichier qu'il n'envoie pas en direct : une réception directe de ce
+  // fichier (coupée, ou figée dans une connexion morte) s'arrête et le relais prend la suite. Avant,
+  // l'annonce était ignorée tant que la réception directe restait ouverte, et le fichier restait « en
+  // réception » pour toujours. Proposé (« Recevoir »), il se téléchargera du relais à l'acceptation.
+  if (existing?.mine === 0 && (existing.status === 'receiving' || existing.status === 'offered')) {
+    const known = getRelayIncoming(id, contact);
+    // Une annonce déjà connue (renvoyée, accusé perdu) ne coupe pas une réception directe en cours.
+    const fresh = known?.file_id !== relay;
+    if (fresh) {
+      if (known) deleteRelayIncoming(id, contact);
+      if (existing.file_key !== data.key) setFileKey(id, contact, data.key);
+      addRelayIncoming({ file_id: relay, contact, message_id: id, size });
+      downloadFailures.delete(id);
+      core.relayRetryAt.delete(id);
+    }
+    if (existing.status === 'receiving') {
+      if (fresh) dropIncomingFile(core, contact, id);
+      if (fresh || (core.relayRetryAt.get(id) ?? 0) <= Date.now()) {
+        core.track(downloadRelayFile(core, contact, id).catch((e) => log.warn('réception par le relais', e)));
+      }
+    }
+    core.notify();
+    return;
+  }
+  // Déjà reçu (en direct ou par un premier avis) : on le confirme encore (accusé perdu) et on libère le relais.
+  if (existing) {
+    if (existing.mine === 0 && (existing.status === 'delivered' || existing.status === 'read' || existing.status === 'read-pending')) {
+      deleteRelay(relay).catch((e) => log.warn('suppression du relais', e));
+      const peer = core.links.get(contact)?.peer;
+      if (peer?.isOpen()) peer.send({ type: 'ack', id });
+      else queuePushAck(core, contact, { id });
+    }
+    return;
+  }
 
   const decision = decideOffer(kind, size, getPendingIncomingBytes(contact));
   if (decision === 'refuse') return;
   // Nébula : un vocal arrive tout seul lui aussi. Resté « proposé », il s'affichait comme un lecteur
   // sans fichier : impossible à écouter (vocal envoyé pendant qu'on n'était pas sur l'app).
-  const auto = decision === 'accept' && (kind === 'image' || kind === 'audio') && size <= AUTO_DOWNLOAD_BYTES;
+  // Nébula : tout ce qui est accepté d'office (dans les limites de taille de chaque sorte) arrive seul,
+  // vidéos et fichiers compris : un média envoyé app fermée n'attend plus un appui sur « Recevoir ».
+  const auto = decision === 'accept' && size <= AUTO_DOWNLOAD_BYTES;
   addMessage({
     id,
     contact,
@@ -234,14 +443,17 @@ export function receiveRelayOffer(core: ChatCore, contact: string, data: Payload
   core.notify();
 }
 
-// Nébula : reprend les téléchargements du relais coupés en route (app fermée pendant la réception).
-// Une seule tentative par fichier et par lancement : un fichier expiré du relais ne boucle pas.
-const resumed = new Set<string>();
+// Nébula : reprend les téléchargements du relais coupés en route (app fermée pendant la réception, réseau
+// perdu). Les essais ratés s'espacent (downloadFailures) ; un fichier expiré du relais n'y est plus
+// listé (voir downloadRelayFile) et attend l'offre directe de l'expéditeur.
+const downloadFailures = new Map<string, number>();
+const unreadable = new Map<string, number>();
+
 export function resumeRelayDownloads(core: ChatCore) {
   if (!core.online) return;
+  const now = Date.now();
   for (const { contact, message_id: id } of getStalledRelayDownloads()) {
-    if (core.relaying.has(id) || resumed.has(id)) continue;
-    resumed.add(id);
+    if (core.relaying.has(id) || core.incomingFiles.has(id) || (core.relayRetryAt.get(id) ?? 0) > now) continue;
     downloadRelayFile(core, contact, id).catch((e) => log.warn('réception par le relais', e));
   }
 }
@@ -250,32 +462,71 @@ export function resumeRelayDownloads(core: ChatCore) {
 export async function downloadRelayFile(core: ChatCore, contact: string, id: string) {
   const incoming = getRelayIncoming(id, contact);
   const message = getMessage(id, contact);
-  if (!incoming || !message?.file_key || core.relaying.has(id)) return;
+  // Nébula : une réception directe du même fichier est en cours : elle finit (ou s'arrête) d'abord.
+  if (!incoming || !message?.file_key || core.relaying.has(id) || core.incomingFiles.has(id)) return;
   core.relaying.add(id);
+  core.relayDownloads.set(id, contact);
   const key = from_base64(message.file_key);
   const chunks = chunkCount(incoming.size);
   let writer: StoredWriter | null = null;
+  let complete = false;
+  // 'expired' : le relais n'a plus le fichier ; 'unreadable' : un morceau ne s'ouvre pas avec la clé.
+  let failure: 'expired' | 'unreadable' | 'network' = 'network';
   try {
+    // Nébula : une réception directe du même fichier, arrêtée juste avant, finit d'écrire d'abord :
+    // sinon ses dernières écritures se mélangeaient au fichier recommencé.
+    await core.writeQueue.catch(() => undefined);
     // Toujours repris de zéro : le fichier est rechiffré sur le disque avec sa propre clé.
     writer = createStored(id, incoming.size, false);
+    // Nébula : les morceaux suivants se téléchargent pendant qu'on écrit celui-ci (RELAY_PARALLEL à la
+    // fois), et s'écrivent dans l'ordre.
+    const fetches = new Map<number, Promise<string | null>>();
+    const prefetch = (index: number) => {
+      if (index >= chunks || fetches.has(index)) return;
+      const fetching = downloadRelayChunk(incoming.file_id, index);
+      // Un morceau d'avance dont l'échec arrive après l'arrêt de la boucle ne doit rien lever.
+      fetching.catch(() => undefined);
+      fetches.set(index, fetching);
+    };
+    for (let index = 0; index < RELAY_PARALLEL; index += 1) prefetch(index);
     for (let index = 0; index < chunks; index += 1) {
-      const data = await downloadRelayChunk(incoming.file_id, index);
-      if (!data) throw new Error(t('erreur.relaisExpire'));
-      await writer.append(openBytes(from_base64(data), key, relayContext(incoming.file_id, index)));
+      const data = await fetches.get(index);
+      fetches.delete(index);
+      prefetch(index + RELAY_PARALLEL);
+      if (!data) {
+        failure = 'expired';
+        throw new Error(t('erreur.relaisExpire'));
+      }
+      let plain: Uint8Array;
+      try {
+        plain = openBytes(from_base64(data), key, relayContext(incoming.file_id, index));
+      } catch (e) {
+        failure = 'unreadable';
+        throw e;
+      }
+      await writer.append(plain);
       setProgress(core, id, (index + 1) / chunks);
     }
+    complete = true;
   } finally {
     writer?.close();
     core.relaying.delete(id);
+    core.relayDownloads.delete(id);
+    clearFileProgress(id);
+    if (!complete) relayDownloadFailed(core, contact, id, failure);
   }
+  downloadFailures.delete(id);
+  unreadable.delete(id);
+  core.relayRetryAt.delete(id);
   core.progress.delete(id);
   const foreground = AppState.currentState === 'active';
   finishIncomingFile(id, contact, foreground && core.isReading(contact) ? 'read-pending' : 'delivered');
   deleteRelayIncoming(id, contact);
-  await deleteRelay(incoming.file_id);
+  // Nébula : l'accusé et la notification n'attendent pas la suppression du relais, qui attend le
+  // réseau s'il vient de tomber.
   const peer = core.links.get(contact)?.peer;
-  if (peer?.isOpen()) peer.send({ type: 'ack', id });
-  else queuePushAck(core, contact, { id });
+  if (!(peer?.isOpen() && peer.send({ type: 'ack', id }))) queuePushAck(core, contact, { id });
+  deleteRelay(incoming.file_id).catch((e) => log.warn('suppression du relais', e));
   const done = getMessage(id, contact);
   if (!foreground && !(done && hasPreview(done))) notifyMessage(core, contact);
   core.notify();

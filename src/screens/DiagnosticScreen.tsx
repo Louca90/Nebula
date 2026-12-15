@@ -4,7 +4,7 @@ import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from
 import { ChevronRight, CircleAlert, CircleCheck, FileText } from 'lucide-react-native';
 
 import { chat } from '../chat/manager';
-import { shareLog } from '../components/ErrorBoundary';
+import { downloadLog } from '../components/ErrorBoundary';
 import { Pear, type PearState } from '../components/Pear';
 import { Header, Screen } from '../components/ui';
 import {
@@ -103,7 +103,7 @@ export function DiagnosticScreen({ onBack }: { onBack: () => void }) {
             );
           })}
           <Text style={styles.note}>{t('diag.sansRelais')}</Text>
-          <Pressable onPress={shareLog} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+          <Pressable onPress={downloadLog} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
             <FileText size={20} color={colors.text} strokeWidth={1.75} />
             <View style={styles.text}>
               <Text style={styles.label}>{t('erreur.exporterJournal')}</Text>

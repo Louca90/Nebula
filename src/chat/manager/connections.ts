@@ -16,7 +16,8 @@ import { flush } from './outbox';
 import { maybeRekey, resumeRepair } from './sessions';
 import { receiveChunk } from './transfers';
 import { AFTER_ACTIVITY_MS, Link, OFFLINE_DELAY_MS, PRESENCE_MS } from './types';
-import { shareToken } from './wake';
+import { shareToken, wakeIfNeeded } from './wake';
+import { relayPending } from './relay';
 import { log } from '../../log';
 import { UPDATES_TOPIC } from '../../config';
 import { checkForUpdate } from '../../update/updates';
@@ -36,6 +37,7 @@ export function connect(core: ChatCore, identity: Identity, contact: string) {
     presence: null,
     peer: new PeerLink(identity.publicKey < contact ? 'a' : 'b', secret, {
       onStatus: (status) => {
+        const wasConnected = link.status === 'connected';
         link.status = status;
         if (status !== 'connected') {
           link.presence = null;
@@ -49,6 +51,12 @@ export function connect(core: ChatCore, identity: Identity, contact: string) {
           resumeRepair(core, contact);
           flush(core, contact);
           maybeRekey(core, contact);
+        }
+        // Connexion perdue : ce qui attendait son accusé repart tout de suite par push (et les fichiers
+        // par le relais), sans attendre le prochain tour de 15 s.
+        if (wasConnected && status !== 'connected') {
+          wakeIfNeeded(core, contact);
+          relayPending(core, contact);
         }
         callLinkStatus(core, contact, status);
         core.notify();
@@ -64,6 +72,8 @@ export function connect(core: ChatCore, identity: Identity, contact: string) {
         clearTimeout(link.presenceTimer);
         // Sans nouveau battement au premier plan, le point disparaît à l'échéance.
         if (fg) link.presenceTimer = setTimeout(() => core.notify(), PRESENCE_MS + 100);
+        // Nébula : son app passe en arrière-plan : un fichier pas encore parti en direct prend le relais.
+        else relayPending(core, contact);
         if (core.isContactOnline(contact) !== before) core.notify();
       },
       onMessage: (message) => {
@@ -139,7 +149,14 @@ function setOnline(core: ChatCore, online: boolean) {
   if (online) {
     const wasOffline = !core.online;
     core.online = true;
-    if (wasOffline) retryAll(core);
+    if (wasOffline) {
+      retryAll(core);
+      // Nébula : le réseau revient : ce qui attendait part tout de suite, sans attendre le tour de 15 s.
+      core.names.forEach((_, contact) => {
+        wakeIfNeeded(core, contact);
+        relayPending(core, contact);
+      });
+    }
     core.notify();
   } else {
     core.offlineTimer = setTimeout(() => {

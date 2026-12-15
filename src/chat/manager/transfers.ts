@@ -3,12 +3,14 @@ import { FileMode, Paths } from 'expo-file-system';
 import { from_base64, randombytes_buf, to_base64 } from 'react-native-libsodium';
 
 import { openBytes, sealBytes } from '../../crypto/box';
+import { deleteRelay } from '../../network/relay';
 import {
   addMessage,
   deleteFileAndKey,
   deleteOldAvatars,
   finishIncomingFile,
   getMessage,
+  deleteRelayIncoming,
   getPendingIncomingBytes,
   getRelayIncoming,
   setContactProfileField,
@@ -44,12 +46,19 @@ import {
   Payload,
   PickedFile,
   PROGRESS_NOTIFY_MS,
+  SEND_WINDOW_BYTES,
   SEND_WINDOW_CHUNKS,
   WINDOW_POLL_MS,
+  WIRE_CHUNK_BYTES,
 } from './types';
 import { wakeIfNeeded } from './wake';
+import { relayPending } from './relay';
 import { log } from '../../log';
+import { backgroundSleep } from '../../../modules/pear-native';
 import { getDisplayName } from '../displayName';
+
+// Nébula : sans un seul accusé de morceau pendant ce temps, l'envoi direct s'arrête.
+const STALLED_SEND_MS = 30 * 1000;
 
 export async function sendFile(core: ChatCore, contact: string, file: PickedFile) {
   const id = to_base64(randombytes_buf(FILE_ID_BYTES));
@@ -96,6 +105,12 @@ export async function sendFile(core: ChatCore, contact: string, file: PickedFile
   });
   flush(core, contact);
   wakeIfNeeded(core, contact);
+  // Nébula : sans connexion directe (ou l'autre app en arrière-plan), le dépôt dans le relais commence
+  // tout de suite, puis de nouveau quand le délai laissé au direct est passé.
+  relayPending(core, contact);
+  backgroundSleep(2500)
+    .then(() => relayPending(core, contact))
+    .catch((e) => log.warn('envoi par le relais', e));
   core.notify();
   return uri;
 }
@@ -112,28 +127,36 @@ export function dropIncomingFile(core: ChatCore, contact: string, id: string) {
 export function setProgress(core: ChatCore, id: string, value: number) {
   core.progress.set(id, value);
   core.lastActivity = Date.now();
+  core.fileProgressAt = Date.now();
   if (Date.now() - core.lastProgressNotify > PROGRESS_NOTIFY_MS) {
     core.lastProgressNotify = Date.now();
     core.notify();
     // App en arrière-plan : un fichier reçu montre sa progression dans une notification.
     // Seulement les fichiers qu'on a vraiment demandé à voir : pas la photo de profil ni le fond d'écran,
     // qui arrivent tout seuls.
-    const incoming = core.incomingFiles.get(id);
-    const kind = incoming ? getMessage(id, incoming.contact)?.kind : undefined;
-    if (incoming && kind !== 'avatar' && kind !== 'wallpaper' && AppState.currentState !== 'active') {
-      showFileProgress(id, getDisplayName(incoming.contact, core.names.get(incoming.contact) ?? 'Nébula'), value);
+    // Nébula : un téléchargement depuis le relais aussi (sa notification tient l'app éveillée).
+    const from = core.incomingFiles.get(id)?.contact ?? core.relayDownloads.get(id);
+    const kind = from ? getMessage(id, from)?.kind : undefined;
+    if (from && kind !== 'avatar' && kind !== 'wallpaper' && AppState.currentState !== 'active') {
+      showFileProgress(id, getDisplayName(from, core.names.get(from) ?? 'Nébula'), value);
     }
   }
 }
 
 // Lit le fichier morceau par morceau : il n'est jamais chargé en entier en mémoire.
-export async function streamFile(core: ChatCore, contact: string, id: string, from: number) {
+// chunk : taille des morceaux demandée par le receveur (CHUNK_BYTES pour une ancienne version).
+export async function streamFile(core: ChatCore, contact: string, id: string, from: number, chunk = CHUNK_BYTES) {
   const peer = core.links.get(contact)?.peer;
   const message = getMessage(id, contact);
   if (!peer || message?.mine !== 1 || !message.file_uri || !message.file_key || core.sendingFiles.has(id)) return;
-  if (message.status === 'delivered' || message.status === 'read') return;
+  if (message.status === 'delivered' || message.status === 'read' || message.status === 'refused') return;
+  // Nébula : en cours de dépôt dans le relais : le destinataire le recevra de là (une demande directe
+  // arrivée entre-temps est ignorée, elle repartira à la prochaine offre si besoin).
+  if (core.relaying.has(id)) return;
 
   core.sendingFiles.add(id);
+  core.sendChunkSizes.set(id, chunk);
+  const windowChunks = Math.max(SEND_WINDOW_CHUNKS * CHUNK_BYTES, SEND_WINDOW_BYTES) / chunk;
   const size = message.file_size ?? 0;
   const idBytes = from_base64(id);
   const key = from_base64(message.file_key);
@@ -146,26 +169,48 @@ export async function streamFile(core: ChatCore, contact: string, id: string, fr
     // Le fichier est déchiffré morceau par morceau (lot 2.3), puis rechiffré avec la clé du transfert.
     reader = openStored(uri);
     let index = from;
-    while (index * CHUNK_BYTES < size) {
+    // Lu par paquets de plusieurs morceaux : un accès disque par morceau ralentirait tout.
+    const batchBytes = Math.max(DISK_BATCH_BYTES, chunk * 8);
+    while (index * chunk < size) {
       // Le message a été supprimé pendant l'envoi, ou l'autre a refusé le fichier : on arrête.
       const current = getMessage(id, contact);
       if (!current || current.status === 'refused') return;
-      const batch = await reader.read(index * CHUNK_BYTES, Math.min(DISK_BATCH_BYTES, size - index * CHUNK_BYTES));
+      const batch = await reader.read(index * chunk, Math.min(batchBytes, size - index * chunk));
       if (batch.length === 0) throw new Error('Fin de fichier inattendue');
-      for (let offset = 0; offset < batch.length; offset += CHUNK_BYTES) {
-        const data = batch.subarray(offset, offset + CHUNK_BYTES);
+      for (let offset = 0; offset < batch.length; offset += chunk) {
+        const data = batch.subarray(offset, offset + chunk);
         const plain = new Uint8Array(CHUNK_INDEX_BYTES + data.length);
         new DataView(plain.buffer).setUint32(0, index);
         plain.set(data, CHUNK_INDEX_BYTES);
-        while (index - (core.confirmedChunks.get(id) ?? from) >= SEND_WINDOW_CHUNKS) {
+        let confirmed = core.confirmedChunks.get(id) ?? from;
+        let since = Date.now();
+        let checked = Date.now();
+        while (index - (core.confirmedChunks.get(id) ?? from) >= windowChunks) {
           if (!peer.isCurrent(epoch)) return;
-          await new Promise((resolve) => setTimeout(resolve, WINDOW_POLL_MS));
+          // Nébula : le receveur n'avance plus (il a basculé sur le relais, ou sa connexion est morte
+          // sans qu'on le sache) : on arrête au lieu de garder l'app éveillée pour rien. Il redemandera
+          // la suite s'il en a besoin. Pareil si le fichier a été reçu, refusé ou supprimé entre-temps.
+          const now = Date.now();
+          if ((core.confirmedChunks.get(id) ?? from) !== confirmed) {
+            confirmed = core.confirmedChunks.get(id) ?? from;
+            since = now;
+          } else if (now - since > STALLED_SEND_MS) {
+            log.warn('envoi du fichier sans réponse, arrêté');
+            return;
+          }
+          if (now - checked > 1000) {
+            checked = now;
+            const status = getMessage(id, contact)?.status;
+            if (!status || status === 'delivered' || status === 'read' || status === 'refused') return;
+          }
+          // Attente native : app quittée écran éteint, setTimeout s'arrête et l'envoi restait figé.
+          await backgroundSleep(WINDOW_POLL_MS);
         }
         const sealed = sealBytes(plain, key, context);
-        const chunk = new Uint8Array(FILE_ID_BYTES + sealed.length);
-        chunk.set(idBytes, 0);
-        chunk.set(sealed, FILE_ID_BYTES);
-        if (!(await peer.sendChunk(epoch, chunk))) return;
+        const packet = new Uint8Array(FILE_ID_BYTES + sealed.length);
+        packet.set(idBytes, 0);
+        packet.set(sealed, FILE_ID_BYTES);
+        if (!(await peer.sendChunk(epoch, packet))) return;
         index += 1;
       }
     }
@@ -175,6 +220,7 @@ export async function streamFile(core: ChatCore, contact: string, id: string, fr
     reader?.close();
     core.sendingFiles.delete(id);
     core.confirmedChunks.delete(id);
+    core.sendChunkSizes.delete(id);
   }
 }
 
@@ -186,7 +232,10 @@ export function receiveFileOffer(core: ChatCore, contact: string, data: Payload)
   if (typeof data.key !== 'string' || from_base64(data.key).length !== FILE_KEY_BYTES) return;
 
   // Le même fichier arrive par le relais : on ne le reçoit pas une deuxième fois en direct.
-  if (getRelayIncoming(data.id, contact)) return;
+  // Nébula : sauf si le téléchargement depuis le relais a échoué et attend son prochain essai : le
+  // direct, là maintenant, va plus vite (les deux ne tournent jamais en même temps).
+  if (getRelayIncoming(data.id, contact) && (core.relaying.has(data.id) || (core.relayRetryAt.get(data.id) ?? 0) <= Date.now())) return;
+  if (data.wire === WIRE_CHUNK_BYTES) core.offeredWire.set(data.id, WIRE_CHUNK_BYTES);
   const existing = getMessage(data.id, contact);
   if (existing?.status === 'refused') {
     peer.send({ type: 'file-refused', id: data.id });
@@ -261,7 +310,8 @@ function queueStartReceiving(core: ChatCore, contact: string, id: string, size: 
 function startReceiving(core: ChatCore, contact: string, id: string, size: number) {
   const peer = core.links.get(contact)?.peer;
   const message = getMessage(id, contact);
-  if (!peer || !message?.file_key) return;
+  // Nébula : en cours de téléchargement depuis le relais : pas de seconde écriture du même fichier.
+  if (!peer || !message?.file_key || core.relaying.has(id)) return;
   let incoming = core.incomingFiles.get(id);
   if (!incoming) {
     const file = storedFile(id);
@@ -277,15 +327,27 @@ function startReceiving(core: ChatCore, contact: string, id: string, size: numbe
     }
     // Reprise : les morceaux déjà écrits (chiffrés sur le disque) ne sont pas redemandés.
     const writer = createStored(id, size, true);
-    const next = Math.floor(writer.written / CHUNK_BYTES);
+    // Gros morceaux si l'expéditeur les connaît et que la reprise tombe juste sur l'un d'eux.
+    const wire = core.offeredWire.get(id);
+    const chunk = wire && writer.written % wire === 0 ? wire : CHUNK_BYTES;
+    const next = Math.floor(writer.written / chunk);
     // En cas de reprise, la clé du transfert reste celle du début du fichier.
-    incoming = { contact, key: from_base64(message.file_key), writer, size, next, received: writer.written >= size ? size : next * CHUNK_BYTES, pending: [], pendingBytes: 0, startedAt: Date.now() };
+    incoming = { contact, key: from_base64(message.file_key), writer, size, chunk, next, received: writer.written >= size ? size : next * chunk, pending: [], pendingBytes: 0, startedAt: Date.now() };
     core.incomingFiles.set(id, incoming);
   }
 
   if (incoming.received >= size) finishFile(core, contact, id, incoming);
-  else peer.send({ type: 'file-resume', id, from: incoming.next });
+  else peer.send({ type: 'file-resume', id, from: incoming.next, ...(incoming.chunk !== CHUNK_BYTES ? { chunk: incoming.chunk } : {}) });
   core.notify();
+}
+
+// Nébula : un fichier en réception que le relais n'a plus : demandé tout de suite en direct si l'autre
+// est connecté (sinon à sa prochaine offre). Morceaux de taille classique : on ne sait pas si sa version
+// connaît les gros.
+export function requestDirect(core: ChatCore, contact: string, id: string) {
+  const message = getMessage(id, contact);
+  if (message?.mine !== 0 || message.status !== 'receiving' || message.file_size === null || core.links.get(contact)?.status !== 'connected') return;
+  queueStartReceiving(core, contact, id, message.file_size);
 }
 
 // Fichier proposé accepté : la réception démarre tout de suite si l'autre est connecté, sinon à sa
@@ -314,6 +376,8 @@ export async function receiveChunk(core: ChatCore, contact: string, bytes: Uint8
   if (index !== incoming.next) return;
 
   const data = plain.slice(CHUNK_INDEX_BYTES);
+  // Un morceau plus gros que la taille convenue : on ne l'écrit pas (la reprise tomberait faux).
+  if (data.length > incoming.chunk) return;
   // Plus gros que la taille annoncée : on coupe, le fichier ne remplira pas le téléphone.
   if (incoming.received + data.length > incoming.size) {
     log.warn("fichier plus gros qu'annoncé, réception coupée");
@@ -358,10 +422,17 @@ function finishFile(core: ChatCore, contact: string, id: string, incoming: Incom
     log.info('transfert reçu', `${incoming.size} octets en ${ms} ms (${(incoming.size / 1048.576 / ms).toFixed(2)} Mo/s)`);
   }
   core.incomingFiles.delete(id);
+  core.offeredWire.delete(id);
   core.progress.delete(id);
   clearFileProgress(id);
   const foreground = AppState.currentState === 'active';
   finishIncomingFile(id, contact, foreground && core.isReading(contact) ? 'read-pending' : 'delivered');
+  // Nébula : reçu en direct alors qu'il attendait aussi dans le relais : la copie du relais est libérée.
+  const relayed = getRelayIncoming(id, contact);
+  if (relayed) {
+    deleteRelayIncoming(id, contact);
+    deleteRelay(relayed.file_id).catch((e) => log.warn('suppression du relais', e));
+  }
   core.links.get(contact)?.peer.send({ type: 'file-done', id });
   flush(core, contact);
   const message = getMessage(id, contact);

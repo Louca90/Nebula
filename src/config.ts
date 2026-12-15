@@ -66,8 +66,8 @@ export const SIGNAL_MAX_AGE_MS = 2 * MINUTE;
 // Evite d'afficher "hors ligne" pendant une micro-coupure, par exemple en passant du Wi-Fi à la 5G.
 export const OFFLINE_DELAY_MS = 1 * SECOND;
 // Backpressure : au-delà, on attend que le réseau ait vidé la file avant d'envoyer la suite.
-export const MAX_BUFFERED_BYTES = 1 * MB;
-export const DRAIN_POLL_MS = 20;
+export const MAX_BUFFERED_BYTES = 2 * MB;
+export const DRAIN_POLL_MS = 10;
 
 // --- Réveil ---
 
@@ -82,10 +82,17 @@ export const BACKGROUND_QUIET_MS = 4 * SECOND;
 
 // Limite d'environ 16 Ko par message DataChannel : on garde de la place pour l'en-tête et le chiffrement.
 export const CHUNK_BYTES = 14 * KB;
+// Nébula : morceaux de transfert quatre fois plus gros (56 Ko, sous la limite de 64 Ko d'un message
+// DataChannel avec l'en-tête et le chiffrement), quand les deux téléphones le savent (champ `wire` de
+// l'offre, `chunk` de la demande). Chaque morceau traverse le pont JS ↔ natif : quatre fois moins de
+// passages, c'est l'essentiel du gain. CHUNK_BYTES reste l'unité des anciennes versions et du disque.
+export const WIRE_CHUNK_BYTES = 4 * CHUNK_BYTES;
 export const MAX_FILE_BYTES = 2 * 1024 * MB;
 // Contrôle de flux : l'envoyeur ne prend pas plus d'avance que ça sur ce que le receveur a écrit.
 // Sans ça, le receveur est débordé : il ne répond plus aux battements de coeur et paraît hors ligne.
 export const SEND_WINDOW_CHUNKS = 128;
+// Nébula : la même avance, comptée en octets (quelle que soit la taille des morceaux), un peu plus grande.
+export const SEND_WINDOW_BYTES = 4 * MB;
 export const WINDOW_POLL_MS = 10;
 // Le disque est sollicité par paquets : un accès par morceau de 14 Ko ralentirait tout le transfert.
 export const DISK_BATCH_CHUNKS = 32;

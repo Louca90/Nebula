@@ -9,6 +9,7 @@ import {
   deleteUpload,
   findReceivedPacket,
   getRelayTexts,
+  getUpload,
   getPeerState,
   isBlocked,
   setPeerState,
@@ -30,6 +31,7 @@ import {
   setSetting,
 } from '../database';
 import { CHUNK_BYTES, isValidFileId } from '../files';
+import { deleteRelay } from '../../network/relay';
 import { encodeMeta, sanitizeMeta } from '../meta';
 
 import { ChatCore } from './core';
@@ -48,7 +50,7 @@ import { decryptIncoming, receiveRekey, receiveRekeyAck, receiveRepair, receiveR
 import { queuePushAck } from './wake';
 import { answerMusicAsk } from './music';
 import { dropIncomingFile, receiveFileOffer, setProgress, streamFile } from './transfers';
-import { AFTER_ACTIVITY_MS, asPayload, isCount, isSupportedVersion, UPDATE_REQUIRED, MAX_PROFILE_NAME_LENGTH, MAX_REACTION_LENGTH, MAX_SAVED_ID_LENGTH, MAX_TEXT_LENGTH, Payload } from './types';
+import { AFTER_ACTIVITY_MS, WIRE_CHUNK_BYTES, asPayload, isCount, isSupportedVersion, UPDATE_REQUIRED, MAX_PROFILE_NAME_LENGTH, MAX_REACTION_LENGTH, MAX_SAVED_ID_LENGTH, MAX_TEXT_LENGTH, Payload } from './types';
 import { log } from '../../log';
 import { getDisplayName } from '../displayName';
 
@@ -60,14 +62,24 @@ export function receiveRatchet(core: ChatCore, contact: string, envelope: unknow
   receiveOnce(
     { find: (fingerprint) => findReceivedPacket(contact, fingerprint), remember: (fingerprint, id) => rememberReceivedPacket(contact, fingerprint, id) },
     envelope,
-    (id) => {
-      if (!isBlocked(contact)) acknowledge(core, contact, { id });
+    (receipt) => {
+      if (isBlocked(contact) || receipt === SEEN_RECEIPT) return;
+      if (receipt.startsWith(EVENT_RECEIPT)) acknowledge(core, contact, { eventId: receipt.slice(EVENT_RECEIPT.length) });
+      else acknowledge(core, contact, { id: receipt });
     },
     () => openRatchet(core, contact, envelope),
   );
 }
 
-// Rend l'identifiant du texte reçu, s'il y en avait un.
+// Nébula : un événement ou un lot d'accusés renvoyé à l'identique (push retenté après une erreur réseau
+// alors qu'il était bien parti) est reconnu comme un texte : réacquitté, ou ignoré, sans le déchiffrer
+// une seconde fois. Avant, ce déchiffrement échouait et comptait comme une session cassée. Un id de
+// texte (base64) ne contient jamais « : ».
+const EVENT_RECEIPT = 'event:';
+const SEEN_RECEIPT = 'seen:';
+
+// Rend ce qui permet de reconnaître un renvoi : l'identifiant du texte reçu, celui de l'événement, ou
+// SEEN_RECEIPT pour des accusés.
 function openRatchet(core: ChatCore, contact: string, envelope: unknown): string | null {
   const text = decryptIncoming(core, contact, envelope);
   // Un contact bloqué ne peut plus rien nous faire parvenir.
@@ -86,9 +98,15 @@ function openRatchet(core: ChatCore, contact: string, envelope: unknown): string
     return null;
   }
   if (message?.type === 'message') return receiveText(core, contact, message);
+  if (message?.type === 'event') {
+    receiveEvent(core, contact, message);
+    return typeof message.eventId === 'string' && typeof message.id === 'string' ? EVENT_RECEIPT + message.eventId : null;
+  }
+  if (message?.type === 'acks') {
+    receiveAcks(core, contact, message);
+    return SEEN_RECEIPT;
+  }
   if (message?.type === 'file-offer') receiveFileOffer(core, contact, message);
-  else if (message?.type === 'event') receiveEvent(core, contact, message);
-  else if (message?.type === 'acks') receiveAcks(core, contact, message);
   else if (message?.type === 'status') receiveStatus(core, contact, message);
   else if (message?.type === 'location') receiveLocation(core, contact, message);
   else if (message?.type === 'rekey') receiveRekey(core, contact, message);
@@ -105,10 +123,12 @@ function receiveStatus(core: ChatCore, contact: string, data: Payload) {
 }
 
 // Confirme la réception : en direct si la connexion est ouverte, sinon par push.
+// Nébula : arrivé par push alors qu'une connexion est ouverte, c'est que l'expéditeur n'a pas eu
+// d'accusé par elle : elle est peut-être morte. L'accusé part alors des deux côtés.
 function acknowledge(core: ChatCore, contact: string, ack: { id?: string; eventId?: string }) {
   const peer = core.links.get(contact)?.peer;
-  if (peer?.isOpen()) peer.send(ack.id ? { type: 'ack', id: ack.id } : { type: 'event-ack', id: ack.eventId });
-  else queuePushAck(core, contact, ack);
+  const direct = !!peer?.isOpen() && peer.send(ack.id ? { type: 'ack', id: ack.id } : { type: 'event-ack', id: ack.eventId });
+  if (!direct || core.viaPush) queuePushAck(core, contact, ack, direct);
 }
 
 // Accusés arrivés par push (l'autre téléphone a reçu nos messages sans connexion directe).
@@ -118,8 +138,15 @@ function receiveAcks(core: ChatCore, contact: string, data: Payload) {
     setStatus(id, contact, 'delivered');
     deleteUpload(id, contact);
   }
-  for (const id of strings(data.events)) removeOutboxEvent(id, contact);
+  for (const id of strings(data.events)) forgetEvent(core, contact, id);
   core.notify();
+}
+
+// Un événement confirmé : il quitte la file, et ce qu'on gardait pour le renvoyer aussi.
+function forgetEvent(core: ChatCore, contact: string, id: string) {
+  removeOutboxEvent(id, contact);
+  core.directSentAt.delete(id);
+  core.eventPushes.delete(id);
 }
 
 // Refaire la même action ne change rien : un événement renvoyé après une coupure est sans danger.
@@ -322,14 +349,22 @@ export function receive(core: ChatCore, contact: string, received: unknown) {
     const { type: _type, ...envelope } = data;
     receiveRatchet(core, contact, envelope);
   } else if (data.type === 'file-resume' && isValidFileId(data.id) && isCount(data.from)) {
-    streamFile(core, contact, data.id, data.from).catch((e) => log.warn('envoi du fichier', e));
+    // Le receveur choisit la taille des morceaux parmi celles qu'on lui a proposées.
+    const chunk = data.chunk === WIRE_CHUNK_BYTES ? WIRE_CHUNK_BYTES : CHUNK_BYTES;
+    streamFile(core, contact, data.id, data.from, chunk).catch((e) => log.warn('envoi du fichier', e));
   } else if (data.type === 'file-ack' && isValidFileId(data.id) && isCount(data.next)) {
     // La barre de l'envoyeur suit ce que le receveur a vraiment écrit : les deux restent alignées.
     core.confirmedChunks.set(data.id, data.next);
     const size = getMessage(data.id, contact)?.file_size;
-    if (size) setProgress(core, data.id, Math.min(1, (data.next * CHUNK_BYTES) / size));
+    if (size) setProgress(core, data.id, Math.min(1, (data.next * (core.sendChunkSizes.get(data.id) ?? CHUNK_BYTES)) / size));
   } else if (data.type === 'file-done' && isValidFileId(data.id)) {
     setStatus(data.id, contact, 'delivered');
+    // Nébula : reçu en direct : la copie déposée dans le relais (même partielle) ne sert plus.
+    const upload = core.relaying.has(data.id) ? null : getUpload(data.id, contact);
+    if (upload) {
+      deleteUpload(data.id, contact);
+      deleteRelay(upload.file_id).catch((e) => log.warn('suppression du relais', e));
+    }
     core.progress.delete(data.id);
     core.notify();
   } else if (data.type === 'file-refused' && isValidFileId(data.id)) {
@@ -338,7 +373,7 @@ export function receive(core: ChatCore, contact: string, received: unknown) {
     core.progress.delete(data.id);
     core.notify();
   } else if (data.type === 'event-ack' && typeof data.id === 'string') {
-    removeOutboxEvent(data.id, contact);
+    forgetEvent(core, contact, data.id);
   } else if ((data.type === 'ack' || data.type === 'read') && typeof data.id === 'string') {
     setStatus(data.id, contact, data.type === 'read' ? 'read' : 'delivered');
     deleteUpload(data.id, contact);

@@ -23,6 +23,10 @@ export class ChatCore {
   sentOnce = new SentOnce();
   // Fichiers en cours d'envoi ou de réception par le relais.
   relaying = new Set<string>();
+  // Relais refusé (quota du jour, budget, serveur injoignable) : jusqu'à quand les fichiers passent en
+  // direct. Et, par fichier, l'heure du prochain essai après un dépôt ou un téléchargement interrompu.
+  relayPausedUntil = 0;
+  relayRetryAt = new Map<string, number>();
   // « Réessayer » : conversations dont un nouvel essai a été demandé à la main, et heures des essais
   // demandés ainsi qui sont vraiment partis (plafond par heure, src/chat/pending.ts).
   retryRequested = new Set<string>();
@@ -36,10 +40,24 @@ export class ChatCore {
   // Dernière lecture du token publié par chaque contact.
   tokenFetches = new Map<string, number>();
   // Accusés de réception à renvoyer par push, par contact.
-  pushAcks = new Map<string, { ids: Set<string>; events: Set<string> }>();
+  pushAcks = new Map<string, { ids: Set<string>; events: Set<string>; force: boolean }>();
   // Un envoi d'accusés est déjà prévu : les nouveaux s'y ajoutent.
   pushAckScheduled = false;
   pushAckFlush: Promise<void> = Promise.resolve();
+  // Contacts dont l'accusé d'un envoi direct sera vérifié, et l'heure du dernier contrôle prévu (wake.ts,
+  // checkDirectAck).
+  ackChecks = new Map<string, number>();
+  // Heure à laquelle chaque événement est parti dans la connexion directe : son accusé doit suivre.
+  directSentAt = new Map<string, number>();
+  // Le push préparé de chaque événement, gardé tel quel pour les nouveaux essais : chaque chiffrement
+  // consomme une clé du ratchet, et trop de clés sautées rendaient un ancien message indéchiffrable.
+  eventPushes = new Map<string, { contact: string; payload: string }>();
+  // Pushs refusés par le serveur (limite par minute) : on attend avant de réessayer, par contact.
+  pushPausedUntil = new Map<string, number>();
+  // Tour d'envoi de pushs en cours par contact, et s'il faut en refaire un juste après (wake.ts).
+  pushRuns = new Map<string, { since: number; again: boolean; retry: boolean }>();
+  // Vrai pendant le traitement d'un push : ce qui y est reçu est confirmé par push aussi (voir messageIO).
+  viaPush = false;
   wakeTimer?: ReturnType<typeof setInterval>;
   version = 0;
   listeners = new Set<() => void>();
@@ -58,9 +76,18 @@ export class ChatCore {
   // Vrai quand la conversation ouverte est affichée tout en bas : on lit vraiment les derniers messages.
   atBottom = true;
   lastActivity = 0;
+  // Dernière avancée d'un fichier (envoi, dépôt ou réception) : l'envoi en arrière-plan continue tant
+  // qu'il avance.
+  fileProgressAt = 0;
   sendingFiles = new Set<string>();
   // Pour chaque fichier en cours d'envoi, le nombre de morceaux que le receveur a confirmé.
   confirmedChunks = new Map<string, number>();
+  // Taille des morceaux de chaque fichier en cours d'envoi direct, et celle que chaque offre reçue
+  // permet (l'expéditeur connaît les gros morceaux).
+  sendChunkSizes = new Map<string, number>();
+  offeredWire = new Map<string, number>();
+  // Fichiers en cours de téléchargement depuis le relais, et leur contact (notification de progression).
+  relayDownloads = new Map<string, string>();
   incomingFiles = new Map<string, IncomingFile>();
   progress = new Map<string, number>();
   // « écrit… » : jusqu'à quand le contact est considéré en train d'écrire, et notre dernier envoi.
@@ -88,6 +115,11 @@ export class ChatCore {
   track(work: Promise<unknown>) {
     this.background.add(work);
     work.finally(() => this.background.delete(work)).catch(() => undefined);
+  }
+
+  // Les pushs préparés d'avance ne valent plus après un changement de session du ratchet.
+  forgetEventPushes(contact: string) {
+    for (const [id, entry] of this.eventPushes) if (entry.contact === contact) this.eventPushes.delete(id);
   }
 
   contactsChanged() {

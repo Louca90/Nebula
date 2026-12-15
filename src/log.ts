@@ -45,10 +45,13 @@ function describe(detail: unknown) {
   return ` ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`;
 }
 
+// Nébula : une ligne ne dépasse pas cette longueur (une pile d'erreur entière ne gonfle plus le journal).
+const MAX_LINE_LENGTH = 1500;
+
 function write(level: Level, scope: string, detail?: unknown) {
   // En release, les détails de débogage ne sont pas gardés.
   if (level === 'debug' && !__DEV__) return;
-  const line = `${new Date().toISOString()} ${level.toUpperCase()} ${scope}${describe(detail)}`;
+  const line = `${new Date().toISOString()} ${level.toUpperCase()} ${scope}${describe(detail)}`.slice(0, MAX_LINE_LENGTH);
   const all = buffer();
   all.push(line);
   if (all.length > LOG_MAX_LINES) all.splice(0, all.length - LOG_MAX_LINES);
@@ -63,12 +66,15 @@ export const log = {
   error: (scope: string, detail?: unknown) => write('error', scope, detail),
 };
 
-// Le journal complet dans un fichier texte, prêt à être partagé.
-export function exportLog() {
+export const exportLogName = () => `nebula-journal-${new Date().toISOString().slice(0, 10)}.txt`;
+
+// Le journal complet dans un fichier texte, prêt à être enregistré. La copie est attendue : avant, le
+// fichier pouvait être lu avant d'être écrit.
+export async function exportLog() {
   if (saveTimer) clearTimeout(saveTimer);
   save();
-  const copy = new File(Paths.cache, `pear-journal-${new Date().toISOString().slice(0, 10)}.txt`);
+  const copy = new File(Paths.cache, exportLogName());
   if (copy.exists) copy.delete();
-  logFile().copy(copy);
+  await logFile().copy(copy);
   return copy.uri;
 }
