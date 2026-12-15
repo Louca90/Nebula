@@ -1,6 +1,6 @@
 {
-  "version": "1.1.25",
-  "versionCode": 27,
-  "summary": "- Glisser la carte de son dernier message ne bloque plus à mi-chemin : elle suit le doigt et part ouvrir la conversation.\n- Les pages naissent de la ligne touchée et s'y replient au retour ; retour en glissant depuis le bord.\n- Plein de nouveaux gestes : réponses rapides, arc de réactions, pile de pochettes, tirer pour décrocher, glisser sur la barre d'onglets.\n- Le verrou s'ouvre en deux portes, la Carte montre ton partage en direct, Prochaine fois se glisse sur la semaine.\n- Appuyer sur une ligne ne la surligne plus : seul son contenu rétrécit.",
+  "version": "1.1.26",
+  "versionCode": 28,
+  "summary": "- Musique : la ligne de l'accueil redevient propre et ouvre une vraie page « Ce qu'elle écoute », avec une pile de cartes et un vinyle.\n- « J'aime » et « mon morceau » arrivent en jolie carte dans la conversation, plus en texte brut.\n- Carte : le fil est tracé sur la carte entre vous deux, et « Lui faire signe » fait vibrer son téléphone.\n- Cycle refait : grand anneau d'un cran par jour, J9 au centre, cycle moyen et durée des règles.\n- Conversation : une seule icône d'appel avec son menu, la recherche dans les 3 points, des menus animés.",
   "pages": {}
 }

@@ -1,5 +1,35 @@
 # Journal des versions
 
+## 1.1.26 (versionCode 28)
+
+### Résumé
+
+- Musique : la ligne de l'accueil redevient propre et ouvre une vraie page « Ce qu'elle écoute », avec une pile de cartes et un vinyle.
+- « J'aime » et « mon morceau » arrivent en jolie carte dans la conversation, plus en texte brut.
+- Carte : le fil est tracé sur la carte entre vous deux, et « Lui faire signe » fait vibrer son téléphone.
+- Cycle refait : grand anneau d'un cran par jour, J9 au centre, cycle moyen et durée des règles.
+- Conversation : une seule icône d'appel avec son menu, la recherche dans les 3 points, des menus animés.
+
+### Détails
+
+#### Nouveautés
+
+- Musique : toucher la ligne ouvre « Ce que [prénom] écoute » : ses derniers morceaux en pile de cartes (un revers passe au précédent), le vinyle sort de la pochette, le fond prend ses couleurs ; appui long pour écouter ou lui dire que tu aimes ; boutons « Écouter sur Spotify », « Lui dire que tu aimes », « Lui envoyer ton morceau du moment ».
+- Conversation : un morceau aimé ou envoyé s'affiche en carte (pochette, cœur, titre, artiste, bouton lecture) ; l'aperçu et la notification disent « aime ton son : titre ».
+- Carte : le fil entre vous deux est dessiné sur la carte, d'une position à l'autre, avec la distance posée au milieu ; choisir l'autre cadre vos deux positions.
+- Carte : « Lui faire signe » (ou toucher la distance) envoie un signe en direct : son téléphone vibre deux fois et des ondes partent de ta position sur sa carte.
+- Cycle : grand anneau à un cran par jour (rose les règles, lilas la fenêtre fertile) ; « J9 » et « aujourd'hui · règles dans 5 j » au centre ; la bille se fait tourner et revient seule à aujourd'hui ; cartes « Cycle moyen » et « Règles » ; écarter deux doigts descend au calendrier.
+
+#### Améliorations
+
+- Conversation : l'appel vocal et l'appel vidéo sont regroupés sous une seule icône qui ouvre son menu ; la recherche est dans le menu des 3 points ; les menus sortent du bouton comme une goutte et la barre de recherche se déroule.
+- Barre d'onglets : la pastille suit le doigt quand on glisse les pages et s'étire comme une goutte ; l'icône de l'onglet ouvert reste grossie, retoucher la fait rebondir.
+- Musique : la ligne de l'accueil retrouve sa pochette alignée (sans pile qui dépasse).
+
+#### Corrections
+
+- Caméra ouverte depuis l'accueil : le retour ramène à l'accueil, plus à la conversation.
+
 ## 1.1.25 (versionCode 27)
 
 ### Résumé
