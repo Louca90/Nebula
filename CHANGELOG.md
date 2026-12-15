@@ -1,6 +1,13 @@
 # Journal des versions
 
-## Prochaine version
+## 1.1.22 (versionCode 24)
+
+### Résumé
+
+- Les messages et leurs accusés arrivent même quand l'autre vient de quitter l'app : plus de message bloqué pendant des heures.
+- Photos, vidéos et fichiers partent bien plus vite, passent par le relais quand l'autre n'est pas dans l'app et ne restent plus « en réception ».
+- « Répondre » dans la notification d'un appel décroche vraiment.
+- Le journal et la sauvegarde se téléchargent directement dans Téléchargements, sans passer par « Partager ».
 
 ### Détails
 

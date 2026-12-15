@@ -1,6 +1,6 @@
 {
-  "version": "1.1.21",
-  "versionCode": 23,
-  "summary": "- Les animations des onglets ne jouent plus qu'en touchant la barre du bas : plus d'animation au retour d'une conversation ou des réglages.",
+  "version": "1.1.22",
+  "versionCode": 24,
+  "summary": "- Les messages et leurs accusés arrivent même quand l'autre vient de quitter l'app : plus de message bloqué pendant des heures.\n- Photos, vidéos et fichiers partent bien plus vite, passent par le relais quand l'autre n'est pas dans l'app et ne restent plus « en réception ».\n- « Répondre » dans la notification d'un appel décroche vraiment.\n- Le journal et la sauvegarde se téléchargent directement dans Téléchargements, sans passer par « Partager ».",
   "pages": {}
 }
