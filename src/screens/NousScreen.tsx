@@ -1,6 +1,7 @@
 import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useSharedValue } from 'react-native-reanimated';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 
 import { chat } from '../chat/manager';
@@ -11,6 +12,11 @@ import { cycleOwner, cycleSummary, useCycle } from '../couple/cycle';
 import { MoodId, MOODS, useMoods } from '../couple/mood';
 import { lastMoodReset, moodSheetRequests, subscribeMoodSheet, takeMoodSheetRequest } from '../couple/moodAsk';
 import { MoodIcon } from '../components/MoodIcon';
+import { MoodWheel } from '../components/gestures/MoodWheel';
+import { usePressScale } from '../components/gestures/press';
+import { RollingText } from '../components/gestures/RollingText';
+import { VinylCover } from '../components/gestures/Vinyl';
+import { clampCenter, wheelIndex } from '../couple/moodWheel';
 import { Camera, ChevronRight, Droplet, EyeOff, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
 import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
 import { Equalizer } from '../components/Equalizer';
@@ -177,6 +183,50 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
       .catch((e) => log.warn('distance', e));
   }, [now]);
 
+  // Planche 08 : appui long sur la ligne Humeur, la roue sort autour du doigt ; glisser choisit, lâcher
+  // envoie, lâcher au centre annule. L'appui simple ouvre toujours la liste des humeurs.
+  const root = useRef<ViewRef>(null);
+  const [wheel, setWheel] = useState<{ x: number; y: number } | null>(null);
+  const [hovered, setHovered] = useState<MoodId | null>(null);
+  const hoveredRef = useRef<MoodId | null>(null);
+  const wheelUsedAt = useRef(0);
+  const pickMoodRef = useRef<(mood: MoodId) => void>(() => {});
+  const messagePress = usePressScale(0.97);
+  const wheelGesture = usePanGesture({
+    activateAfterLongPress: 220,
+    runOnJS: true,
+    onActivate: (event) => {
+      haptics.action();
+      wheelUsedAt.current = Date.now();
+      const { absoluteX, absoluteY } = event;
+      root.current?.measureInWindow((x, y, width, height) => {
+        setWheel({ x: clampCenter(absoluteX - x, width), y: clampCenter(absoluteY - y, height) });
+      });
+    },
+    onUpdate: (event) => {
+      const index = wheelIndex(event.translationX, event.translationY, MOODS.length);
+      const mood = index === null ? null : MOODS[index];
+      if (mood === hoveredRef.current) return;
+      hoveredRef.current = mood;
+      setHovered(mood);
+      if (mood) haptics.tick();
+    },
+    onDeactivate: (event) => {
+      const mood = hoveredRef.current;
+      if (mood && !event.canceled) pickMoodRef.current(mood);
+    },
+    onFinalize: () => {
+      wheelUsedAt.current = Date.now();
+      hoveredRef.current = null;
+      setHovered(null);
+      setWheel(null);
+    },
+  });
+  // Juste après la roue, le doigt levé ne doit pas aussi ouvrir la liste.
+  const openMoods = () => {
+    if (Date.now() - wheelUsedAt.current > 400) setMoodOpen(true);
+  };
+
   const header = (
     <View style={[styles.header, { paddingTop: top + 8 }]}>
       <StaticLily size={22} color={colors.text} />
@@ -243,11 +293,12 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
     haptics.success();
     chat.sendMood(key, mood);
   };
+  pickMoodRef.current = pickMood;
 
   return (
-    <View style={styles.screen}>
+    <View ref={root} collapsable={false} style={styles.screen}>
       <PageBackdrop page="nous" />
-      <ScrollView contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView scrollEnabled={!wheel} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
         {header}
 
         <Reanimated.View entering={enterUp(8, 260)} style={styles.who}>
@@ -276,7 +327,8 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
         {/* Nébula : la conversation est une barre de message (son dernier message, l'heure, les nouveaux),
             avec un bouton rond qui ouvre la discussion : plus de carte « Conversation ». */}
         <Reanimated.View entering={enterUp(8, 260, 40)}>
-          <Pressable onPress={() => onOpenChat(partner)} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={({ pressed }) => [styles.message, pressed && styles.pressed]}>
+          <Reanimated.View style={messagePress.style}>
+          <Pressable onPress={() => onOpenChat(partner)} onPressIn={messagePress.onPressIn} onPressOut={messagePress.onPressOut} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={({ pressed }) => [styles.message, pressed && styles.pressed]}>
             <View style={styles.flex}>
               <Text style={styles.messageText} numberOfLines={1}>
                 {last ? describeMessage(last) : t('nous.premierMessage')}
@@ -291,6 +343,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
               <MessageCircle size={20} color={fixed.onGrainButton} strokeWidth={2} />
             </View>
           </Pressable>
+          </Reanimated.View>
         </Reanimated.View>
 
         {/* Quatre gestes, en ronds comme sur une fiche contact. */}
@@ -316,13 +369,17 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
           </Text>
         </View>
         <Reanimated.View entering={enterUp(8, 260, 120)} style={styles.list}>
-          <TodayRow
-            first
-            label={t('humeur.titre')}
-            detail={`${name} : ${theirMood ? t(`humeur.${theirMood.mood}`) : t('humeur.pasEncore')} · ${t('pense.toi')} : ${myMood ? t(`humeur.${myMood.mood}`) : t('humeur.choisir')}`}
-            onPress={() => setMoodOpen(true)}
-            icon={theirMood ? <MoodIcon mood={theirMood.mood} size={18} color={fixed.lilac} /> : <Plus size={18} color={fixed.lilac} strokeWidth={1.8} />}
-          />
+          <GestureDetector gesture={wheelGesture}>
+            <View collapsable={false}>
+              <TodayRow
+                first
+                label={t('humeur.titre')}
+                detail={`${name} : ${theirMood ? t(`humeur.${theirMood.mood}`) : t('humeur.pasEncore')} · ${t('pense.toi')} : ${myMood ? t(`humeur.${myMood.mood}`) : t('humeur.choisir')}`}
+                onPress={openMoods}
+                icon={theirMood ? <MoodIcon mood={theirMood.mood} size={18} color={fixed.lilac} /> : <Plus size={18} color={fixed.lilac} strokeWidth={1.8} />}
+              />
+            </View>
+          </GestureDetector>
           <TodayRow
             label={t('cycle.titre')}
             detail={cycleText ?? (cycleOwner(cycle, acceptedPairingFrom(key)) === 'me' ? t('cycle.carteSuivre') : t('cycle.carteAttente'))}
@@ -367,6 +424,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
       </ScrollView>
       {/* Un média de la carte, ouvert seul ; en le fermant, on revient sur Nous. */}
       {viewing && <MediaViewer viewing={viewing} onClose={() => setViewing(null)} />}
+      {wheel && <MoodWheel x={wheel.x} y={wheel.y} hovered={hovered} />}
       {moodOpen && <MoodSheet current={myMood?.mood ?? null} onClose={() => setMoodOpen(false)} onPick={pickMood} />}
     </View>
   );
@@ -423,16 +481,17 @@ function MoodSheet({ current, onClose, onPick }: { current: MoodId | null; onClo
 // Un geste rapide : un rond sombre, son icône et son nom dessous ; un compteur éventuel en pastille.
 function QuickAction({ label, badge, onPress, children }: { label: string; badge?: number; onPress: () => void; children: ReactNode }) {
   const styles = useStyles();
+  const press = usePressScale(0.9, 'rebond');
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-      <View style={styles.actionCircle}>
+    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={styles.action}>
+      <Reanimated.View style={[styles.actionCircle, press.style]}>
         {children}
         {!!badge && (
           <View style={styles.actionBadge}>
             <Text style={styles.actionBadgeText}>{badge}</Text>
           </View>
         )}
-      </View>
+      </Reanimated.View>
       <Text style={styles.actionLabel} numberOfLines={1}>
         {label}
       </Text>
@@ -444,8 +503,10 @@ function QuickAction({ label, badge, onPress, children }: { label: string; badge
 function TodayRow({ label, detail, value, icon, first, onPress }: { label: string; detail: string; value?: string; icon: ReactNode; first?: boolean; onPress: () => void }) {
   const styles = useStyles();
   const colors = useColors();
+  const press = usePressScale(0.97);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.row, !first && styles.rowBorder, pressed && styles.rowPressed]}>
+    <Reanimated.View style={press.style}>
+    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.row, !first && styles.rowBorder, pressed && styles.rowPressed]}>
       <View style={styles.rowIcon}>{icon}</View>
       <View style={styles.flex}>
         <Text style={styles.rowTitle}>{label}</Text>
@@ -453,9 +514,10 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
           {detail}
         </Text>
       </View>
-      {!!value && <Text style={styles.rowValue}>{value}</Text>}
+      {!!value && <RollingText text={value} style={styles.rowValue} />}
       <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
     </Pressable>
+    </Reanimated.View>
   );
 }
 
@@ -482,13 +544,7 @@ function MusicRow({ name }: { name: string }) {
     const label = `${live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })} · ${live ? t('musique.maintenant') : relativeTime(theirs.at, now)}`;
     return (
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={({ pressed }) => [styles.row, styles.rowBorder, styles.musicRow, pressed && styles.rowPressed]}>
-        {theirs.art ? (
-          <Image source={{ uri: theirs.art }} style={styles.musicCover} />
-        ) : (
-          <View style={[styles.musicCover, styles.musicCoverEmpty]}>
-            <Music size={24} color={fixed.lilac} strokeWidth={1.8} />
-          </View>
-        )}
+        <VinylCover art={theirs.art} size={64} live={live} />
         <View style={styles.flex}>
           <Text style={styles.musicLabel} numberOfLines={1}>{label}</Text>
           <Text style={styles.musicTitle} numberOfLines={1}>{theirs.title}</Text>
@@ -985,3 +1041,4 @@ const useStyles = createStyles((colors) => ({
     alignSelf: 'stretch',
   },
 }));
+

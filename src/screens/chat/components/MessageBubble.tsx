@@ -251,6 +251,11 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
         onDoubleTap(message);
       }),
   );
+  // Double appui sur une photo ou une vidéo : il ne fait que liker (jamais retirer le like, qu'un
+  // double appui de trop enlèverait sans qu'on le voie). Le grand cœur s'affiche sur le média lui-même.
+  const likeMedia = onDoubleTap && ((target: Message) => {
+    if (target.my_reaction !== LIKE) onDoubleTap(target);
+  });
   const previousTheirs = useRef(message.their_reaction);
   useEffect(() => {
     if (message.their_reaction && message.their_reaction !== previousTheirs.current) setBurst(Date.now());
@@ -306,7 +311,7 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
           )}
           <ReplyQuote message={message} name={name} palette={palette} onJump={onJump} />
           {album ? (
-            <AlbumGrid members={album.members} viewingId={viewingId} onOpen={(member, rect) => onOpenFile?.(member, rect)} onLongPress={selectMember} onPrepare={onPrepareFile} />
+            <AlbumGrid members={album.members} viewingId={viewingId} onOpen={(member, rect) => onOpenFile?.(member, rect)} onLongPress={selectMember} onPrepare={onPrepareFile} onLike={likeMedia} />
           ) : emojis > 0 ? (
             <Text style={{ fontSize: EMOJI_SIZES[emojis], lineHeight: EMOJI_SIZES[emojis] * 1.2 }}>{message.text.trim()}</Text>
           ) : message.kind === 'text' ? (
@@ -320,7 +325,7 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
           ) : message.kind === 'audio' && message.status !== 'receiving' && message.status !== 'offered' && message.status !== 'refused' && !isMediaDeleted(message) ? (
             <VoiceContent message={message} palette={palette} next={nextVoice} />
           ) : (
-            <FileContent message={message} palette={palette} mediaHidden={mediaHidden} onOpen={(rect) => onOpenFile?.(message, rect)} onLongPress={select} onPrepare={onPrepareFile && (() => onPrepareFile(message))} onAccept={onAcceptFile && (() => onAcceptFile(message))} onRefuse={onRefuseFile && (() => onRefuseFile(message))} />
+            <FileContent message={message} palette={palette} mediaHidden={mediaHidden} onOpen={(rect) => onOpenFile?.(message, rect)} onLongPress={select} onPrepare={onPrepareFile && (() => onPrepareFile(message))} onAccept={onAcceptFile && (() => onAcceptFile(message))} onRefuse={onRefuseFile && (() => onRefuseFile(message))} onLike={likeMedia && (() => likeMedia(message))} />
           )}
           {/* L'heure et l'état, une seule fois par groupe : sous le dernier message. */}
           {endsGroup ? meta : metaReveal ? <RevealMeta value={metaReveal}>{meta}</RevealMeta> : null}
