@@ -1,28 +1,98 @@
 # Journal des versions
 
-## Prochaine version
+## 1.1.21 (versionCode 23)
+
+### Résumé
+
+- Les animations des onglets ne jouent plus qu'en touchant la barre du bas : plus d'animation au retour d'une conversation ou des réglages.
 
 ### Détails
 
+#### Corrections
+
+- Onglets : les animations d'entrée de Nous, Carte et Profil ne jouent plus qu'en touchant un onglet de la barre du bas. Revenir d'une conversation ou des réglages, glisser entre les onglets ou ouvrir l'app affiche la page directement. Corrige aussi la 1.1.20, où la page gardée sous une conversation était recréée au retour (l'enveloppe des pages du dessous est de nouveau la même que celle du dessus).
+
+## 1.1.20 (versionCode 22)
+
+### Résumé
+
+- Changer d'onglet en glissant est maintenant fluide : plus d'éclair de l'onglet précédent, et pas d'animation d'entrée au glissé.
+
+### Détails
+
+#### Corrections
+
+- Onglets : en glissant, l'onglet quitté ne réapparaît plus un instant à la fin du geste (le décalage ne revient à zéro qu'une fois la nouvelle page dessinée, au moment où la page voisine sort), et la page arrive sans animation d'entrée. Les animations d'entrée restent quand on touche l'onglet dans la barre du bas.
+
+## 1.1.19 (versionCode 21)
+
+### Résumé
+
+- Glissez à gauche ou à droite pour changer d'onglet, partout sur Nous et Profil, et depuis le panneau du bas sur la carte.
+
+### Détails
+
+#### Corrections
+
+- Onglets : glisser horizontalement change vraiment d'onglet, partout sur Nous et Profil, et sur la carte depuis le panneau du bas (contact, dernière position, bouton message, « Carte hors ligne · chiffré »). Le geste passe maintenant par gesture-handler : le PanResponder d'avant ne recevait jamais rien, les listes qui défilent prenant le doigt sur Android. Un glissé vertical reste au défilement, les bords de l'écran au retour d'Android, et la bande des fonds de Profil garde son défilement horizontal.
+
+## 1.1.18 (versionCode 20)
+
+### Résumé
+
+- Galerie : glissez entre Photos, Vidéos et Fichiers, et appui long pour enregistrer ou masquer plusieurs médias.
+- Lecteur vidéo : boutons en verre dépoli, avec la vidéo floutée en direct derrière.
+- Nouvel éditeur des fonds de page avec aperçu, et changement d'onglet en glissant depuis la carte.
+
+### Détails
+
+#### Nouveautés
+
+- Réglages → Apparence → Fond des pages : nouvel éditeur. Un aperçu en forme de téléphone montre la page avec le fond choisi, les fonds défilent dessous en vignettes portrait (« Par défaut » montre le fond hérité, « Aucun » un écran noir), la feuille a une hauteur fixe et rien n'est coupé. Dans la liste, chaque page affiche le nom de son fond, avec « Choisi pour cette page » quand il est personnalisé.
+- Carte : glisser à gauche ou à droite depuis le panneau du bas (contact, position partagée) change d'onglet, comme sur Nous et Profil ; sur la carte elle-même, les glissés restent pour la déplacer.
+- Médias partagés : on passe de Photos à Vidéos puis Fichiers en glissant horizontalement ; les pages et la pastille suivent le doigt (résistance au bout, geste rapide accepté).
+- Médias partagés : appui long sur une photo, une vidéo ou un fichier pour sélectionner, puis d'autres appuis pour en ajouter. « Enregistrer » copie les photos et vidéos dans la galerie du téléphone (l'autre est prévenu comme depuis la conversation) ; « Masquer » les retire de la galerie, de la fiche et de la carte des médias récents, sans les effacer de la conversation. L'icône œil en haut ouvre les médias masqués pour les réafficher. La liste reste sur ce téléphone.
+- Lecteur vidéo : les boutons (lecture, vitesse, son) sont en verre dépoli, avec la vidéo floutée en direct derrière eux, image par image, comme sur le lecteur de Samsung. Le flou passe par NebulaBlurView, déjà utilisé par la barre des onglets ; Android 11 et moins gardent un fond gris translucide.
+
+#### Corrections
+
+- Nous → Médias partagés (flou activé) : seul le média ouvert est net ; une fois refermé, il redevient flou, sans attendre le passage en arrière-plan. Ouvrir la galerie ne retire plus le flou de la carte.
+- Nous → Médias partagés : refermer un média ouvert depuis la carte revient sur Nous (la galerie ne s'ouvre plus).
+
+## 1.1.17 (versionCode 19)
+
+### Résumé
+
+- Glissez entre les photos d'un album, sautez directement à un message épinglé, nouveaux fonds pour chaque page.
+- Notifications plus claires (le pseudo en titre, « Liker » depuis la notification) et aperçu flou dès qu'un média arrive.
+- Spotify : barres animées quand l'autre écoute, et sa carte « En ce moment ».
+
+### Détails
+
+#### Nouveautés
+
 - Notification d'un message : l'action « Marquer comme lu » devient « Liker » (cœur sur le dernier message reçu, puis la conversation est lue).
-- Conversation : le bouton « + » ferme le clavier avant d'ouvrir le menu Joindre.
 - Noms : partout (conversation, notifications, profil, j'aime, appels, Nous, cycle, médias) seul le pseudo donné au contact s'affiche, jamais le nom qu'il s'est choisi. Helper centralisé `getDisplayName()` (src/chat/displayName.ts).
 - Notifications : le pseudo en titre et seulement l'action dans le texte, jamais le nom répété (« vous a envoyé une photo », « a liké votre message », « a essayé de vous appeler », « pense à toi · … », « vous a bloqué »). Le serveur n'envoie que des pushs de données, aucun texte n'y est construit.
 - Message épinglé (et citation, recherche) : saut direct au lieu de faire défiler toute la conversation. Seule une fenêtre autour du message est chargée, la pagination repart de là dans les deux sens, puis le message est mis en évidence brièvement. La notification de j'aime est simplifiée en « <pseudo> · a liké votre message » (voir la ligne des notifications).
 - Profil → Spotify : la valeur affichée est l'état actuel (« Connecté » / « Non connecté »), et la déconnexion demande une confirmation.
 - Accueil → En écoute : carte de lecture avec une pochette plus grande (64 px, image Spotify 300 px) et le titre du morceau en gras blanc, l'artiste dessous.
 - Spotify : quand l'autre écoute en ce moment, de petites barres d'égaliseur bougent à côté de son statut (Nous) et sur la carte de lecture. Sa fiche (appui sur sa photo) commence par une carte « En ce moment » : sa position partagée (mini-carte, ville, heure) et la preview de ce qu'il écoute (pochette, titre, artiste).
-- Calendrier du cycle : en tournant la page, l'ancien mois ne réapparaît plus un instant. Chaque mois garde sa place et sa vue sur le ruban (clé stable, aucun recentrage), la page avance côté interface dans la même image, et deux mois sont pré-dessinés de chaque côté.
 - Fonds : six nouveaux fonds à grain (Nuit, Rose, Lagune, Braise, Brume, Éclipse, générés par scripts/render-extra-backgrounds.mjs), au choix dans Profil → Fond des conversations (défilement horizontal). Réglages → Apparence → Fond des pages : un choix pour toutes les pages, puis un réglage par page (Nous, Conversations, Pense à toi, dates, cycle, médias, fiche, appel, verrouillage, demandes, profil, réglages) qui l'emporte ; « Par défaut » garde le fond d'origine.
 - Visionneuse : plusieurs photos ou vidéos envoyées d'un coup (album) se parcourent en glissant à gauche ou à droite, avec un compteur « 2 / 5 ». Pareil dans la galerie des médias, sur toute la grille.
 - Nous → Médias partagés : un appui sur une miniature ouvre directement ce média dans la visionneuse (il s'agrandit depuis sa place) ; en la fermant, on arrive dans la galerie.
 - Réglages → Confidentialité → « Flouter les médias récents » (gardé sur le téléphone) : sur Nous, les miniatures des médias partagés sont floutées. Le flou ne part qu'en ouvrant un média (celui-là) ou en affichant toute la galerie, et revient quand l'app passe en arrière-plan.
 - Réception d'une photo ou d'une vidéo : plus de bulle autour, seulement la couverture floutée et l'icône du média, en fondu une fois chargée. La mini-preview floue (32 px, déjà envoyée dans l'annonce du fichier, avant les paquets) déclenche maintenant la notification dès son arrivée, et la notification l'affiche en grand (floutée) ; pas de seconde notification à la fin du fichier. Le format du protocole ne change pas.
-- Conversation : la carte de réponse et la saisie montent avec le clavier image par image (useAnimatedKeyboard sur le fil de l'interface, plus de KeyboardAvoidingView), la carte mesure sa hauteur sans nouveau rendu et ne saute plus ; répondre avec le clavier déjà ouvert ne le referme plus.
 - Conversation : un message envoyé part du champ de saisie (bord droit et bas alignés) et glisse jusqu'à sa place dans le fil en 420 ms, sur le fil de l'interface, en grossissant de 92 % à 100 % ; repli sur l'entrée habituelle si le fil est défilé loin du bas, respect du réglage « réduire les animations ».
 - Messages : un texte ou un événement envoyé en direct sans accusé au bout de 3 s repart aussi par push (même paquet, doublon ignoré à l'arrivée) ; une connexion perdue fait partir tout de suite ce qui attendait ; quitter l'app attend que chaque texte soit accepté par push, pas seulement essayé en direct (des messages restaient bloqués des heures) ; les accusés mis de côté faute de connexion partent par la connexion qui s'ouvre au lieu d'être oubliés. Fichiers : relais dès que l'autre app est en arrière-plan ou la nôtre se ferme (plus de transfert direct coupé et repris de zéro), dépôt et téléchargement 4 morceaux à la fois, tout ce qui est accepté arrive seul (vidéos et fichiers compris), progression en notification pendant un téléchargement du relais, morceaux directs de 56 Ko négociés entre téléphones (14 Ko avec une ancienne version), fenêtre de 4 Mo et attentes natives (l'envoi ne gèle plus écran éteint).
 - Appels : « Répondre » dans la notification d'appel décroche (le bouton ouvrait l'app sans que l'action soit lue nulle part) ; touché avant que l'appel sonne dans l'app tout juste relancée, il décroche dès l'arrivée de l'invitation (30 s au plus).
 - Journal et sauvegarde : « Télécharger » enregistre le fichier directement dans un dossier du téléphone (Téléchargements proposé d'abord), copié côté natif par flux, sans passer par « Partager » (qui reste en second choix pour la sauvegarde) ; l'export du journal attend la fin de la copie (le fichier pouvait être lu avant d'être écrit) et une ligne du journal ne dépasse plus 1 500 caractères.
+
+#### Corrections
+
+- Conversation : le bouton « + » ferme le clavier avant d'ouvrir le menu Joindre.
+- Calendrier du cycle : en tournant la page, l'ancien mois ne réapparaît plus un instant. Chaque mois garde sa place et sa vue sur le ruban (clé stable, aucun recentrage), la page avance côté interface dans la même image, et deux mois sont pré-dessinés de chaque côté.
+- Conversation : la carte de réponse et la saisie montent avec le clavier image par image (useAnimatedKeyboard sur le fil de l'interface, plus de KeyboardAvoidingView), la carte mesure sa hauteur sans nouveau rendu et ne saute plus ; répondre avec le clavier déjà ouvert ne le referme plus.
 
 ## 1.1.16 (versionCode 18)
 

@@ -20,6 +20,8 @@ import { MapColors, mapColorsOf, mapStyleOf } from '../map/pearStyle';
 import { EASE, enterUp, timing } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, Palette, radius, spacing, useIsDark } from '../theme';
+import { useTabSwipeGesture } from '../components/tabSwipeLock';
+import { GestureDetector } from 'react-native-gesture-handler';
 
 // Nébula : la planche « Nébula · Carte » (violette, calme, grain). Clair (non utilisé) : la même
 // carte en clair, pastilles et fiche blanches.
@@ -203,6 +205,8 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
   const { top } = useInsets();
   const bottom = useNavigationBarHeight() + useBottomBarSpace();
   useSyncExternalStore(chat.subscribe, chat.getVersion);
+  // Changer d'onglet en glissant depuis le panneau du bas.
+  const panelSwipe = useTabSwipeGesture(true);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     keepMapOffline();
@@ -381,6 +385,9 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
         </RoundButton>
       </Reanimated.View>
 
+      {/* Le panneau du bas : un glissé horizontal qui part d'ici change d'onglet (voir tabSwipeLock) ; sur
+          la carte elle-même, les glissés la déplacent. */}
+      <GestureDetector gesture={panelSwipe}>
       <Reanimated.View entering={cardIn} style={[styles.sheet, { bottom: bottom + 26 }]}>
         {!hasMap ? (
           <View style={styles.download}>
@@ -442,6 +449,7 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
           <Text style={styles.footerText}>{hidden ? t('carte.footerDiscret') : t('carte.footer', { n: sharingWith.length })}</Text>
         </View>
       </Reanimated.View>
+      </GestureDetector>
     </View>
   );
 }

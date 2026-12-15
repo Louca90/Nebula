@@ -1,6 +1,6 @@
 {
-  "version": "1.1.16",
-  "versionCode": 18,
-  "summary": "- Spotify : voyez ce que l'autre écoute en ce moment, ou son dernier morceau, sur l'accueil.",
+  "version": "1.1.21",
+  "versionCode": 23,
+  "summary": "- Les animations des onglets ne jouent plus qu'en touchant la barre du bas : plus d'animation au retour d'une conversation ou des réglages.",
   "pages": {}
 }

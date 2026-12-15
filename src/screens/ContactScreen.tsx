@@ -12,6 +12,7 @@ import { AvatarViewer } from '../components/AvatarViewer';
 import { Avatar, Button, Header, Screen, usePressFeedback } from '../components/ui';
 import { enterUp, popIn, popOut, timing } from '../motion';
 import { ContactMedia } from './contact/ContactMedia';
+import { useHiddenMedia } from '../chat/hiddenMedia';
 import { PartnerNowCard } from './contact/PartnerNowCard';
 import { ROUTE } from './chat/constants';
 import { ephemeralLabel } from './chat/format';
@@ -121,7 +122,9 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
     setMutedKinds(contactKey, next ? NOTIF_KINDS.map(({ kind }) => kind) : []);
     setMuted(next);
   };
-  const [messages] = useState(() => (isNew ? [] : getMediaMessages(contactKey)));
+  const [allMedia] = useState(() => (isNew ? [] : getMediaMessages(contactKey)));
+  // Les médias masqués de la galerie ne s'affichent pas ici non plus.
+  const messages = useHiddenMedia().visible(allMedia);
   // Présence du contact : l'écran suit les changements de connexion.
   useSyncExternalStore(chat.subscribe, chat.getVersion);
 
