@@ -1,4 +1,5 @@
 import { callRecordText, parseCallRecord } from './callText';
+import { parseMusicText } from '../music/share';
 import { File, Paths } from 'expo-file-system';
 import { SQLiteDatabase } from 'expo-sqlite';
 
@@ -842,6 +843,10 @@ const KIND_LABELS: Partial<Record<MessageKind, string>> = { image: t('apercu.pho
 
 export function describeMessage(message: Message): string {
   if (message.view_once) return message.kind === 'video' ? t('unique.video') : t('unique.photo');
+  if (message.kind === 'text') {
+    const music = parseMusicText(message.text);
+    if (music) return music.like ? t('musique.apercuAime', { titre: music.title }) : t('musique.apercuMorceau', { titre: music.title });
+  }
   if (message.kind === 'location') return t('position.titre');
   if (message.kind === 'system' && parseEphemeralSystem(message.text) !== null) return parseEphemeralSystem(message.text) ? t('ephemere.apercuActive') : t('ephemere.apercuCoupe');
   if (message.status === 'offered') return t('apercu.enAttente', { type: KIND_LABELS[message.kind] ?? t('apercu.fichier'), taille: formatSize(message.file_size ?? 0) });

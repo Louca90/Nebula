@@ -11,6 +11,8 @@ import { AlbumGrid, albumHeight } from './AlbumGrid';
 import { FileContent } from './FileContent';
 import { LinkPreviewCard } from './LinkPreview';
 import { LocationContent } from './LocationContent';
+import { MusicContent } from './MusicContent';
+import { parseMusicText } from '../../../music/share';
 import { parseMeta } from '../../../chat/meta';
 import { FittedText, TextFit } from './FittedText';
 import { MessageMeta } from './MessageMeta';
@@ -162,6 +164,7 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
   // Un album montre les réactions de tous ses médias.
   const reactions = (album ? album.members : [message]).flatMap((member) => [member.their_reaction, member.my_reaction]).filter(Boolean);
   const linkPreview = message.kind === 'text' && message.meta ? parseMeta(message.meta).preview : undefined;
+  const musicShare = message.kind === 'text' && !fit ? parseMusicText(message.text) : null;
   const scale = useSharedValue(1);
   const pop = useSharedValue(shownIds.has(message.id) ? 1 : 0);
   // Écart entre le champ de saisie et la place finale de la bulle (envoi), 0 sinon.
@@ -318,6 +321,8 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
             <AlbumGrid members={album.members} viewingId={viewingId} onOpen={(member, rect) => onOpenFile?.(member, rect)} onLongPress={selectMember} onPrepare={onPrepareFile} onLike={likeMedia} />
           ) : emojis > 0 ? (
             <Text style={{ fontSize: EMOJI_SIZES[emojis], lineHeight: EMOJI_SIZES[emojis] * 1.2 }}>{message.text.trim()}</Text>
+          ) : musicShare ? (
+            <MusicContent message={message} share={musicShare} name={name} palette={palette} onLongPress={select} />
           ) : message.kind === 'text' ? (
             <>
               <FittedText text={message.text} style={[styles.text, { color: palette.text }]} background={palette.background} fit={fit} />

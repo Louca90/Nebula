@@ -39,6 +39,7 @@ import { CycleScreen } from './src/screens/CycleScreen';
 import { rescheduleCycleNotifications } from './src/couple/cycleNotifications';
 import { resumeMapDownloads } from './src/map/offlineMap';
 import { DatesScreen } from './src/screens/DatesScreen';
+import { MusicScreen } from './src/screens/MusicScreen';
 import { MediaScreen } from './src/screens/MediaScreen';
 import { OnboardingScreen, OnboardingStep } from './src/onboarding/OnboardingScreen';
 import { checkAllPermissions } from './src/onboarding/permissions';
@@ -89,6 +90,7 @@ type Route =
   // Nébula : Pense à toi (et pouce contre pouce), puis Nos dates.
   | { name: 'pense'; publicKey: string }
   | { name: 'dates' }
+  | { name: 'music' }
   // Nébula : le suivi du cycle (carte de l'onglet Nous).
   | { name: 'cycle' }
   // Nébula : les médias échangés (planche « Médias et visionneuse »).
@@ -905,6 +907,9 @@ function App() {
     if (current.name === 'cycle') {
       return <CycleScreen partner={contacts.find((contact) => !contact.pending) ?? null} onBack={() => setRoute(parentOf(current) ?? { name: 'home' })} />;
     }
+    if (current.name === 'music') {
+      return <MusicScreen partner={contacts.find((contact) => !contact.pending) ?? null} onBack={() => setRoute(parentOf(current) ?? { name: 'home' })} />;
+    }
     if (current.name === 'dates') {
       return <DatesScreen partner={contacts.find((contact) => !contact.pending) ?? null} onBack={() => setRoute(parentOf(current) ?? { name: 'home' })} />;
     }
@@ -923,6 +928,7 @@ function App() {
         onPense={(contact) => setRoute({ name: 'pense', publicKey: contact.publicKey })}
         onDates={() => setRoute({ name: 'dates' })}
         onCycle={() => setRoute({ name: 'cycle' })}
+        onMusic={() => setRoute({ name: 'music' })}
         onMap={(contact) => setRoute({ name: 'map', focus: contact.publicKey })}
         onShareLocation={(contact, seconds) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: seconds ? `location:${seconds}` : 'location' })}
         onCamera={(contact) => setRoute({ name: 'camera', to: contact.publicKey, from: 'home' })}
