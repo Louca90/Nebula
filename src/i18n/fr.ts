@@ -1395,6 +1395,10 @@ export const fr = {
     deconnecterAide: 'Ta musique ne sera plus partagée. Tu pourras te reconnecter quand tu veux.',
     echecTitre: 'Connexion à Spotify impossible',
     echecTexte: 'Réessaie depuis ton profil. Ton compte doit être ajouté à l’app Spotify de Nébula.',
+    pileAide: 'Glisse la pochette pour voir ses morceaux d’avant. Appui long : options',
+    ouvrirSpotify: 'Ouvrir dans Spotify',
+    envoyerCoeur: 'Envoyer un cœur',
+    coeurTexte: '❤️ {titre} · {artiste}',
   },
   humeur: {
     demandeTitre: 'Comment vas-tu aujourd\'hui ?',

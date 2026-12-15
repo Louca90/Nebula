@@ -30,7 +30,16 @@ export type Track = {
   // Quand c'était vrai : maintenant pour un morceau en cours, l'heure d'écoute sinon.
   at: number;
 };
-export type Music = { mine: Track | null; theirs: Track | null };
+// history : ses derniers morceaux, gardés seulement sur ce téléphone (la pile de pochettes, planche 11).
+export type Music = { mine: Track | null; theirs: Track | null; history?: Track[] };
+
+export const HISTORY_MAX = 5;
+const sameTrack = (a: Track, b: Track) => a.title === b.title && a.artist === b.artist;
+
+// Le morceau reçu passe en haut de la pile ; s'il y était déjà plus bas, il remonte (pas de doublon).
+export function pushHistory(history: Track[] | undefined, track: Track, max = HISTORY_MAX): Track[] {
+  return [track, ...(history ?? []).filter((old) => !sameTrack(old, track))].slice(0, max);
+}
 
 type Tokens = { access: string; refresh: string; expires: number };
 
@@ -198,7 +207,8 @@ export function receiveMusic(value: unknown) {
   const music = getMusic();
   if (music.theirs && music.theirs.at > value.at && music.theirs.playing === value.playing) return;
   const safe = (url: unknown) => (typeof url === 'string' && /^https:\/\/[a-z0-9.-]+\.(scdn\.co|spotify\.com|spotifycdn\.com)\//i.test(url) ? url : null);
-  writeJson(MUSIC_KEY, { ...music, theirs: { title: value.title.slice(0, 120), artist: value.artist.slice(0, 120), art: safe(value.art), url: safe(value.url), playing: value.playing, at: Math.min(value.at, Date.now()) } });
+  const theirs: Track = { title: value.title.slice(0, 120), artist: value.artist.slice(0, 120), art: safe(value.art), url: safe(value.url), playing: value.playing, at: Math.min(value.at, Date.now()) };
+  writeJson(MUSIC_KEY, { ...music, theirs, history: pushHistory(music.history, theirs) });
 }
 
 // En train d'écouter : un morceau qui joue, relu il y a moins de 10 minutes (au-delà, l'info a vieilli).

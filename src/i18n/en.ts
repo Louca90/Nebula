@@ -1390,6 +1390,10 @@ export const en: Dictionary = {
     deconnecterAide: 'Your music will no longer be shared. You can reconnect anytime.',
     echecTitre: 'Couldn’t connect to Spotify',
     echecTexte: 'Try again from your profile. Your account must be added to Nébula’s Spotify app.',
+    pileAide: 'Swipe the cover to see earlier songs. Long press: options',
+    ouvrirSpotify: 'Open in Spotify',
+    envoyerCoeur: 'Send a heart',
+    coeurTexte: '❤️ {titre} · {artiste}',
   },
   humeur: {
     demandeTitre: 'How are you today?',
