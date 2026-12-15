@@ -23,6 +23,7 @@ import { QuickReplies } from '../components/gestures/QuickReplies';
 import { ReactionArc } from '../components/gestures/ReactionArc';
 import { arcIndex, arcOffsets } from '../components/gestures/arc';
 import { LIKE } from './chat/constants';
+import { openFrom } from '../navigation/pageOrigin';
 import { railStop } from '../components/gestures/rail';
 import { Camera, ChevronRight, Reply, Droplet, EyeOff, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
 import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
@@ -211,6 +212,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const wheelUsedAt = useRef(0);
   const pickMoodRef = useRef<(mood: MoodId) => void>(() => {});
   const messagePress = usePressScale(0.97);
+  const cardRef = useRef<ViewRef>(null);
   // Planche 03 : glisser la carte du dernier message vers la droite pour lui répondre. La carte suit
   // le doigt, une flèche grandit derrière ; passé le seuil, un tic, et au lâcher la conversation
   // s'ouvre prête à répondre.
@@ -487,7 +489,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
           <View collapsable={false}>
           <GestureDetector gesture={cardGesture}>
           <Reanimated.View style={cardStyle}>
-          <Pressable onPress={() => onOpenChat(partner)} onPressIn={messagePress.onPressIn} onPressOut={messagePress.onPressOut} onLongPress={HOLD_NOTHING} delayLongPress={300} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={styles.message}>
+          <Pressable ref={cardRef} onPress={() => openFrom(cardRef.current, () => onOpenChat(partner))} onPressIn={messagePress.onPressIn} onPressOut={messagePress.onPressOut} onLongPress={HOLD_NOTHING} delayLongPress={300} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={styles.message}>
             <Reanimated.View style={[styles.rowInner, messagePress.style]}>
             <View style={styles.flex}>
               <Text style={styles.messageText} numberOfLines={1}>
@@ -661,8 +663,9 @@ function MoodSheet({ current, onClose, onPick }: { current: MoodId | null; onClo
 function QuickAction({ label, badge, onPress, children }: { label: string; badge?: number; onPress: () => void; children: ReactNode }) {
   const styles = useStyles();
   const press = usePressScale(0.9, 'rebond');
+  const self = useRef<ViewRef>(null);
   return (
-    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={styles.action}>
+    <Pressable ref={self} onPress={() => openFrom(self.current, onPress)} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={styles.action}>
       <Reanimated.View style={[styles.actionCircle, press.style]}>
         {children}
         {!!badge && (
@@ -683,9 +686,11 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
   const styles = useStyles();
   const colors = useColors();
   const press = usePressScale(0.97);
-  // Appuyée, la ligne ne s'éclaircit plus : seul son contenu rapetisse un peu.
+  const self = useRef<ViewRef>(null);
+  // Appuyée, la ligne ne s'éclaircit plus : seul son contenu rapetisse un peu. La page qu'elle ouvre
+  // naît d'elle (planche 02).
   return (
-    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={[styles.row, !first && styles.rowBorder]}>
+    <Pressable ref={self} onPress={() => openFrom(self.current, onPress)} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={[styles.row, !first && styles.rowBorder]}>
       <Reanimated.View style={[styles.rowInner, press.style]}>
       <View style={styles.rowIcon}>{icon}</View>
       <View style={styles.flex}>

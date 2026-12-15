@@ -4,7 +4,7 @@ import Reanimated, { Easing, LayoutAnimationConfig, makeMutable, useAnimatedStyl
 import { scheduleOnRN } from 'react-native-worklets';
 import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
-import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { NebulaBlurTarget } from './modules/pear-native/blur';
 import * as Linking from 'expo-linking';
 import notifee, { type InitialNotification } from '@notifee/react-native';
@@ -63,6 +63,7 @@ import { checkForUpdate, isBlocking, useUpdateState } from './src/update/updates
 import { UpdateScreen } from './src/update/UpdateScreen';
 import { log } from './src/log';
 import { interceptBack } from './src/navigation/backInterceptors';
+import { originFrame, PageOrigin, takePageOrigin } from './src/navigation/pageOrigin';
 import { setTabSwipeHandlers, useTabSwipeGesture } from './src/components/tabSwipeLock';
 import { markCameraRequested } from './src/screens/cameraTiming';
 import { isCameraLive, setCameraShown, wakeCamera } from './src/screens/cameraStandby';
@@ -121,6 +122,17 @@ type PageMotion = { g: SharedValue<number>; enter: SharedValue<number> };
 // La courbe des écrans (douce, sans dépassement), sur le fil de l'interface.
 const SCREEN_EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
 const screenTiming = () => ({ duration: motion.screen, easing: SCREEN_EASE });
+// Planche 02 : une page ouverte depuis une ligne grandit depuis elle (280 ms), et s'y replie au retour.
+// L'écran d'en dessous recule (0,94) et s'assombrit, puis revient.
+const ORIGIN_MS = 280;
+const originTiming = () => ({ duration: motion.reduced ? 0 : ORIGIN_MS, easing: SCREEN_EASE });
+const RECEDE_SCALE = 0.06;
+const RECEDE_DIM = 0.35;
+// Le retour en suivant le doigt : zone du bord gauche, seuil de validation, repli maximal pendant le glissé.
+const BACK_EDGE = 24;
+const BACK_COMMIT = 0.3;
+const BACK_DRAG_MAX = 0.5;
+const NO_BACK_DRAG = ['chat', 'camera', 'map', 'scan'];
 
 type LayerKind = 'top' | 'parent' | 'hidden';
 
@@ -128,17 +140,34 @@ type LayerKind = 'top' | 'parent' | 'hidden';
 // passe du dessus au-dessous (ou l'inverse) n'est jamais remontée.
 // top : arrive de la droite en fondu ; au retour, repart vers la droite en s'effaçant.
 // parent : se décale un peu à gauche quand la page arrive, revient quand elle repart.
-function PageLayer({ kind, top, tabDrag, children }: { kind: LayerKind; top: PageMotion; tabDrag: SharedValue<number>; children: ReactNode }) {
+// origin : la ligne d'où la page du dessus est née (planche 02). Elle en sort en grandissant et s'y
+// replie au retour ; la page d'en dessous recule alors au lieu de se décaler.
+function PageLayer({ kind, top, tabDrag, origin = null, children }: { kind: LayerKind; top: PageMotion; tabDrag: SharedValue<number>; origin?: PageOrigin | null; children: ReactNode }) {
+  const screen = useWindowDimensions();
   const style = useAnimatedStyle(() => {
-    if (kind === 'hidden') return { opacity: 0, transform: [{ translateX: 0 }] };
+    if (kind === 'hidden') return { opacity: 0, borderRadius: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
     const enter = top.enter.get();
     const g = top.g.get();
-    if (kind === 'parent') return { opacity: 1, transform: [{ translateX: enter * (-UNDER_SHIFT + UNDER_SHIFT * g) }] };
-    return { opacity: enter * (1 - g), transform: [{ translateX: PAGE_SHIFT * (1 - enter) + PAGE_SHIFT * g + tabDrag.get() }] };
+    if (kind === 'parent') {
+      if (origin) return { opacity: 1, borderRadius: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 - RECEDE_SCALE * enter * (1 - g) }] };
+      return { opacity: 1, borderRadius: 0, transform: [{ translateX: enter * (-UNDER_SHIFT + UNDER_SHIFT * g) }, { translateY: 0 }, { scale: 1 }] };
+    }
+    if (origin) {
+      const open = enter * (1 - g);
+      const frame = originFrame(origin, screen, open);
+      return {
+        opacity: Math.min(1, open * 3),
+        borderRadius: frame.radius,
+        transform: [{ translateX: frame.dx + tabDrag.get() }, { translateY: frame.dy }, { scale: frame.scale }],
+      };
+    }
+    return { opacity: enter * (1 - g), borderRadius: 0, transform: [{ translateX: PAGE_SHIFT * (1 - enter) + PAGE_SHIFT * g + tabDrag.get() }, { translateY: 0 }, { scale: 1 }] };
   });
+  const dim = useAnimatedStyle(() => ({ opacity: kind === 'parent' && origin ? RECEDE_DIM * top.enter.get() * (1 - top.g.get()) : 0 }));
   return (
-    <Reanimated.View pointerEvents={kind === 'top' ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, style]}>
+    <Reanimated.View pointerEvents={kind === 'top' ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, pageStyles.clip, style]}>
       {children}
+      {kind === 'parent' && origin && <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, pageStyles.dim, dim]} />}
     </Reanimated.View>
   );
 }
@@ -162,6 +191,8 @@ function routeKey(route: Route) {
 }
 
 const rootStyle = StyleSheet.create({ flex: { flex: 1 } });
+// Les coins arrondis d'une page qui naît de sa ligne, et le voile de la page qui recule dessous.
+const pageStyles = StyleSheet.create({ clip: { overflow: 'hidden' }, dim: { backgroundColor: fixed.black } });
 
 // Nébula : l'app a été ouverte par « Répondre » d'une notification d'appel : on décroche.
 function acceptFromLaunch(initial: InitialNotification | null) {
@@ -198,6 +229,7 @@ function App() {
   const [filming, setFilming] = useState(false);
   // Les mouvements de chaque page (par clé d'écran), et les écrans montés à l'image précédente.
   const motions = useRef(new Map<string, PageMotion>()).current;
+  const origins = useRef(new Map<string, PageOrigin>()).current;
   const motionFor = (key: string, entering = false) => {
     let motion = motions.get(key);
     if (!motion) {
@@ -573,6 +605,7 @@ function App() {
     exiting.current = true;
     const { g } = motionFor(routeKey(nav.current.route));
     const leaving = routeKey(nav.current.route);
+    const folding = origins.has(leaving);
     // La page partie est d'abord cachée par un style fixe, puis démontée à l'image suivante : elle ne
     // réapparaît pas le temps d'une image (Réglages au retour vers Profil).
     const done = () => {
@@ -583,11 +616,47 @@ function App() {
       });
     };
     g.set(
-      withTiming(1, screenTiming(), (finished) => {
+      withTiming(1, folding ? originTiming() : screenTiming(), (finished) => {
         if (finished) scheduleOnRN(done);
       }),
     );
   }).current;
+
+  // Planche 02, retour en suivant le doigt : depuis le bord gauche, la page se replie avec le doigt
+  // (dans sa ligne si elle en est née) ; lâcher après 30 % ou avec un lancer revient au parent, sinon
+  // la page reprend sa place. Pas sur les onglets, la conversation, la carte ni l'appareil photo, qui
+  // ont leurs propres glissés.
+  const backDragOn = !!nav.current.parent && !TAB_ROUTES.includes(route.name) && !NO_BACK_DRAG.includes(route.name);
+  const backDragging = useRef(false);
+  const backDrag = usePanGesture({
+    enabled: backDragOn,
+    runOnJS: true,
+    hitSlop: { left: 0, width: BACK_EDGE },
+    activeOffsetX: 10,
+    failOffsetY: [-20, 20],
+    onActivate: () => {
+      const parent = nav.current.parent;
+      backDragging.current = !!parent && mountedKeys.current.has(routeKey(parent)) && !exiting.current;
+      if (backDragging.current) Keyboard.dismiss();
+    },
+    onUpdate: (event) => {
+      if (!backDragging.current) return;
+      const { g } = motionFor(routeKey(nav.current.route));
+      g.set(Math.min(BACK_DRAG_MAX, Math.max(0, event.translationX / screenWidth) * BACK_DRAG_MAX * 1.6));
+    },
+    onDeactivate: (event) => {
+      if (!backDragging.current) return;
+      backDragging.current = false;
+      const { g } = motionFor(routeKey(nav.current.route));
+      if (!event.canceled && (event.translationX > screenWidth * BACK_COMMIT || event.velocityX > 800)) animateBack();
+      else g.set(withTiming(0, screenTiming()));
+    },
+    onFinalize: () => {
+      if (!backDragging.current) return;
+      backDragging.current = false;
+      motionFor(routeKey(nav.current.route)).g.set(withTiming(0, screenTiming()));
+    },
+  });
 
   // Toute la navigation passe par ici : revenir au parent déjà monté est animé, aller ailleurs fait
   // entrer la nouvelle page en fondu. Entre deux onglets, rien (la barre du bas a son animation).
@@ -603,6 +672,7 @@ function App() {
     Keyboard.dismiss();
     const betweenTabs = TAB_ROUTES.includes(current.name) && TAB_ROUTES.includes(next.name);
     const parent = nav.current.parent;
+    const origin = takePageOrigin();
     if (!betweenTabs && parent && routeKey(parent) === nextKey && mountedKeys.current.has(nextKey)) {
       animateBack();
       return;
@@ -610,6 +680,8 @@ function App() {
     if (!betweenTabs && !mountedKeys.current.has(nextKey)) {
       motions.delete(nextKey);
       motionFor(nextKey, true);
+      if (origin) origins.set(nextKey, origin);
+      else origins.delete(nextKey);
     }
     setRouteState(next);
   }).current;
@@ -619,8 +691,9 @@ function App() {
   useEffect(() => {
     setLeavingKey(null);
     const { enter } = motionFor(currentKey);
-    enter.set(withTiming(1, screenTiming()));
+    enter.set(withTiming(1, origins.has(currentKey) ? originTiming() : screenTiming()));
     for (const key of [...motions.keys()]) if (!mountedKeys.current.has(key)) motions.delete(key);
+    for (const key of [...origins.keys()]) if (!mountedKeys.current.has(key)) origins.delete(key);
     setParentReady(false);
     const timer = setTimeout(() => setParentReady(true), PARENT_MOUNT_DELAY_MS);
     return () => clearTimeout(timer);
@@ -967,6 +1040,8 @@ function App() {
           déjà monté dessous, se rapproche. À l'arrivée d'un écran, il entre en fondu sur l'ancien. */}
       {/* L'appareil photo gardé au chaud passe en premier, caché, avec la même clé que l'onglet : en y
           revenant, React garde l'écran et sa caméra déjà prête. */}
+      <GestureDetector gesture={backDrag}>
+      <View collapsable={false} style={StyleSheet.absoluteFill}>
       <GestureDetector gesture={pageSwipe}>
       <View collapsable={false} style={StyleSheet.absoluteFill}>
       <NebulaBlurTarget ref={pagesRef} style={StyleSheet.absoluteFill}>
@@ -984,7 +1059,7 @@ function App() {
         if (!isTop) {
           const isParent = index === layers.length - 2;
           return (
-            <PageLayer key={key} kind={isParent ? 'parent' : 'hidden'} top={top} tabDrag={tabDrag}>
+            <PageLayer key={key} kind={isParent ? 'parent' : 'hidden'} top={top} tabDrag={tabDrag} origin={origins.get(currentKey) ?? null}>
               {/* Même enveloppe que la page du dessus : en devenant la page du dessus, elle n'est pas remontée
                   (ni ne rejoue ses animations d'entrée au retour d'une conversation ou des réglages). */}
               <LayoutAnimationConfig skipEntering>
@@ -995,7 +1070,7 @@ function App() {
           );
         }
         return (
-          <PageLayer key={key} kind="top" top={top} tabDrag={tabDrag}>
+          <PageLayer key={key} kind="top" top={top} tabDrag={tabDrag} origin={origins.get(key) ?? null}>
             {/* Les animations d'entrée ne jouent qu'en touchant un onglet de la barre du bas : pas au glissé,
                 ni au retour d'une page, ni au lancement. */}
             <LayoutAnimationConfig skipEntering={barArrival.current !== layer.name}>
@@ -1015,6 +1090,8 @@ function App() {
         </NeighborLayer>
       )}
       </NebulaBlurTarget>
+      </View>
+      </GestureDetector>
       </View>
       </GestureDetector>
       {identity && !error && (
