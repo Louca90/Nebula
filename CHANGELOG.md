@@ -1,5 +1,15 @@
 # Journal des versions
 
+## Prochaine version
+
+### Détails
+
+#### Corrections
+
+- Messages : un texte ou un événement envoyé en direct sans accusé au bout de 3 s repart aussi par push (même paquet, doublon ignoré à l'arrivée) ; une connexion perdue fait partir tout de suite ce qui attendait ; quitter l'app attend que chaque texte soit accepté par push, pas seulement essayé en direct (des messages restaient bloqués des heures) ; les accusés mis de côté faute de connexion partent par la connexion qui s'ouvre au lieu d'être oubliés. Fichiers : relais dès que l'autre app est en arrière-plan ou la nôtre se ferme (plus de transfert direct coupé et repris de zéro), dépôt et téléchargement 4 morceaux à la fois, tout ce qui est accepté arrive seul (vidéos et fichiers compris), progression en notification pendant un téléchargement du relais, morceaux directs de 56 Ko négociés entre téléphones (14 Ko avec une ancienne version), fenêtre de 4 Mo et attentes natives (l'envoi ne gèle plus écran éteint).
+- Appels : « Répondre » dans la notification d'appel décroche (le bouton ouvrait l'app sans que l'action soit lue nulle part) ; touché avant que l'appel sonne dans l'app tout juste relancée, il décroche dès l'arrivée de l'invitation (30 s au plus).
+- Journal et sauvegarde : « Télécharger » enregistre le fichier directement dans un dossier du téléphone (Téléchargements proposé d'abord), copié côté natif par flux, sans passer par « Partager » (qui reste en second choix pour la sauvegarde) ; l'export du journal attend la fin de la copie (le fichier pouvait être lu avant d'être écrit) et une ligne du journal ne dépasse plus 1 500 caractères.
+
 ## 1.1.21 (versionCode 23)
 
 ### Résumé
@@ -84,9 +94,6 @@
 - Réglages → Confidentialité → « Flouter les médias récents » (gardé sur le téléphone) : sur Nous, les miniatures des médias partagés sont floutées. Le flou ne part qu'en ouvrant un média (celui-là) ou en affichant toute la galerie, et revient quand l'app passe en arrière-plan.
 - Réception d'une photo ou d'une vidéo : plus de bulle autour, seulement la couverture floutée et l'icône du média, en fondu une fois chargée. La mini-preview floue (32 px, déjà envoyée dans l'annonce du fichier, avant les paquets) déclenche maintenant la notification dès son arrivée, et la notification l'affiche en grand (floutée) ; pas de seconde notification à la fin du fichier. Le format du protocole ne change pas.
 - Conversation : un message envoyé part du champ de saisie (bord droit et bas alignés) et glisse jusqu'à sa place dans le fil en 420 ms, sur le fil de l'interface, en grossissant de 92 % à 100 % ; repli sur l'entrée habituelle si le fil est défilé loin du bas, respect du réglage « réduire les animations ».
-- Messages : un texte ou un événement envoyé en direct sans accusé au bout de 3 s repart aussi par push (même paquet, doublon ignoré à l'arrivée) ; une connexion perdue fait partir tout de suite ce qui attendait ; quitter l'app attend que chaque texte soit accepté par push, pas seulement essayé en direct (des messages restaient bloqués des heures) ; les accusés mis de côté faute de connexion partent par la connexion qui s'ouvre au lieu d'être oubliés. Fichiers : relais dès que l'autre app est en arrière-plan ou la nôtre se ferme (plus de transfert direct coupé et repris de zéro), dépôt et téléchargement 4 morceaux à la fois, tout ce qui est accepté arrive seul (vidéos et fichiers compris), progression en notification pendant un téléchargement du relais, morceaux directs de 56 Ko négociés entre téléphones (14 Ko avec une ancienne version), fenêtre de 4 Mo et attentes natives (l'envoi ne gèle plus écran éteint).
-- Appels : « Répondre » dans la notification d'appel décroche (le bouton ouvrait l'app sans que l'action soit lue nulle part) ; touché avant que l'appel sonne dans l'app tout juste relancée, il décroche dès l'arrivée de l'invitation (30 s au plus).
-- Journal et sauvegarde : « Télécharger » enregistre le fichier directement dans un dossier du téléphone (Téléchargements proposé d'abord), copié côté natif par flux, sans passer par « Partager » (qui reste en second choix pour la sauvegarde) ; l'export du journal attend la fin de la copie (le fichier pouvait être lu avant d'être écrit) et une ligne du journal ne dépasse plus 1 500 caractères.
 
 #### Corrections
 
