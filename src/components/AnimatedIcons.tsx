@@ -248,3 +248,58 @@ export function CameraIcon({ size = 24, color, strokeWidth = 1.75, play, autoPla
     </View>
   );
 }
+
+// Appel : le combiné sonne (petit tremblement de rotation).
+export function PhoneIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const ring = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => {
+    ring.set(withDelay(wait, withSequence(timing(-12, 60), timing(12, 70), timing(-8, 60), timing(6, 60), timing(0, 60))));
+  });
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${ring.get()}deg` }] }));
+  return (
+    <View style={{ width: size, height: size }}>
+      <Layer size={size} style={style}>
+        <Path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" {...line} />
+      </Layer>
+    </View>
+  );
+}
+
+// Vidéo : l'objectif s'avance d'un point puis revient.
+export function VideoIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const lens = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => bounceBack(lens, 110, 150, wait));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: lens.get() * 1.5 * unit }] }));
+  return (
+    <View style={{ width: size, height: size }}>
+      <Layer size={size}>
+        <Rect x={2} y={6} width={14} height={12} rx={2} {...line} />
+      </Layer>
+      <Layer size={size} style={style}>
+        <Path d="m16 13 5.22 3.48a.5.5 0 0 0 .78-.42V7.89a.5.5 0 0 0-.76-.42L16 10.5" {...line} />
+      </Layer>
+    </View>
+  );
+}
+
+// Recherche : la loupe balaie (un aller-retour penché), comme on cherche du regard.
+export function SearchIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const sweep = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => {
+    sweep.set(withDelay(wait, withSequence(timing(-1, 90), timing(1, 120), timing(0, 90))));
+  });
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: sweep.get() * 2 * unit }, { rotate: `${sweep.get() * -10}deg` }] }));
+  return (
+    <View style={{ width: size, height: size }}>
+      <Layer size={size} style={style}>
+        <Circle cx={11} cy={11} r={8} {...line} />
+        <Path d="m21 21-4.3-4.3" {...line} />
+      </Layer>
+    </View>
+  );
+}
