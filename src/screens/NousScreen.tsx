@@ -486,8 +486,9 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
           <GestureDetector gesture={arcGesture}>
           <View collapsable={false}>
           <GestureDetector gesture={cardGesture}>
-          <Reanimated.View style={[messagePress.style, cardStyle]}>
-          <Pressable onPress={() => onOpenChat(partner)} onPressIn={messagePress.onPressIn} onPressOut={messagePress.onPressOut} onLongPress={HOLD_NOTHING} delayLongPress={300} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={({ pressed }) => [styles.message, pressed && styles.pressed]}>
+          <Reanimated.View style={cardStyle}>
+          <Pressable onPress={() => onOpenChat(partner)} onPressIn={messagePress.onPressIn} onPressOut={messagePress.onPressOut} onLongPress={HOLD_NOTHING} delayLongPress={300} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={styles.message}>
+            <Reanimated.View style={[styles.rowInner, messagePress.style]}>
             <View style={styles.flex}>
               <Text style={styles.messageText} numberOfLines={1}>
                 {last ? describeMessage(last) : t('nous.premierMessage')}
@@ -501,6 +502,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
             <View style={styles.messageButton}>
               <MessageCircle size={20} color={fixed.onGrainButton} strokeWidth={2} />
             </View>
+            </Reanimated.View>
           </Pressable>
           </Reanimated.View>
           </GestureDetector>
@@ -681,9 +683,10 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
   const styles = useStyles();
   const colors = useColors();
   const press = usePressScale(0.97);
+  // Appuyée, la ligne ne s'éclaircit plus : seul son contenu rapetisse un peu.
   return (
-    <Reanimated.View style={press.style}>
-    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.row, !first && styles.rowBorder, pressed && styles.rowPressed]}>
+    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={[styles.row, !first && styles.rowBorder]}>
+      <Reanimated.View style={[styles.rowInner, press.style]}>
       <View style={styles.rowIcon}>{icon}</View>
       <View style={styles.flex}>
         <Text style={styles.rowTitle}>{label}</Text>
@@ -693,8 +696,8 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
       </View>
       {!!value && <RollingText text={value} style={styles.rowValue} />}
       <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
+      </Reanimated.View>
     </Pressable>
-    </Reanimated.View>
   );
 }
 
@@ -711,6 +714,7 @@ function MusicRow({ name }: { name: string }) {
     return () => clearInterval(timer);
   }, []);
   const live = isListeningNow(theirs, now);
+  const musicPress = usePressScale(0.97);
   const detail = connected ? t('musique.rien', { nom: name }) : t('musique.connecter');
   const onPress = () => {
     if (!connected) connectSpotify().catch((e) => log.warn('spotify', e));
@@ -720,7 +724,8 @@ function MusicRow({ name }: { name: string }) {
   if (theirs) {
     const label = `${live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })} · ${live ? t('musique.maintenant') : relativeTime(theirs.at, now)}`;
     return (
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={({ pressed }) => [styles.row, styles.rowBorder, styles.musicRow, pressed && styles.rowPressed]}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={[styles.row, styles.rowBorder, styles.musicRow]} onPressIn={musicPress.onPressIn} onPressOut={musicPress.onPressOut}>
+        <Reanimated.View style={[styles.rowInner, musicPress.style]}>
         <VinylCover art={theirs.art} size={64} live={live} />
         <View style={styles.flex}>
           <Text style={styles.musicLabel} numberOfLines={1}>{label}</Text>
@@ -729,6 +734,7 @@ function MusicRow({ name }: { name: string }) {
         </View>
         {live && <Equalizer size={16} />}
         <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
+        </Reanimated.View>
       </Pressable>
     );
   }
@@ -881,6 +887,12 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: fixed.card,
     overflow: 'hidden',
   },
+  rowInner: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
   row: {
     minHeight: 58,
     flexDirection: 'row',
@@ -892,9 +904,6 @@ const useStyles = createStyles((colors) => ({
   rowBorder: {
     borderTopWidth: 1,
     borderTopColor: fixed.hairline,
-  },
-  rowPressed: {
-    backgroundColor: fixed.hairline,
   },
   rowIcon: {
     width: 36,
