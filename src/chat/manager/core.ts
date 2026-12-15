@@ -85,6 +85,9 @@ export class ChatCore {
   // Taille des morceaux de chaque fichier en cours d'envoi direct, et celle que chaque offre reçue
   // permet (l'expéditeur connaît les gros morceaux).
   sendChunkSizes = new Map<string, number>();
+  // Nébula : le receveur a redemandé la suite pendant qu'un envoi direct tournait : l'envoi en cours
+  // s'arrête et repart de là (sa réception était figée, ou une nouvelle connexion a pris la suite).
+  restartFrom = new Map<string, { from: number; chunk: number }>();
   offeredWire = new Map<string, number>();
   // Fichiers en cours de téléchargement depuis le relais, et leur contact (notification de progression).
   relayDownloads = new Map<string, string>();

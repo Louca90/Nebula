@@ -46,6 +46,9 @@ export type IncomingFile = {
   pendingBytes: number;
   // Début de la réception (journal : débit moyen du transfert, sans contenu).
   startedAt?: number;
+  // Nébula : dernier morceau reçu (ou dernière demande de la suite) : sans rien depuis
+  // STALLED_RECEIVE_MS, connexion ouverte, la suite est redemandée.
+  touchedAt: number;
 };
 
 export type PickedFile = {

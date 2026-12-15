@@ -25,12 +25,12 @@ import { expiryFor } from '../ephemeral';
 import { sendCurrentLocation, sharedLocationId, startLocation, stopLocation, stopOpenLocations, tickLocations } from './location';
 import { isRepairPending, requestRepair } from './sessions';
 import { getMyProfile, saveProfile, shareProfile } from './profile';
-import { acceptFile, closeIncomingFiles, dropIncomingFile, refuseFile, sendFile } from './transfers';
+import { acceptFile, closeIncomingFiles, dropIncomingFile, refuseFile, resumeStalledFiles, sendFile } from './transfers';
 import { AFTER_SEND_MS, PickedFile, WAKE_CHECK_MS } from './types';
 import { contactForTag, receivePush } from './incoming';
 import { resumeRelayTexts } from './messageIO';
 import { reconcile } from './strategy';
-import { downloadRelayFile, prefersRelay, relayPending, resumeRelayDownloads } from './relay';
+import { downloadRelayFile, prefersRelay, relayHolds, relayPending, resumeRelayDownloads } from './relay';
 import { acceptPairing, blockPairing, declinePairing, requestPairing, startPairing, syncPairRequests } from './pairing';
 import { deliverNow, repushUnconfirmed, sendStatusNow, settlePushAcks, wakeIfNeeded } from './wake';
 import { notifyMessage } from './notify';
@@ -136,6 +136,7 @@ class ChatManager extends ChatCore {
         tickLocations(this);
         reconcile(this);
         resumeRelayTexts(this);
+        resumeStalledFiles(this);
         if (AppState.currentState === 'active') resumeRelayDownloads(this);
         this.names.forEach((_, contact) => {
           repushUnconfirmed(this, contact);
@@ -172,6 +173,13 @@ class ChatManager extends ChatCore {
     // Un texte annoncé dans le relais est récupéré avant de rendre la main à Android.
     await Promise.allSettled([...this.background]);
     await settlePushAcks(this);
+  }
+
+  // Nébula : réveil par push : vrai tant qu'un fichier reçu en direct avance (morceau arrivé il y a moins
+  // de 20 s). Une réception figée redemande au passage sa suite.
+  receivingFiles() {
+    resumeStalledFiles(this);
+    return this.incomingFiles.size > 0 && Date.now() - this.fileProgressAt < FILE_PROGRESS_RECENT_MS;
   }
 
   // Réveil en arrière-plan : se connecter à ces contacts-là, le temps de récupérer ce qui attend.
@@ -337,6 +345,11 @@ class ChatManager extends ChatCore {
       // laisser jusqu'à la réouverture.
       // Sans réseau, rien ne peut partir : on ne retient pas l'app pour ça.
       if (this.online && getUndelivered(contact).some((message) => message.created_at > since && message.status !== 'refused' && getUpload(message.id, contact)?.state !== 'uploaded' && prefersRelay(this, contact, message))) return 'files';
+      // Nébula : un fichier que seul le direct peut livrer (plus de 25 Mo, ou relais refusé) : l'app reste
+      // éveillée le temps que l'autre téléphone, réveillé par push, se connecte et le demande (3 min),
+      // puis tant qu'il avance. Avant, elle se fermait dès le réveil envoyé : l'autre téléphone se
+      // connectait pour rien et le fichier attendait la réouverture de l'app.
+      if (this.online && getUndelivered(contact).some((message) => message.created_at > since && message.kind !== 'text' && !!message.file_uri && message.status !== 'refused' && !relayHolds(this, contact, message))) return 'files';
       // Un texte n'est « parti » que si son push a été accepté (Google le livrera) : un essai seulement en
       // direct a pu se perdre dans une connexion en train de mourir. Avant, il ne retenait pas l'app et
       // restait coincé jusqu'à la prochaine ouverture (des heures parfois).
@@ -377,6 +390,7 @@ class ChatManager extends ChatCore {
           wakeIfNeeded(this, contact);
           relayPending(this, contact);
         });
+        resumeStalledFiles(this);
         await sleep(BACKGROUND_SEND_POLL_MS);
       }
       // Les accusés en route partent avant de fermer.

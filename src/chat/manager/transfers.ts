@@ -59,6 +59,10 @@ import { getDisplayName } from '../displayName';
 
 // Nébula : sans un seul accusé de morceau pendant ce temps, l'envoi direct s'arrête.
 const STALLED_SEND_MS = 30 * 1000;
+// Nébula : une réception directe sans aucun morceau pendant ce temps, connexion ouverte, redemande la
+// suite. Avant, un envoi arrêté (ou perdu) dans une connexion restée ouverte n'était jamais relancé : le
+// fichier restait « en envoi » d'un côté et « en réception » de l'autre jusqu'à une reconnexion.
+const STALLED_RECEIVE_MS = 10 * 1000;
 
 export async function sendFile(core: ChatCore, contact: string, file: PickedFile) {
   const id = to_base64(randombytes_buf(FILE_ID_BYTES));
@@ -178,6 +182,8 @@ export async function streamFile(core: ChatCore, contact: string, id: string, fr
       const batch = await reader.read(index * chunk, Math.min(batchBytes, size - index * chunk));
       if (batch.length === 0) throw new Error('Fin de fichier inattendue');
       for (let offset = 0; offset < batch.length; offset += chunk) {
+        // Nébula : le receveur a redemandé la suite : cet envoi s'arrête, le suivant part de là (finally).
+        if (core.restartFrom.has(id)) return;
         const data = batch.subarray(offset, offset + chunk);
         const plain = new Uint8Array(CHUNK_INDEX_BYTES + data.length);
         new DataView(plain.buffer).setUint32(0, index);
@@ -186,7 +192,7 @@ export async function streamFile(core: ChatCore, contact: string, id: string, fr
         let since = Date.now();
         let checked = Date.now();
         while (index - (core.confirmedChunks.get(id) ?? from) >= windowChunks) {
-          if (!peer.isCurrent(epoch)) return;
+          if (!peer.isCurrent(epoch) || core.restartFrom.has(id)) return;
           // Nébula : le receveur n'avance plus (il a basculé sur le relais, ou sa connexion est morte
           // sans qu'on le sache) : on arrête au lieu de garder l'app éveillée pour rien. Il redemandera
           // la suite s'il en a besoin. Pareil si le fichier a été reçu, refusé ou supprimé entre-temps.
@@ -221,7 +227,33 @@ export async function streamFile(core: ChatCore, contact: string, id: string, fr
     core.sendingFiles.delete(id);
     core.confirmedChunks.delete(id);
     core.sendChunkSizes.delete(id);
+    // Nébula : une demande de la suite arrivée pendant cet envoi : il repart de là, sur la connexion
+    // actuelle (celle de cet envoi a pu être remplacée).
+    const restart = core.restartFrom.get(id);
+    core.restartFrom.delete(id);
+    if (restart) streamFile(core, contact, id, restart.from, restart.chunk).catch((e) => log.warn('envoi du fichier', e));
+    // Sinon, une connexion qui a remplacé celle de cet envoi n'a pas reçu l'offre (sautée tant que
+    // l'envoi tournait) : elle part maintenant. Déjà partie dans cette connexion : rien ne change.
+    else flush(core, contact);
   }
+}
+
+// Nébula : redemande la suite des réceptions directes figées (voir STALLED_RECEIVE_MS). Appelée
+// régulièrement, au premier plan comme en arrière-plan.
+export function resumeStalledFiles(core: ChatCore) {
+  const now = Date.now();
+  for (const [id, incoming] of core.incomingFiles) {
+    if (now - incoming.touchedAt < STALLED_RECEIVE_MS) continue;
+    const link = core.links.get(incoming.contact);
+    if (link?.status !== 'connected') continue;
+    incoming.touchedAt = now;
+    log.info('réception figée, suite redemandée');
+    link.peer.send(resumeRequest(id, incoming));
+  }
+}
+
+function resumeRequest(id: string, incoming: IncomingFile) {
+  return { type: 'file-resume', id, from: incoming.next, ...(incoming.chunk !== CHUNK_BYTES ? { chunk: incoming.chunk } : {}) };
 }
 
 export function receiveFileOffer(core: ChatCore, contact: string, data: Payload) {
@@ -332,12 +364,15 @@ function startReceiving(core: ChatCore, contact: string, id: string, size: numbe
     const chunk = wire && writer.written % wire === 0 ? wire : CHUNK_BYTES;
     const next = Math.floor(writer.written / chunk);
     // En cas de reprise, la clé du transfert reste celle du début du fichier.
-    incoming = { contact, key: from_base64(message.file_key), writer, size, chunk, next, received: writer.written >= size ? size : next * chunk, pending: [], pendingBytes: 0, startedAt: Date.now() };
+    incoming = { contact, key: from_base64(message.file_key), writer, size, chunk, next, received: writer.written >= size ? size : next * chunk, pending: [], pendingBytes: 0, startedAt: Date.now(), touchedAt: Date.now() };
     core.incomingFiles.set(id, incoming);
   }
 
   if (incoming.received >= size) finishFile(core, contact, id, incoming);
-  else peer.send({ type: 'file-resume', id, from: incoming.next, ...(incoming.chunk !== CHUNK_BYTES ? { chunk: incoming.chunk } : {}) });
+  else {
+    incoming.touchedAt = Date.now();
+    peer.send(resumeRequest(id, incoming));
+  }
   core.notify();
 }
 
@@ -375,6 +410,7 @@ export async function receiveChunk(core: ChatCore, contact: string, bytes: Uint8
   const index = new DataView(plain.buffer, plain.byteOffset, plain.byteLength).getUint32(0);
   if (index !== incoming.next) return;
 
+  incoming.touchedAt = Date.now();
   const data = plain.slice(CHUNK_INDEX_BYTES);
   // Un morceau plus gros que la taille convenue : on ne l'écrit pas (la reprise tomberait faux).
   if (data.length > incoming.chunk) return;

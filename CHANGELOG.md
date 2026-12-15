@@ -1,5 +1,13 @@
 # Journal des versions
 
+## Prochaine version
+
+### Détails
+
+#### Corrections
+
+- Gros fichiers en direct (plus de 25 Mo, trop gros pour le relais) : le téléphone réveillé par push reste éveillé tant que le fichier avance (15 min au plus) au lieu de couper au bout de 18 s, une grosse vidéo n'avançant plus que par bouts, un réveil par minute ; l'app de l'expéditeur quittée reste éveillée le temps que l'autre téléphone se connecte (3 min) puis tant que le fichier avance, au lieu de se fermer dès le réveil envoyé ; une réception sans morceau depuis 10 s, connexion ouverte, redemande la suite, et l'envoi en cours repart de là (avant, un envoi arrêté dans une connexion restée ouverte n'était jamais relancé : « en envoi » d'un côté, « en réception » de l'autre) ; une connexion qui remplace celle d'un envoi en cours reçoit l'offre du fichier dès la fin de cet envoi.
+
 ## 1.1.22 (versionCode 24)
 
 ### Résumé
