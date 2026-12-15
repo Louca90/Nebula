@@ -1171,6 +1171,10 @@ export const en: Dictionary = {
     annulerSelection: 'Cancel selection',
   },
   carte: {
+    faireSigne: 'Wave at them',
+    signeEnvoye: 'Wave sent',
+    signeLoin: 'Not reachable right now',
+    signeAide: 'Their phone buzzes and waves ripple from your spot on their map',
     notifTelechargement: 'Downloading the map',
     derniere: 'Last position {quand}',
     telechargerAideFrance: 'Nébula downloads street-level detail {km} km around you, then all of France (cities, villages, roads). After that the map works offline: nothing leaves your phone while you look at it.',

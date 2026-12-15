@@ -783,6 +783,14 @@ class ChatManager extends ChatCore {
     return true;
   }
 
+  // Le signe de la carte (planche 10) : en direct seulement, comme le pouce. false si injoignable.
+  sendPing(contact: string): boolean {
+    const peer = this.links.get(contact)?.peer;
+    if (!peer?.isOpen()) return false;
+    peer.send({ type: 'ping' });
+    return true;
+  }
+
   isThumbDown(contact: string) {
     return (this.thumbUntil.get(contact) ?? 0) > Date.now();
   }

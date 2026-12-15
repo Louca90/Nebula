@@ -1176,6 +1176,10 @@ export const fr = {
     annulerSelection: 'Annuler la sélection',
   },
   carte: {
+    faireSigne: 'Lui faire signe',
+    signeEnvoye: 'Signe envoyé',
+    signeLoin: 'Pas joignable en direct',
+    signeAide: 'Son téléphone vibre et des ondes partent de ta position sur sa carte',
     notifTelechargement: 'Téléchargement de la carte',
     derniere: 'Dernière position {quand}',
     telechargerAideFrance: 'Nébula télécharge le détail rue par rue à {km} km autour de toi, puis toute la France (villes, villages, routes). Ensuite la carte marche hors ligne : rien ne sort de ton téléphone quand tu la regardes.',
