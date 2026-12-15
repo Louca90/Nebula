@@ -1,11 +1,13 @@
 import { LivePill } from './map/LivePill';
-import { DistanceThread } from './map/DistanceThread';
+import { PingWaves } from './map/PingWaves';
+import { usePingFrom } from '../map/ping';
+import { boundsOf, threadLine, threadMiddle, type LngLat } from '../map/thread';
 import { RollingText } from '../components/gestures/RollingText';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Image, PermissionsAndroid, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Camera, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
 import Reanimated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
-import { Download, Eye, EyeOff, Lock, MessageCircle } from 'lucide-react-native';
+import { Download, Eye, EyeOff, Hand, Lock, MessageCircle } from 'lucide-react-native';
 
 import { freshLocation, lastKnownLocation } from '../../modules/pear-native';
 import { getContactProfile, getLocationMessages } from '../chat/database';
@@ -60,6 +62,7 @@ function useInk() {
 const ENDED_VISIBLE_MS = 24 * 3600 * 1000;
 const PIN = 48;
 const TICK_MS = 15 * 1000;
+const PING_LABEL_MS = 2200;
 
 // live : partage en cours ; fresh : position récente (l'autre a l'app ouverte en ce moment).
 type Pin = { contact: Contact; location: SharedLocation; live: boolean; fresh: boolean };
@@ -121,9 +124,12 @@ function ContactPin({ pin, selected, index }: { pin: Pin; selected: boolean; ind
   const halo = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - pulse.get()), transform: [{ scale: 0.6 + 2 * pulse.get() }] }));
   const body = useAnimatedStyle(() => ({ transform: [{ translateX: 6 * drift.get() }, { translateY: -4 * drift.get() }] }));
   const face = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.15 * chosen.get() }] }));
+  // Son signe reçu : des ondes partent de sa position.
+  const pinged = usePingFrom(pin.contact.publicKey);
   return (
     <Reanimated.View entering={enterUp(-14, 420, 120 + index * 90)} style={styles.pin}>
       <Reanimated.View style={[styles.pinBody, body]}>
+        <PingWaves token={pinged} size={PIN} color={ink.signature} />
         {pin.fresh && <Reanimated.View style={[styles.halo, halo]} />}
         <Reanimated.View style={[styles.face, { borderColor: selected ? ink.signature : pin.live ? ink.ink : ink.ended }, !pin.live && styles.faceEnded, face]}>
           <Face publicKey={pin.contact.publicKey} name={pin.contact.name} size={PIN - 6} />
@@ -139,7 +145,7 @@ function ContactPin({ pin, selected, index }: { pin: Pin; selected: boolean; ind
 }
 
 // Mon point : vert avec un halo qui pulse ; gris en mode discret.
-function MeDot({ hidden }: { hidden: boolean }) {
+function MeDot({ hidden, pinged }: { hidden: boolean; pinged: number }) {
   const styles = useStyles();
   const ink = useInk();
   const reduced = useReducedMotion();
@@ -153,6 +159,7 @@ function MeDot({ hidden }: { hidden: boolean }) {
   return (
     <View style={styles.me} accessibilityLabel={t('carte.toi')}>
       <Reanimated.View style={[styles.meHalo, halo]} />
+      <PingWaves token={pinged} size={22} color={ink.signature} />
       <View style={[styles.meDot, { backgroundColor: hidden ? ink.ended : ink.signature }]} />
     </View>
   );
@@ -238,6 +245,12 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
   const pins = useMemo(() => pinsFor(contacts, now), [contacts, now]);
   const [selected, setSelected] = useState<string | null>(focus ?? pins[0]?.contact.publicKey ?? null);
   const chosen = pins.find((pin) => pin.contact.publicKey === selected) ?? pins[0] ?? null;
+  const between = useMemo(() => {
+    if (!me || !chosen) return null;
+    const a: LngLat = [me.longitude, me.latitude];
+    const b: LngLat = [chosen.location.longitude, chosen.location.latitude];
+    return { line: threadLine(a, b), middle: threadMiddle(a, b), km: formatDistance(distanceKm(me, chosen.location), t('position.virgule')) };
+  }, [me, chosen]);
   const sharingWith = contacts.filter((contact) => chat.isSharingLocation(contact.publicKey));
   const hidden = sharingWith.length === 0;
   const camera = useRef<CameraRef>(null);
@@ -295,7 +308,29 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
     if (pin.contact.publicKey === selected) return;
     haptics.select();
     setSelected(pin.contact.publicKey);
-    camera.current?.easeTo({ center: [pin.location.longitude, pin.location.latitude], duration: 420 });
+    // Les deux positions et le fil entre elles tiennent dans l'écran (sinon, centré sur l'autre).
+    if (me) camera.current?.fitBounds(boundsOf([me.longitude, me.latitude], [pin.location.longitude, pin.location.latitude]), { padding: { top: 160, right: 60, bottom: 320, left: 60 }, duration: 600 });
+    else camera.current?.easeTo({ center: [pin.location.longitude, pin.location.latitude], duration: 420 });
+  };
+
+  // Le signe (planche 10) : en direct seulement. Mes ondes partent de ma position ; chez l'autre, des siennes.
+  const [sentPing, setSentPing] = useState(0);
+  const [pingState, setPingState] = useState<'idle' | 'sent' | 'away'>('idle');
+  useEffect(() => {
+    if (pingState === 'idle') return;
+    const timer = setTimeout(() => setPingState('idle'), PING_LABEL_MS);
+    return () => clearTimeout(timer);
+  }, [pingState, sentPing]);
+  const ping = () => {
+    if (!chosen) return;
+    if (chat.sendPing(chosen.contact.publicKey)) {
+      haptics.thud();
+      setSentPing(Date.now());
+      setPingState('sent');
+    } else {
+      haptics.error();
+      setPingState('away');
+    }
   };
 
   // Mode discret : tous mes partages en cours s'arrêtent (chacun reçoit « partage terminé »).
@@ -364,9 +399,23 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
       {hasMap && start ? (
         <Map key={mapKey} androidView="texture" style={StyleSheet.absoluteFill} mapStyle={mapStyleOf(dark)} logo={false} compass={false} attribution touchPitch={false} touchRotate={false}>
           <Camera ref={camera} initialViewState={{ center: [start.longitude, start.latitude], zoom: region || chosen ? 13.5 : 5 }} />
+          {/* Planche 10 : le fil entre vous deux, sur la carte même, et la distance posée en son milieu. */}
+          {between && (
+            <GeoJSONSource id="between" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: between.line } }}>
+              <Layer type="line" id="between-glow" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ink.signature, 'line-width': 9, 'line-opacity': 0.18, 'line-blur': 3 }} />
+              <Layer type="line" id="between-line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ink.signature, 'line-width': 2.5, 'line-dasharray': [1.5, 1.6] }} />
+            </GeoJSONSource>
+          )}
+          {between && (
+            <Marker id="between-km" lngLat={between.middle} onPress={ping}>
+              <View style={styles.kmPill}>
+                <RollingText text={between.km} style={styles.kmText} />
+              </View>
+            </Marker>
+          )}
           {me && (
             <Marker id="me" lngLat={[me.longitude, me.latitude]}>
-              <MeDot hidden={hidden} />
+              <MeDot hidden={hidden} pinged={sentPing} />
             </Marker>
           )}
           {pins.map((pin, index) => (
@@ -437,14 +486,17 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
         ) : (
           <Text style={styles.cardText}>{t('carte.personne')}</Text>
         )}
-        {/* Planche 10 : la distance en grand, qui roule quand elle change, et le fil entre vous deux. */}
-        {hasMap && chosen && me && (
+        {/* Planche 10 : la distance en grand, qui roule quand elle change, et le signe à lui faire. */}
+        {hasMap && chosen && me && between && (
           <View style={styles.thread}>
             <View style={styles.threadHead}>
-              <RollingText text={formatDistance(distanceKm(me, chosen.location), t('position.virgule'))} style={styles.threadKm} />
+              <RollingText text={between.km} style={styles.threadKm} />
               <Text style={styles.cardText}>{t('carte.entreVous')}</Text>
             </View>
-            <DistanceThread color={ink.ink} />
+            <Pressable onPress={ping} accessibilityRole="button" accessibilityHint={t('carte.signeAide')} style={({ pressed }) => [styles.signe, pressed && styles.pressed]}>
+              <Hand size={17} color={ink.ink} strokeWidth={1.9} />
+              <Text style={styles.signeLabel}>{pingState === 'sent' ? t('carte.signeEnvoye') : pingState === 'away' ? t('carte.signeLoin') : t('carte.faireSigne')}</Text>
+            </Pressable>
           </View>
         )}
         {hasMap && (!france || franceProgress !== null) && (
@@ -485,6 +537,10 @@ const useStyles = createStyles((colors) => {
   thread: { marginTop: 10 },
   threadHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   threadKm: { fontSize: 26, fontWeight: '700', color: p.ink, fontVariant: ['tabular-nums'], lineHeight: 30 },
+  signe: { marginTop: 10, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, height: 38, paddingHorizontal: 16, borderRadius: 19, borderWidth: 1, borderColor: p.ended },
+  signeLabel: { fontSize: 14, fontWeight: '600', color: p.ink },
+  kmPill: { paddingHorizontal: 12, height: 30, borderRadius: 15, justifyContent: 'center', backgroundColor: p.signature, boxShadow: '0px 4px 12px rgba(0,0,0,0.25)' },
+  kmText: { fontSize: 14, fontWeight: '800', color: p.map.background, fontVariant: ['tabular-nums'] },
   screen: { flex: 1, backgroundColor: p.map.background },
   blank: { backgroundColor: p.map.background },
   header: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },

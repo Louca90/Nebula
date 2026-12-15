@@ -117,6 +117,7 @@ export const fixed = {
   editorTextColors: ['#FFFFFF', '#000000', '#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#00C7BE', '#007AFF', '#AF52DE', '#FF2D92'],
   // Cœur du double appui.
   heart: '#FF6B8A',
+  heartSoft: 'rgba(255, 107, 138, 0.16)',
   // Le voile sombre derrière un menu de geste (roue des humeurs).
   scrim: 'rgba(0, 0, 0, 0.55)',
   // Le vinyle de la ligne Musique : disque noir, sillons à peine visibles, pochette vide lilas foncé.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { findNodeHandle, Pressable, StyleSheet, View } from 'react-native';
-import Reanimated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, type SharedValue } from 'react-native-reanimated';
+import { findNodeHandle, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Reanimated, { useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSequence, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Circle, G, Path } from 'react-native-svg';
@@ -100,17 +100,16 @@ function TabButton({ tab, label, active, onPress }: { tab: Tab; label: string; a
   // entrée à chaque sélection et restent entières au repos.
   const open = useSharedValue(active ? 1 : 0);
   const play = useSharedValue(1);
-  const pop = useSharedValue(1);
-  const first = useRef(true);
+  const pop = useSharedValue(active ? POP_SCALE : 1);
 
   useEffect(() => {
     open.set(timing(active ? 1 : 0, DURATION.mascot));
     if (active) {
       play.set(0);
       play.set(timing(1, DURATION.mascot));
-      if (!first.current) pop.set(withSequence(spring(POP_SCALE, 'vif'), spring(1, 'rebond')));
     }
-    first.current = false;
+    // L'icône de l'onglet ouvert reste grossie de 12 % (Rebond) ; les autres reviennent à leur taille.
+    pop.set(spring(active ? POP_SCALE : 1, active ? 'rebond' : 'doux'));
   }, [active, open, play, pop]);
   const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
 
@@ -119,6 +118,7 @@ function TabButton({ tab, label, active, onPress }: { tab: Tab; label: string; a
     if (active) {
       play.set(0);
       play.set(timing(1, DURATION.mascot));
+      pop.set(withSequence(spring(POP_SCALE + 0.1, 'vif'), spring(POP_SCALE, 'rebond')));
       emitTabReselect(tab);
     } else onPress();
   };
@@ -134,7 +134,20 @@ function TabButton({ tab, label, active, onPress }: { tab: Tab; label: string; a
 }
 
 // La pilule flottante : le contenu passe dessous, flouté en direct. Elle reste au-dessus de la barre d'Android.
-export function BottomBar({ active, onChange, blurTarget }: { active: Tab; onChange: (tab: Tab) => void; blurTarget?: BlurTarget }) {
+// drag : le décalage des pages pendant un glissé entre onglets (App.tsx) ; la pastille le suit au pixel.
+export function BottomBar({ active, onChange, blurTarget, drag }: { active: Tab; onChange: (tab: Tab) => void; blurTarget?: BlurTarget; drag?: SharedValue<number> }) {
+  const { width: screenWidth } = useWindowDimensions();
+  const still = useSharedValue(0);
+  const pageDrag = drag ?? still;
+  // Arrivée par glissé : la pastille est déjà sur le nouvel onglet ; shift retire le glissé tant que les
+  // pages n'ont pas fini de se recaler (sinon elle irait un cran trop loin deux images durant).
+  const shift = useSharedValue(0);
+  useAnimatedReaction(
+    () => pageDrag.get(),
+    (value) => {
+      if (value === 0 && shift.get() !== 0) shift.set(0);
+    },
+  );
   const styles = useStyles();
   const bottom = useNavigationBarHeight();
   const activeIndex = Math.max(0, TABS.findIndex(({ tab }) => tab === active));
@@ -147,9 +160,16 @@ export function BottomBar({ active, onChange, blurTarget }: { active: Tab; onCha
   useEffect(() => {
     const forward = activeIndex > previous.current;
     previous.current = activeIndex;
+    const dragged = -pageDrag.get() / screenWidth;
+    if (Math.abs(dragged) > 0.5) {
+      shift.set(dragged);
+      leftEdge.set(activeIndex);
+      rightEdge.set(activeIndex);
+      return;
+    }
     leftEdge.set(timing(activeIndex, forward ? SLIDE_MS : LEAD_MS));
     rightEdge.set(timing(activeIndex, forward ? LEAD_MS : SLIDE_MS));
-  }, [activeIndex, leftEdge, rightEdge]);
+  }, [activeIndex, leftEdge, rightEdge, pageDrag, screenWidth, shift]);
 
   // Glisser le doigt le long de la barre : la pastille le suit, un cran à chaque onglet passé, et le
   // lâcher choisit l'onglet le plus proche.
@@ -194,8 +214,15 @@ export function BottomBar({ active, onChange, blurTarget }: { active: Tab; onCha
   });
 
   const slide = useAnimatedStyle(() => {
-    const left = Math.min(leftEdge.get(), rightEdge.get());
-    const right = Math.max(leftEdge.get(), rightEdge.get());
+    // Glissé des pages : vers la droite (onglet suivant), le bord droit suit le doigt et le gauche traîne
+    // (au carré) ; à l'inverse vers la gauche. La goutte s'étire puis se resserre en arrivant.
+    const d = Math.max(-1, Math.min(1, -pageDrag.get() / screenWidth - shift.get()));
+    const lead = d;
+    const trail = Math.sign(d) * d * d;
+    const l0 = Math.min(leftEdge.get(), rightEdge.get()) + (d > 0 ? trail : lead);
+    const r0 = Math.max(leftEdge.get(), rightEdge.get()) + (d > 0 ? lead : trail);
+    const left = Math.max(0, Math.min(last, l0));
+    const right = Math.max(left, Math.min(last, r0));
     return { width: SLOT_WIDTH + (right - left) * SLIDE_STEP, transform: [{ translateX: left * SLIDE_STEP }] };
   });
 

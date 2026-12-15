@@ -39,6 +39,7 @@ import { CycleScreen } from './src/screens/CycleScreen';
 import { rescheduleCycleNotifications } from './src/couple/cycleNotifications';
 import { resumeMapDownloads } from './src/map/offlineMap';
 import { DatesScreen } from './src/screens/DatesScreen';
+import { MusicScreen } from './src/screens/MusicScreen';
 import { MediaScreen } from './src/screens/MediaScreen';
 import { OnboardingScreen, OnboardingStep } from './src/onboarding/OnboardingScreen';
 import { checkAllPermissions } from './src/onboarding/permissions';
@@ -74,7 +75,8 @@ import { t } from './src/i18n';
 type Route =
   | { name: 'home' }
   // to : ouvert depuis une conversation, la photo part directement à ce contact.
-  | { name: 'camera'; to?: string }
+  // from : la page qui l'a ouverte (retour), la conversation par défaut.
+  | { name: 'camera'; to?: string; from?: 'home' | 'chat' }
   | { name: 'profile' }
   | { name: 'diagnostic' }
   | { name: 'storage' }
@@ -88,6 +90,7 @@ type Route =
   // Nébula : Pense à toi (et pouce contre pouce), puis Nos dates.
   | { name: 'pense'; publicKey: string }
   | { name: 'dates' }
+  | { name: 'music' }
   // Nébula : le suivi du cycle (carte de l'onglet Nous).
   | { name: 'cycle' }
   // Nébula : les médias échangés (planche « Médias et visionneuse »).
@@ -475,7 +478,7 @@ function App() {
     if (current.name === 'servers') return { name: 'settingsPage', page: 'privacy' };
     if (current.name === 'diagnostic') return { name: 'settingsPage', page: 'updates' };
     if (current.name === 'storage' || current.name === 'settings' || current.name === 'settingsPage') return { name: 'profile' };
-    if (current.name === 'camera' && current.to) return { name: 'chat', publicKey: current.to };
+    if (current.name === 'camera' && current.to && current.from !== 'home') return { name: 'chat', publicKey: current.to };
     // Nébula : plus de page « Personnaliser » ; les notifications d'une conversation y reviennent directement.
     if (current.name === 'notifications') return { name: 'chat', publicKey: current.publicKey };
     if (current.name === 'contact' && isSaved(current.publicKey)) return { name: 'chat', publicKey: current.publicKey };
@@ -904,6 +907,9 @@ function App() {
     if (current.name === 'cycle') {
       return <CycleScreen partner={contacts.find((contact) => !contact.pending) ?? null} onBack={() => setRoute(parentOf(current) ?? { name: 'home' })} />;
     }
+    if (current.name === 'music') {
+      return <MusicScreen partner={contacts.find((contact) => !contact.pending) ?? null} onBack={() => setRoute(parentOf(current) ?? { name: 'home' })} />;
+    }
     if (current.name === 'dates') {
       return <DatesScreen partner={contacts.find((contact) => !contact.pending) ?? null} onBack={() => setRoute(parentOf(current) ?? { name: 'home' })} />;
     }
@@ -922,9 +928,10 @@ function App() {
         onPense={(contact) => setRoute({ name: 'pense', publicKey: contact.publicKey })}
         onDates={() => setRoute({ name: 'dates' })}
         onCycle={() => setRoute({ name: 'cycle' })}
+        onMusic={() => setRoute({ name: 'music' })}
         onMap={(contact) => setRoute({ name: 'map', focus: contact.publicKey })}
         onShareLocation={(contact, seconds) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: seconds ? `location:${seconds}` : 'location' })}
-        onCamera={(contact) => setRoute({ name: 'camera', to: contact.publicKey })}
+        onCamera={(contact) => setRoute({ name: 'camera', to: contact.publicKey, from: 'home' })}
       />
     );
   };
@@ -1107,7 +1114,7 @@ function App() {
         />
       )}
       {identity && !error && !filming && TAB_ROUTES.includes(route.name) && (
-        <BottomBar blurTarget={pagesRef} active={route.name as Tab} onChange={(tab) => {
+        <BottomBar blurTarget={pagesRef} drag={tabDrag} active={route.name as Tab} onChange={(tab) => {
             barArrival.current = tab;
             setRoute(tab === 'map' ? { name: 'map', focus: null } : ({ name: tab } as Route));
           }}

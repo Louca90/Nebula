@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { DURATION, EASE, timing } from '../../../motion';
-import { Phone, Search, Timer, Video } from 'lucide-react-native';
-import { DotsIcon } from '../../../components/AnimatedIcons';
+import { Timer } from 'lucide-react-native';
+import { DotsIcon, PhoneIcon } from '../../../components/AnimatedIcons';
 
 import { getContactProfile } from '../../../chat/database';
 import { Pear } from '../../../components/Pear';
@@ -22,8 +22,9 @@ type Props = {
   name: string;
   onBack: () => void;
   onInfo: () => void;
-  onSearch: () => void;
-  // Le bouton « 3 points » ouvre le menu de la conversation.
+  // L'icône d'appel ouvre son menu (vocal ou vidéo).
+  onCall: () => void;
+  // Le bouton « 3 points » ouvre le menu de la conversation (la recherche y est).
   onMenu: () => void;
   // Minuteur des messages éphémères (secondes), null si le mode est coupé. Un appui ouvre son réglage.
   ephemeral: number | null;
@@ -44,11 +45,12 @@ function OnlineDot({ online }: { online: boolean }) {
   return <Reanimated.View pointerEvents="none" style={[styles.dot, style]} />;
 }
 
-export function ChatHeader({ contactKey, name, onBack, onInfo, onSearch, onMenu, ephemeral, onEphemeral, dimmed, onUndim }: Props) {
+export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, onMenu, ephemeral, onEphemeral, dimmed, onUndim }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const photo = getContactProfile(contactKey).photo_uri;
   const [dots, setDots] = useState(0);
+  const [ring, setRing] = useState(0);
   const { route, status } = chat.getLink(contactKey);
   const notes = isSelf(contactKey);
   // Mode éphémère : un fin liseré sous l'en-tête, qui apparaît et disparaît en fondu.
@@ -108,18 +110,16 @@ export function ChatHeader({ contactKey, name, onBack, onInfo, onSearch, onMenu,
         action={
           <View style={styles.headerActions}>
             {!notes && (
-              <>
-                <IconButton onPress={() => chat.startCall(contactKey, false)} label={t('appel.appelerAudio')}>
-                  <Phone size={21} color={colors.text} strokeWidth={1.75} />
-                </IconButton>
-                <IconButton onPress={() => chat.startCall(contactKey, true)} label={t('appel.appelerVideo')}>
-                  <Video size={23} color={colors.text} strokeWidth={1.75} />
-                </IconButton>
-              </>
+              <IconButton
+                onPress={() => {
+                  setRing((count) => count + 1);
+                  onCall();
+                }}
+                label={t('nous.appeler')}
+              >
+                <PhoneIcon size={22} color={colors.text} play={ring} />
+              </IconButton>
             )}
-            <IconButton onPress={onSearch} label={t('recherche.dansConversation')}>
-              <Search size={22} color={colors.text} strokeWidth={1.75} />
-            </IconButton>
             {!notes && (
               <IconButton
                 onPress={() => {

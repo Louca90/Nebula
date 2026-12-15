@@ -52,6 +52,8 @@ import { answerMusicAsk } from './music';
 import { dropIncomingFile, receiveFileOffer, setProgress, streamFile } from './transfers';
 import { AFTER_ACTIVITY_MS, WIRE_CHUNK_BYTES, asPayload, isCount, isSupportedVersion, UPDATE_REQUIRED, MAX_PROFILE_NAME_LENGTH, MAX_REACTION_LENGTH, MAX_SAVED_ID_LENGTH, MAX_TEXT_LENGTH, Payload } from './types';
 import { log } from '../../log';
+import * as Haptics from 'expo-haptics';
+import { receivedPing } from '../../map/ping';
 import { getDisplayName } from '../displayName';
 
 // L'état n'est enregistré que si le message est authentique : un message forgé ne change rien.
@@ -392,6 +394,13 @@ export function receive(core: ChatCore, contact: string, received: unknown) {
     receiveTyping(core, contact, data.state);
   } else if (data.type === 'thumb') {
     receiveThumb(core, contact, data.state === 'down');
+  } else if (data.type === 'ping') {
+    // Le signe de la carte : deux vibrations, et les ondes sur sa position (voir map/ping.ts).
+    receivedPing(contact);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
+      .then(() => new Promise((resolve) => setTimeout(resolve, 140)))
+      .then(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy))
+      .catch((e) => log.warn('ping', e));
   } else if (data.type === 'token' && typeof data.token === 'string' && data.token.length <= 4096) {
     setContactToken(contact, data.token);
   } else if (data.type === 'repair') {

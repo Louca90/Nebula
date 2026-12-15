@@ -1,6 +1,6 @@
 import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, Linking, PermissionsAndroid, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Reanimated, { FadeIn, FadeInRight, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Image, PermissionsAndroid, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Reanimated, { interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
@@ -16,7 +16,7 @@ import { MoodIcon } from '../components/MoodIcon';
 import { MoodWheel } from '../components/gestures/MoodWheel';
 import { usePressScale } from '../components/gestures/press';
 import { RollingText } from '../components/gestures/RollingText';
-import { CoverPile } from '../components/gestures/CoverPile';
+import { VinylCover } from '../components/gestures/Vinyl';
 import { clampCenter, wheelIndex } from '../couple/moodWheel';
 import { PositionRail } from '../components/gestures/PositionRail';
 import { QuickReplies } from '../components/gestures/QuickReplies';
@@ -25,8 +25,8 @@ import { arcIndex, arcOffsets } from '../components/gestures/arc';
 import { LIKE } from './chat/constants';
 import { openFrom } from '../navigation/pageOrigin';
 import { railStop } from '../components/gestures/rail';
-import { Camera, ChevronRight, Reply, Droplet, EyeOff, Heart, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
-import { connectSpotify, isListeningNow, spotifyAvailable, type Track, useMusic, useSpotifyConnected } from '../music/spotify';
+import { Camera, ChevronRight, Reply, Droplet, EyeOff, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
+import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
 import { Equalizer } from '../components/Equalizer';
 import { Sheet } from '../components/Sheet';
 import { haptics } from '../haptics';
@@ -64,6 +64,7 @@ type Props = {
   onPense: (contact: Contact) => void;
   onDates: () => void;
   onCycle: () => void;
+  onMusic: () => void;
   onMap: (contact: Contact) => void;
   // seconds : durée choisie sur le rail (appui long) ; sans, la feuille de choix s'ouvre.
   onShareLocation: (contact: Contact, seconds?: number) => void;
@@ -72,6 +73,7 @@ type Props = {
   onRequests: () => void;
 };
 
+const REFRESH_MS = 900;
 const AVATAR = 72;
 const CARD_REPLY = 96;
 const CARD_AWAY = 480;
@@ -165,7 +167,7 @@ function PairInvite({ pending, request, onPair, onRequests }: { pending: boolean
   );
 }
 
-export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, onDates, onCycle, onMap, onShareLocation, onCamera, onPair, onRequests }: Props) {
+export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, onDates, onCycle, onMusic, onMap, onShareLocation, onCamera, onPair, onRequests }: Props) {
   const styles = useStyles();
   const colors = useColors();
   const { top } = useInsets();
@@ -587,7 +589,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
               icon={<Navigation size={18} color={fixed.lilac} strokeWidth={1.8} />}
             />
           )}
-          {spotifyAvailable() && <MusicRow name={name} onHeart={(track) => chat.send(key, t('musique.coeurTexte', { titre: track.title, artiste: track.artist }))} />}
+          {spotifyAvailable() && <MusicRow name={name} onOpen={onMusic} />}
           <TodayRow
             label={t('nous.prochaineFois')}
             detail={nextDate ? new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(nextDate) : t('nous.ajouterDate')}
@@ -720,117 +722,50 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
 
 // Nébula : ce que l'autre écoute sur Spotify, en ce moment ou en dernier. Un appui ouvre le morceau ;
 // pas encore connecté ici, il propose de connecter son compte.
-function MusicRow({ name, onHeart }: { name: string; onHeart: (track: Track) => void }) {
+function MusicRow({ name, onOpen }: { name: string; onOpen: () => void }) {
   const styles = useStyles();
   const colors = useColors();
-  const { theirs, history } = useMusic();
+  const { theirs } = useMusic();
   const connected = useSpotifyConnected();
   const [now, setNow] = useState(Date.now);
-  const [index, setIndex] = useState(0);
-  const [menu, setMenu] = useState(false);
+  const ref = useRef<ViewRef>(null);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  // Un nouveau morceau reçu : la pile revient sur lui.
-  useEffect(() => setIndex(0), [theirs?.title, theirs?.artist]);
-  useEffect(() => {
-    if (!menu) return;
-    const timer = setTimeout(() => setMenu(false), MENU_MS);
-    return () => clearTimeout(timer);
-  }, [menu]);
-  const tracks = history?.length ? history : theirs ? [theirs] : [];
-  const shown = tracks[index % Math.max(1, tracks.length)] ?? theirs;
-  const live = index === 0 && isListeningNow(theirs, now);
+  const live = isListeningNow(theirs, now);
   const musicPress = usePressScale(0.97);
   const detail = connected ? t('musique.rien', { nom: name }) : t('musique.connecter');
-  const openTrack = (track: Track | null | undefined) => {
+  // Un appui ouvre « Ce qu'elle écoute » (planche 11), depuis la ligne ; pas encore connecté : la connexion.
+  const onPress = () => {
     if (!connected) connectSpotify().catch((e) => log.warn('spotify', e));
-    else if (track?.url) Linking.openURL(track.url).catch((e) => log.warn('spotify', e));
+    else openFrom(ref.current, onOpen);
   };
-  // La carte de lecture : la pile de pochettes, titre en gras blanc, artiste dessous ; derrière, la
-  // pochette floutée teinte la ligne de ses couleurs.
-  if (shown) {
-    const first = index === 0;
-    const label = `${live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })} · ${live ? t('musique.maintenant') : relativeTime(shown.at, now)}`;
+  // La carte de lecture : grande pochette, titre en gras blanc, artiste dessous.
+  if (theirs) {
+    const label = `${live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })} · ${live ? t('musique.maintenant') : relativeTime(theirs.at, now)}`;
     return (
-      <View>
-        <Pressable
-          onPress={() => openTrack(shown)}
-          onLongPress={() => {
-            haptics.thud();
-            setMenu(true);
-          }}
-          delayLongPress={350}
-          accessibilityRole="button"
-          accessibilityLabel={`${label}, ${shown.title}, ${shown.artist}`}
-          accessibilityHint={tracks.length > 1 ? t('musique.pileAide') : undefined}
-          style={[styles.row, styles.rowBorder, styles.musicRow]}
-          onPressIn={musicPress.onPressIn}
-          onPressOut={musicPress.onPressOut}
-        >
-          {shown.art && <Image source={{ uri: shown.art }} blurRadius={40} style={styles.musicTint} />}
-          <Reanimated.View style={[styles.rowInner, musicPress.style]}>
-            <CoverPile arts={tracks.map((track) => track.art)} index={index % Math.max(1, tracks.length)} size={64} live={live} onNext={() => setIndex((i) => (i + 1) % Math.max(1, tracks.length))} />
-            <View style={styles.flex}>
-              <Text style={styles.musicLabel} numberOfLines={1}>{label}</Text>
-              <RollingTitle key={`${shown.title}|${shown.artist}`} first={first} title={shown.title} artist={shown.artist} />
-            </View>
-            {live && <Equalizer size={16} />}
-            <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
-          </Reanimated.View>
-        </Pressable>
-        {menu && (
-          <Reanimated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={styles.musicMenu}>
-            <Pressable
-              style={styles.musicChip}
-              accessibilityRole="button"
-              onPress={() => {
-                setMenu(false);
-                openTrack(shown);
-              }}
-            >
-              <Music size={14} color={fixed.lilac} strokeWidth={2} />
-              <Text style={styles.musicChipLabel}>{t('musique.ouvrirSpotify')}</Text>
-            </Pressable>
-            <Pressable
-              style={styles.musicChip}
-              accessibilityRole="button"
-              onPress={() => {
-                haptics.thud();
-                setMenu(false);
-                onHeart(shown);
-              }}
-            >
-              <Heart size={14} color={fixed.heart} fill={fixed.heart} strokeWidth={1.5} />
-              <Text style={styles.musicChipLabel}>{t('musique.envoyerCoeur')}</Text>
-            </Pressable>
-          </Reanimated.View>
-        )}
-      </View>
+      <Pressable ref={ref} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={[styles.row, styles.rowBorder, styles.musicRow]} onPressIn={musicPress.onPressIn} onPressOut={musicPress.onPressOut}>
+        <Reanimated.View style={[styles.rowInner, musicPress.style]}>
+          <VinylCover art={theirs.art} size={64} live={live} />
+          <View style={styles.flex}>
+            <Text style={styles.musicLabel} numberOfLines={1}>{label}</Text>
+            <Text style={styles.musicTitle} numberOfLines={1}>{theirs.title}</Text>
+            <Text style={styles.rowDetail} numberOfLines={1}>{theirs.artist}</Text>
+          </View>
+          {live && <Equalizer size={16} />}
+          <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
+        </Reanimated.View>
+      </Pressable>
     );
   }
   return (
     <TodayRow
       label={t('musique.titre')}
       detail={detail}
-      onPress={() => openTrack(null)}
+      onPress={connected ? onOpen : onPress}
       icon={<Music size={18} color={fixed.lilac} strokeWidth={1.8} />}
     />
-  );
-}
-
-const MENU_MS = 4000;
-const REFRESH_MS = 900;
-
-// Le titre change avec la pochette : il glisse un peu en entrant (sauf le morceau en cours, déjà là).
-function RollingTitle({ first, title, artist }: { first: boolean; title: string; artist: string }) {
-  const styles = useStyles();
-  return (
-    <Reanimated.View entering={first ? undefined : FadeInRight.duration(200)}>
-      <Text style={styles.musicTitle} numberOfLines={1}>{title}</Text>
-      <Text style={styles.rowDetail} numberOfLines={1}>{artist}</Text>
-    </Reanimated.View>
   );
 }
 
@@ -851,34 +786,6 @@ const useStyles = createStyles((colors) => ({
   },
   musicRow: {
     paddingVertical: 12,
-    overflow: 'hidden',
-  },
-  musicTint: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    opacity: 0.28,
-  },
-  musicMenu: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 8,
-  },
-  musicChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 34,
-    paddingHorizontal: 14,
-    borderRadius: 17,
-    backgroundColor: fixed.cardSolid,
-  },
-  musicChipLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: fixed.white,
   },
   musicLabel: {
     fontSize: 12,

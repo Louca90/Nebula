@@ -12,7 +12,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { haptics } from '../../haptics';
 import * as Sharing from 'expo-sharing';
-import { Bell, Copy, Download, Forward, Images, Pencil, Pin, PinOff, Reply, Search, Send, Timer, Trash2, UserRound } from 'lucide-react-native';
+import { Bell, Copy, Download, Forward, Images, Pencil, Phone, Pin, PinOff, Reply, Search, Send, Timer, Trash2, UserRound, Video } from 'lucide-react-native';
 
 import { deleteMessages, getContactProfile, getLastMessage, getContactRows, getConversationSettings, getMutedKinds, getDraft, getMessagePosition, getMessages, getMessageTimeAt, getNewerMessageTime, getPeerState, getPinnedMessages, isBlocked, Message, setDraft as saveDraft } from '../../chat/database';
 import { formatSize, MAX_FILE_BYTES } from '../../chat/files';
@@ -30,7 +30,8 @@ import { bubblePalette, createStyles, fixed, motion, radius, spacing, useColors 
 import { ChatHeader } from './components/ChatHeader';
 import { ChatSearch } from './components/ChatSearch';
 import { ChatMenu, ChatMenuItem } from './components/ChatMenu';
-import { BellIcon, CopyIcon, PinIcon, TrashIcon } from '../../components/AnimatedIcons';
+
+import { BellIcon, CopyIcon, PhoneIcon, PinIcon, SearchIcon, TrashIcon, VideoIcon } from '../../components/AnimatedIcons';
 import { LocationSheet, ShareChoice } from './components/LocationSheet';
 import { DraftPreviewCard } from './components/LinkPreview';
 import { PreparingCard } from './components/PreparingCard';
@@ -60,6 +61,10 @@ import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { useChatStyles } from './styles';
 import { Action, Palettes, Rect, ViewRef } from './types';
 import { dateLocale, t } from '../../i18n';
+
+// Le menu d'appel sort de l'icône téléphone, juste à gauche des « 3 points » (24 + écart de 16).
+const CALL_MENU_RIGHT = 16 + 24 + 16 - 10;
+const CALL_MENU_WIDTH = 220;
 
 type Props = {
   contactKey: string;
@@ -109,6 +114,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const [scheduling, setScheduling] = useState(false);
   const [searching, setSearching] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [callMenuOpen, setCallMenuOpen] = useState(false);
   const [stickersOpen, setStickersOpen] = useState(false);
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const [selection, setSelection] = useState<{ message: Message; rect: Rect; origin: { y: number; height: number }; clip: { top: number; bottom: number }; position: GroupPosition; keepOriginal: boolean } | null>(null);
@@ -636,9 +642,14 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   // Le menu « 3 points » de Nébula : rien que l'utile à deux (le fond se choisit dans le Profil, la position
   // dans l'onglet Carte, et on ne bloque pas la personne avec qui on est lié). Vider, à part, en rouge.
   const mutedKinds = getMutedKinds(contactKey).length;
+  // L'icône d'appel de l'en-tête : un seul bouton, et son menu propose vocal ou vidéo.
+  const callItems: ChatMenuItem[] = [
+    { icon: Phone, animated: PhoneIcon, label: t('appel.appelerAudio'), onPress: () => chat.startCall(contactKey, false) },
+    { icon: Video, animated: VideoIcon, label: t('appel.appelerVideo'), onPress: () => chat.startCall(contactKey, true) },
+  ];
   const menuItems: ChatMenuItem[] = [
     { icon: UserRound, label: t('menu.voirProfil'), onPress: onInfo },
-    { icon: Search, label: t('recherche.dansConversation'), onPress: () => setSearching(true) },
+    { icon: Search, animated: SearchIcon, label: t('recherche.dansConversation'), onPress: () => setSearching(true) },
     { icon: Timer, label: t('contact.ephemeres'), value: ephemeral ? ephemeralLabel(ephemeral, true) : t('menu.non'), onPress: chooseEphemeral },
     { icon: Bell, animated: BellIcon, label: t('contact.notifications'), value: mutedKinds === 0 ? t('menu.toutes') : mutedKinds >= 5 ? t('menu.coupees') : t('menu.certaines'), onPress: onNotifications },
     { icon: Images, label: t('menu.medias'), onPress: onMedia },
@@ -669,7 +680,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
       <BlurTargetView ref={blurTarget} style={styles.flex}>
         {/* Nébula : sans photo de fond, le fond à grain choisi dans le Profil ; Soie en mode éphémère. */}
         {wallpaper ? <Image source={{ uri: wallpaper }} style={styles.wallpaper} resizeMode="cover" /> : <Backdrop kind={ephemeral ? 'soie' : chatBackdrop} />}
-        <ChatHeader contactKey={contactKey} name={name} onBack={onBack} onInfo={onInfo} onSearch={() => setSearching(true)} onMenu={() => setMenuOpen(true)} ephemeral={ephemeral} onEphemeral={chooseEphemeral} dimmed={attachOpen} onUndim={() => setAttachOpen(false)} />
+        <ChatHeader contactKey={contactKey} name={name} onBack={onBack} onInfo={onInfo} onCall={() => setCallMenuOpen(true)} onMenu={() => setMenuOpen(true)} ephemeral={ephemeral} onEphemeral={chooseEphemeral} dimmed={attachOpen} onUndim={() => setAttachOpen(false)} />
         <Reanimated.View style={[styles.flex, keyboardPad]}>
           {composerTop !== null && <ComposerShade top={composerTop} />}
           <View ref={listArea} collapsable={false} style={styles.flex} onLayout={(event) => setComposerTop(event.nativeEvent.layout.y + event.nativeEvent.layout.height)}>
@@ -912,6 +923,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
       )}
       {locationOpen && <LocationSheet name={name} onShare={startSharing} onClose={() => setLocationOpen(false)} />}
       {menuOpen && <ChatMenu items={menuItems} onClose={() => setMenuOpen(false)} />}
+      {callMenuOpen && <ChatMenu items={callItems} onClose={() => setCallMenuOpen(false)} right={CALL_MENU_RIGHT} width={CALL_MENU_WIDTH} />}
       {searching && <ChatSearch contactKey={contactKey} name={name} onClose={() => setSearching(false)} onPick={(id) => jumpTo(id)} />}
       {galleryOpen && <MediaPicker onPick={sendFromGallery} onClose={() => setGalleryOpen(false)} allowOnce={!isSelf(contactKey)} initialOnce={galleryOpen === 'once'} />}
     </Screen>

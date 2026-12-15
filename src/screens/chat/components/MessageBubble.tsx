@@ -11,6 +11,8 @@ import { AlbumGrid, albumHeight } from './AlbumGrid';
 import { FileContent } from './FileContent';
 import { LinkPreviewCard } from './LinkPreview';
 import { LocationContent } from './LocationContent';
+import { MusicContent } from './MusicContent';
+import { parseMusicText } from '../../../music/share';
 import { parseMeta } from '../../../chat/meta';
 import { FittedText, TextFit } from './FittedText';
 import { MessageMeta } from './MessageMeta';
@@ -21,8 +23,6 @@ import { SystemRow } from './SystemRow';
 import { VoiceContent } from './VoiceContent';
 import { LIKE, LONG_PRESS_MS, MEDIA_WIDTH, SWIPE_REPLY, SWIPE_START, TEXT_LINE_HEIGHT } from '../constants';
 
-// Largeur de l'icône de réponse (18) et de son souffle, pour la poser juste avant la ligne qui glisse.
-const SWIPE_ICON = 26;
 import { emojiOnly, isArrivingCover, isBareMedia, isMediaDeleted } from '../format';
 import { LikeBurst, useReactionAppear } from '../../../components/LikeAnimation';
 import { useDoubleTap } from '../hooks/useDoubleTap';
@@ -33,6 +33,9 @@ import { useChatStyles } from '../styles';
 import { Palettes, Rect, ViewRef } from '../types';
 import { takeSendOrigin } from '../sendOrigin';
 import { dragEnd, dragMove } from '../selectionDrag';
+
+// Largeur de l'icône de réponse (18) et de son souffle, pour la poser juste avant la ligne qui glisse.
+const SWIPE_ICON = 26;
 
 // Sans bulle, l'heure et les coches sont posées sur le fond : sur une image, elles gardent leur propre pastille sombre.
 
@@ -162,6 +165,7 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
   // Un album montre les réactions de tous ses médias.
   const reactions = (album ? album.members : [message]).flatMap((member) => [member.their_reaction, member.my_reaction]).filter(Boolean);
   const linkPreview = message.kind === 'text' && message.meta ? parseMeta(message.meta).preview : undefined;
+  const musicShare = message.kind === 'text' && !fit ? parseMusicText(message.text) : null;
   const scale = useSharedValue(1);
   const pop = useSharedValue(shownIds.has(message.id) ? 1 : 0);
   // Écart entre le champ de saisie et la place finale de la bulle (envoi), 0 sinon.
@@ -318,6 +322,8 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
             <AlbumGrid members={album.members} viewingId={viewingId} onOpen={(member, rect) => onOpenFile?.(member, rect)} onLongPress={selectMember} onPrepare={onPrepareFile} onLike={likeMedia} />
           ) : emojis > 0 ? (
             <Text style={{ fontSize: EMOJI_SIZES[emojis], lineHeight: EMOJI_SIZES[emojis] * 1.2 }}>{message.text.trim()}</Text>
+          ) : musicShare ? (
+            <MusicContent message={message} share={musicShare} name={name} palette={palette} onLongPress={select} />
           ) : message.kind === 'text' ? (
             <>
               <FittedText text={message.text} style={[styles.text, { color: palette.text }]} background={palette.background} fit={fit} />

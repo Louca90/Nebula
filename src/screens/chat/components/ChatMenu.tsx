@@ -1,11 +1,11 @@
 import { ComponentType, Fragment } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Reanimated, { ReduceMotion, withDelay, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
+import Reanimated, { ReduceMotion, withDelay, withSpring, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 
 import { useInsets } from '../../../components/ui';
 import type { AnimatedIconProps } from '../../../components/AnimatedIcons';
 import { t } from '../../../i18n';
-import { DURATION, EASE, exitFade } from '../../../motion';
+import { DURATION, EASE, exitFade, SPRING } from '../../../motion';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
 import { createStyles, spacing, useColors } from '../../../theme';
 
@@ -33,21 +33,26 @@ function config(duration: number) {
   return { duration, easing: EASE, reduceMotion: ReduceMotion.System };
 }
 
-// Le menu grandit depuis le bouton « 3 points » (coin en haut à droite) : fondu et échelle 0,9 → 1.
+// Le menu sort du bouton comme une goutte : petit et rond sous l'icône, il s'étire vers le bas puis en
+// largeur (ressort doux), et ses lignes tombent l'une après l'autre.
 const menuIn: EntryExitAnimationFunction = () => {
   'worklet';
+  const soft = { ...SPRING.doux, mass: 1, reduceMotion: ReduceMotion.System };
   return {
-    initialValues: { opacity: 0, transform: [{ scale: 0.9 }] },
-    animations: { opacity: withTiming(1, config(OPEN_MS)), transform: [{ scale: withTiming(1, config(OPEN_MS)) }] },
+    initialValues: { opacity: 0, transform: [{ scaleX: 0.18 }, { scaleY: 0.08 }] },
+    animations: {
+      opacity: withTiming(1, config(120)),
+      transform: [{ scaleX: withDelay(40, withSpring(1, soft)) }, { scaleY: withSpring(1, soft) }],
+    },
   };
 };
 
-// Les lignes descendent de 6 points l'une après l'autre.
+// Les lignes tombent de 10 points, un peu plus petites, l'une après l'autre.
 function itemIn(index: number): EntryExitAnimationFunction {
   return () => {
     'worklet';
-    const run = (value: number) => withDelay(40 + index * ITEM_STEP, withTiming(value, config(OPEN_MS)));
-    return { initialValues: { opacity: 0, transform: [{ translateY: -6 }] }, animations: { opacity: run(1), transform: [{ translateY: run(0) }] } };
+    const run = (value: number) => withDelay(70 + index * ITEM_STEP, withTiming(value, config(OPEN_MS)));
+    return { initialValues: { opacity: 0, transform: [{ translateY: -10 }, { scale: 0.96 }] }, animations: { opacity: run(1), transform: [{ translateY: run(0) }, { scale: run(1) }] } };
   };
 }
 
@@ -58,7 +63,8 @@ const scrimIn: EntryExitAnimationFunction = () => {
 
 // Le menu « 3 points » de la conversation : toutes ses actions, sans quitter l'écran. Un appui à côté
 // ou le retour d'Android le referme ; choisir une action le referme d'abord.
-export function ChatMenu({ items, onClose }: { items: ChatMenuItem[]; onClose: () => void }) {
+// right : la distance au bord droit du bouton d'où il sort (le menu d'appel sort de l'icône téléphone).
+export function ChatMenu({ items, onClose, right = spacing.md, width = MENU_WIDTH }: { items: ChatMenuItem[]; onClose: () => void; right?: number; width?: number }) {
   const colors = useColors();
   const styles = useStyles();
   const { top } = useInsets();
@@ -68,7 +74,7 @@ export function ChatMenu({ items, onClose }: { items: ChatMenuItem[]; onClose: (
       <Reanimated.View entering={scrimIn} exiting={exitFade(DURATION.small)} style={[StyleSheet.absoluteFill, styles.scrim]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('commun.fermer')} />
       </Reanimated.View>
-      <Reanimated.View entering={menuIn} exiting={exitFade(DURATION.small)} style={[styles.menu, { top: top + HEADER_HEIGHT }]} accessibilityRole="menu">
+      <Reanimated.View entering={menuIn} exiting={exitFade(DURATION.small)} style={[styles.menu, { top: top + HEADER_HEIGHT, right, width, transformOrigin: `${width - 22}px 0px` }]} accessibilityRole="menu">
         {items.map((item, index) => {
           const color = item.danger ? colors.danger : colors.text;
           const Icon = item.icon;
@@ -106,13 +112,10 @@ const useStyles = createStyles((colors) => ({
   },
   menu: {
     position: 'absolute',
-    right: spacing.md,
-    width: MENU_WIDTH,
     padding: 6,
     borderRadius: 22,
     backgroundColor: colors.elevated,
     boxShadow: `0px 18px 48px ${colors.shadow}`,
-    transformOrigin: `${MENU_WIDTH - 22}px 0px`,
   },
   item: {
     flexDirection: 'row',
