@@ -1,6 +1,7 @@
 import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Reanimated, { useSharedValue } from 'react-native-reanimated';
+import Reanimated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 
@@ -19,7 +20,7 @@ import { VinylCover } from '../components/gestures/Vinyl';
 import { clampCenter, wheelIndex } from '../couple/moodWheel';
 import { PositionRail } from '../components/gestures/PositionRail';
 import { railStop } from '../components/gestures/rail';
-import { Camera, ChevronRight, Droplet, EyeOff, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
+import { Camera, ChevronRight, Reply, Droplet, EyeOff, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
 import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
 import { Equalizer } from '../components/Equalizer';
 import { Sheet } from '../components/Sheet';
@@ -33,7 +34,7 @@ import { Card, GrainButton } from '../components/nebula';
 import { OnlineRing, useRingArrival } from '../components/OnlineRing';
 import { Avatar, useInsets } from '../components/ui';
 import { dateLocale, t } from '../i18n';
-import { enterUp } from '../motion';
+import { enterUp, spring } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { relativeTime } from './home/listFormat';
@@ -50,7 +51,8 @@ import { loadViewerMedia, MediaViewer, Viewing } from './chat/components/MediaVi
 // le compte à rebours et les médias partagés, sur le fond Horizon.
 type Props = {
   contacts: Contact[];
-  onOpenChat: (contact: Contact) => void;
+  // reply : la carte du dernier message a été glissée vers la droite (répondre à son dernier message).
+  onOpenChat: (contact: Contact, reply?: boolean) => void;
   onProfile: (contact: Contact) => void;
   onMedia: (contact: Contact) => void;
   onPense: (contact: Contact) => void;
@@ -65,6 +67,7 @@ type Props = {
 };
 
 const AVATAR = 72;
+const CARD_REPLY = 96;
 // Les trois crans du rail Position : 15 min, 1 h, 8 h (les durées de la feuille de partage).
 const RAIL_SECONDS = LOCATION_DURATIONS.slice(0, 3);
 const RAIL_LABELS = [t('position.min15'), t('position.h1'), t('position.h8')];
@@ -198,6 +201,43 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const wheelUsedAt = useRef(0);
   const pickMoodRef = useRef<(mood: MoodId) => void>(() => {});
   const messagePress = usePressScale(0.97);
+  // Planche 03 : glisser la carte du dernier message vers la droite pour lui répondre. La carte suit
+  // le doigt, une flèche grandit derrière ; passé le seuil, un tic, et au lâcher la conversation
+  // s'ouvre prête à répondre.
+  const cardSwipe = useSharedValue(0);
+  const cardArmed = useSharedValue(false);
+  const replyRef = useRef<() => void>(() => {});
+  const tick = () => haptics.tick();
+  const replyNow = () => replyRef.current();
+  const cardGesture = usePanGesture({
+    activeOffsetX: [-10000, 12],
+    failOffsetY: [-12, 12],
+    onUpdate: (event) => {
+      'worklet';
+      const raw = Math.max(0, event.translationX);
+      const distance = raw <= CARD_REPLY ? raw : CARD_REPLY + (raw - CARD_REPLY) * 0.35;
+      cardSwipe.set(distance);
+      const reached = distance >= CARD_REPLY;
+      if (reached !== cardArmed.get()) {
+        cardArmed.set(reached);
+        if (reached) scheduleOnRN(tick);
+      }
+    },
+    onDeactivate: (event) => {
+      'worklet';
+      if (cardArmed.get() && !event.canceled) scheduleOnRN(replyNow);
+    },
+    onFinalize: () => {
+      'worklet';
+      cardArmed.set(false);
+      cardSwipe.set(spring(0, 'souple'));
+    },
+  });
+  const cardStyle = useAnimatedStyle(() => ({ transform: [{ translateX: cardSwipe.get() }] }));
+  const arrowStyle = useAnimatedStyle(() => {
+    const amount = interpolate(cardSwipe.get(), [12, CARD_REPLY], [0, 1], 'clamp');
+    return { opacity: amount, transform: [{ scale: 0.4 + 0.6 * amount }] };
+  });
   const wheelGesture = usePanGesture({
     activateAfterLongPress: 220,
     runOnJS: true,
@@ -337,6 +377,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
     chat.sendMood(key, mood);
   };
   pickMoodRef.current = pickMood;
+  replyRef.current = () => onOpenChat(partner, true);
   shareForRef.current = (seconds) => onShareLocation(partner, seconds);
   const openLocation = () => {
     if (Date.now() - railUsedAt.current > 400) onShareLocation(partner);
@@ -374,7 +415,11 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
         {/* Nébula : la conversation est une barre de message (son dernier message, l'heure, les nouveaux),
             avec un bouton rond qui ouvre la discussion : plus de carte « Conversation ». */}
         <Reanimated.View entering={enterUp(8, 260, 40)}>
-          <Reanimated.View style={messagePress.style}>
+          <Reanimated.View pointerEvents="none" style={[styles.cardReply, arrowStyle]}>
+            <Reply size={20} color={fixed.lilac} strokeWidth={1.8} />
+          </Reanimated.View>
+          <GestureDetector gesture={cardGesture}>
+          <Reanimated.View style={[messagePress.style, cardStyle]}>
           <Pressable onPress={() => onOpenChat(partner)} onPressIn={messagePress.onPressIn} onPressOut={messagePress.onPressOut} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={({ pressed }) => [styles.message, pressed && styles.pressed]}>
             <View style={styles.flex}>
               <Text style={styles.messageText} numberOfLines={1}>
@@ -391,6 +436,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
             </View>
           </Pressable>
           </Reanimated.View>
+          </GestureDetector>
         </Reanimated.View>
 
         {/* Quatre gestes, en ronds comme sur une fiche contact. */}
@@ -694,6 +740,13 @@ const useStyles = createStyles((colors) => ({
     marginTop: 3,
     fontSize: 12,
     color: fixed.mutedLight,
+  },
+  cardReply: {
+    position: 'absolute',
+    left: 24,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
   },
   messageButton: {
     width: 48,

@@ -36,6 +36,7 @@ type Props = { partner: Contact | null; onBack: () => void };
 
 const RING = 132;
 const RING_R = 58;
+const BEAD = 22;
 const CIRCUMFERENCE = 2 * Math.PI * RING_R;
 const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
 const PAIN_LEVELS: PainLevel[] = [0, 1, 2, 3];
@@ -445,6 +446,38 @@ export function CycleScreen({ partner, onBack }: Props) {
   }, [progress, started, fill]);
   const arc = useAnimatedProps(() => ({ strokeDashoffset: CIRCUMFERENCE * (1 - fill.get()) }));
 
+  // Planche 09 : le doigt fait le tour de l'anneau, une bille suit l'angle et le centre montre ce
+  // jour-là et sa phase. Un tic par jour, une vibration plus franche en changeant de phase ; au lâcher,
+  // retour à aujourd'hui.
+  const [scrub, setScrub] = useState<{ angle: number; day: number } | null>(null);
+  const scrubRef = useRef<{ day: number; phase: Phase | null } | null>(null);
+  const scrubInfo = scrub ? dayInfo(scrub.day, data.periods, summary.cycleLength, summary.periodLength, now) : null;
+  const scrubTo = (x: number, y: number) => {
+    if (!info) return;
+    const angle = (Math.atan2(y - RING / 2, x - RING / 2) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
+    const cycleDay = Math.min(summary.cycleLength, Math.floor((angle / (2 * Math.PI)) * summary.cycleLength) + 1);
+    const day = dayStart(today + (cycleDay - info.cycleDay) * DAY_MS + DAY_MS / 2);
+    const phase = dayInfo(day, data.periods, summary.cycleLength, summary.periodLength, now)?.phase ?? null;
+    const previous = scrubRef.current;
+    if (!previous || previous.day !== day) {
+      if (previous && previous.phase !== phase) haptics.action();
+      else haptics.tick();
+    }
+    scrubRef.current = { day, phase };
+    setScrub({ angle, day });
+  };
+  const ringGesture = usePanGesture({
+    enabled: !!info,
+    minDistance: 0,
+    runOnJS: true,
+    onActivate: (event) => scrubTo(event.x, event.y),
+    onUpdate: (event) => scrubTo(event.x, event.y),
+    onFinalize: () => {
+      scrubRef.current = null;
+      setScrub(null);
+    },
+  });
+
   const change = (action: () => void) => {
     action();
     if (partner) chat.shareCycle(partner.publicKey);
@@ -489,7 +522,8 @@ export function CycleScreen({ partner, onBack }: Props) {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Reanimated.View entering={enterUp(10, 300)} style={styles.hero}>
           <View style={styles.heroTop}>
-            <View style={styles.ring}>
+            <GestureDetector gesture={ringGesture}>
+            <View style={styles.ring} collapsable={false}>
               <Svg width={RING} height={RING} viewBox="0 0 132 132" style={styles.ringSvg}>
                 <Circle cx={66} cy={66} r={RING_R} fill="none" stroke={fixed.ringTrack} strokeWidth={8} />
                 <AnimatedCircle
@@ -505,10 +539,19 @@ export function CycleScreen({ partner, onBack }: Props) {
                 />
               </Svg>
               <View style={[StyleSheet.absoluteFill, styles.ringCenter]}>
-                <Text style={styles.ringNumber}>{info ? info.cycleDay : '–'}</Text>
-                <Text style={styles.ringUnit}>{t('cycle.jourDuCycleCourt')}</Text>
+                <Text style={styles.ringNumber}>{scrubInfo ? scrubInfo.cycleDay : info ? info.cycleDay : '–'}</Text>
+                <Text style={[styles.ringUnit, scrubInfo && styles.ringPhase]} numberOfLines={1}>
+                  {scrubInfo ? phaseLabel(scrubInfo.phase) : t('cycle.jourDuCycleCourt')}
+                </Text>
               </View>
+              {scrub && (
+                <View
+                  pointerEvents="none"
+                  style={[styles.bead, { left: RING / 2 + Math.sin(scrub.angle) * RING_R - BEAD / 2, top: RING / 2 - Math.cos(scrub.angle) * RING_R - BEAD / 2 }]}
+                />
+              )}
             </View>
+            </GestureDetector>
             <View style={styles.heroText}>
               <Text style={styles.cap}>{t('cycle.aujourdhui')}</Text>
               <Text style={styles.headline}>{headline}</Text>
@@ -656,6 +699,8 @@ const useStyles = createStyles((colors) => ({
   ringCenter: { alignItems: 'center', justifyContent: 'center' },
   ringNumber: { fontSize: 40, fontWeight: '700', letterSpacing: -1.2, color: colors.text, fontVariant: ['tabular-nums'], lineHeight: 44 },
   ringUnit: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  ringPhase: { color: fixed.lilac, fontWeight: '600', maxWidth: RING - 36 },
+  bead: { position: 'absolute', width: BEAD, height: BEAD, borderRadius: BEAD / 2, backgroundColor: fixed.white, borderWidth: 4, borderColor: fixed.lilac },
   heroText: { flex: 1, gap: 6 },
   cap: { fontSize: 12, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.72, textTransform: 'uppercase' },
   headline: { fontSize: 20, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
