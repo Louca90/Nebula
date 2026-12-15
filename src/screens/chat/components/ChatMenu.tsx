@@ -39,11 +39,10 @@ const menuIn: EntryExitAnimationFunction = () => {
   'worklet';
   const soft = { ...SPRING.doux, mass: 1, reduceMotion: ReduceMotion.System };
   return {
-    initialValues: { opacity: 0, transform: [{ scaleX: 0.18 }, { scaleY: 0.08 }], borderRadius: 40 },
+    initialValues: { opacity: 0, transform: [{ scaleX: 0.18 }, { scaleY: 0.08 }] },
     animations: {
       opacity: withTiming(1, config(120)),
       transform: [{ scaleX: withDelay(40, withSpring(1, soft)) }, { scaleY: withSpring(1, soft) }],
-      borderRadius: withTiming(22, config(OPEN_MS)),
     },
   };
 };
