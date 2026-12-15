@@ -1,0 +1,31 @@
+diff --git a/node_modules/react-native-webrtc/src/RTCDataChannel.ts b/node_modules/react-native-webrtc/src/RTCDataChannel.ts
+index da3af4a..6e8d67d 100644
+--- a/node_modules/react-native-webrtc/src/RTCDataChannel.ts
++++ b/node_modules/react-native-webrtc/src/RTCDataChannel.ts
+@@ -1,4 +1,6 @@
+-import * as base64 from 'base64-js';
++// Nébula : base64 natif (libsodium, JSI) au lieu de base64-js en JavaScript : chaque morceau de fichier
++// passe deux fois par là (envoi et réception) : un des gros coûts de calcul d'un transfert direct.
++import { base64_variants, from_base64, to_base64 } from 'react-native-libsodium';
+ import { NativeModules } from 'react-native';
+ 
+ import { addListener, removeListener } from './EventEmitter';
+@@ -157,7 +159,7 @@ export default class RTCDataChannel extends EventTarget<DataChannelEventMap> {
+             throw new TypeError('Data must be either string, ArrayBuffer, or ArrayBufferView');
+         }
+ 
+-        const base64data = base64.fromByteArray(data as Uint8Array);
++        const base64data = to_base64(data as Uint8Array, base64_variants.ORIGINAL);
+ 
+         WebRTCModule.dataChannelSend(this._peerConnectionId, this._reactTag, base64data, 'binary');
+     }
+@@ -204,7 +206,8 @@ export default class RTCDataChannel extends EventTarget<DataChannelEventMap> {
+             let data = ev.data;
+ 
+             if (ev.type === 'binary') {
+-                data = base64.toByteArray(ev.data).buffer;
++                const bytes = from_base64(ev.data, base64_variants.ORIGINAL);
++                data = bytes.buffer;
+             }
+ 
+             this.dispatchEvent(new MessageEvent('message', { data }));

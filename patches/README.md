@@ -28,3 +28,11 @@ Fichier : `android/src/main/java/expo/modules/audio/AudioUtils.kt`.
 - **Pourquoi** : chaque lecteur d'expo-audio crée une session média Android « de base », même sans commandes sur l'écran de verrouillage. Tant qu'elle existe, Samsung (One UI) affiche lecture / pause / suivant dans la fenêtre flottante d'un appel, comme si Pear lisait une vidéo. Pear n'utilise pas ces commandes : la session de base est libérée dès sa création (la session de l'écran de verrouillage, créée par le service, n'est pas touchée).
 - Compilé depuis les sources (`buildFromSource` dans `package.json`), comme expo-camera.
 - Pour refaire ce patch sous Windows : sortir d'abord `android/build` et `android/.gradle` de `node_modules/expo-audio`, comme pour expo-camera.
+
+## react-native-webrtc 155.0.1
+
+Fichier : `src/RTCDataChannel.ts` (Metro lit `src/`, champ `react-native` du package).
+
+- **Pourquoi** : la bibliothèque fait passer chaque message binaire du canal de données entre JavaScript et Java en base64, encodé et décodé par `base64-js`, en JavaScript pur. Chaque morceau d'un fichier envoyé en direct y passe deux fois (envoi chez l'un, réception chez l'autre) : un des gros coûts de calcul d'un transfert.
+- Le patch utilise le base64 natif de libsodium (JSI, variante `ORIGINAL` : base64 standard avec remplissage, ce que Java produit avec `Base64.NO_WRAP`). Résultat identique octet pour octet, aucun changement de protocole.
+- À revérifier à chaque mise à jour de react-native-webrtc.

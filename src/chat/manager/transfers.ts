@@ -4,6 +4,7 @@ import { from_base64, randombytes_buf, to_base64 } from 'react-native-libsodium'
 
 import { openBytes, sealBytes } from '../../crypto/box';
 import { deleteRelay } from '../../network/relay';
+import { TRANSFER_SERVICE_MIN_BYTES } from '../../config';
 import {
   addMessage,
   deleteFileAndKey,
@@ -28,7 +29,7 @@ import { sealedLength } from '../sealedFormat';
 import { encodeMeta, sanitizeMeta } from '../meta';
 
 import { decideOffer } from '../limits';
-import { clearFileProgress, showFilePaused, showFileProgress } from '../notifications';
+import { clearFileProgress, showFilePaused, showFileProgress, startSendingService, stopSendingService } from '../notifications';
 
 import { ChatCore } from './core';
 import { replyToOf } from './payloads';
@@ -81,6 +82,7 @@ export async function sendFile(core: ChatCore, contact: string, file: PickedFile
   let source = file.uri;
   if (file.kind === 'video' && !storedFileId(file.uri)) {
     core.preparing.set(contact, 0);
+    holdSendService(core, contact, TRANSFER_SERVICE_MIN_BYTES);
     core.notify();
     try {
       const compressed = await compressForSend(file.uri, file.keepSource === true, (progress) => {
@@ -155,6 +157,25 @@ export function dropIncomingFile(core: ChatCore, contact: string, id: string) {
   core.writeQueue = core.writeQueue.then(() => incoming.writer.close()).catch((e) => log.warn('écriture du fichier', e));
 }
 
+// Nébula : un gros envoi (ou la compression d'une vidéo) lance le service de premier plan dès son début,
+// app ouverte. Avant, il ne partait qu'en quittant l'app, et Android le refusait souvent : l'envoi
+// s'arrêtait net. Il s'arrête quand plus aucun envoi de fichier ne tourne (releaseSendService).
+export function holdSendService(core: ChatCore, contact: string, size: number) {
+  if (core.sendServiceHeld || size < TRANSFER_SERVICE_MIN_BYTES) return;
+  core.sendServiceHeld = true;
+  startSendingService(getDisplayName(contact, core.names.get(contact) ?? 'Nébula'))
+    .then((started) => {
+      if (!started) core.sendServiceHeld = false;
+    })
+    .catch((e) => log.warn('service d\'envoi', e));
+}
+
+export function releaseSendService(core: ChatCore) {
+  if (!core.sendServiceHeld || core.sendingFiles.size > 0 || core.relaying.size > 0 || core.preparing.size > 0) return;
+  core.sendServiceHeld = false;
+  stopSendingService().catch((e) => log.warn('service d\'envoi', e));
+}
+
 export function setProgress(core: ChatCore, id: string, value: number) {
   core.progress.set(id, value);
   core.lastActivity = Date.now();
@@ -166,9 +187,13 @@ export function setProgress(core: ChatCore, id: string, value: number) {
     // Seulement les fichiers qu'on a vraiment demandé à voir : pas la photo de profil ni le fond d'écran,
     // qui arrivent tout seuls.
     // Nébula : un téléchargement depuis le relais aussi (sa notification tient l'app éveillée).
+    // Nébula : une grosse réception la montre dès le début, app ouverte : son service de premier plan est
+    // alors déjà lancé quand on quitte l'app (Android refuse souvent de le lancer après).
     const from = core.incomingFiles.get(id)?.contact ?? core.relayDownloads.get(id);
-    const kind = from ? getMessage(id, from)?.kind : undefined;
-    if (from && kind !== 'avatar' && kind !== 'wallpaper' && AppState.currentState !== 'active') {
+    const incoming = from ? getMessage(id, from) : undefined;
+    const kind = incoming?.kind;
+    const big = (incoming?.file_size ?? 0) >= TRANSFER_SERVICE_MIN_BYTES;
+    if (from && kind !== 'avatar' && kind !== 'wallpaper' && (AppState.currentState !== 'active' || big)) {
       showFileProgress(id, getDisplayName(from, core.names.get(from) ?? 'Nébula'), value);
     }
   }
@@ -187,6 +212,7 @@ export async function streamFile(core: ChatCore, contact: string, id: string, fr
 
   core.sendingFiles.add(id);
   core.sendChunkSizes.set(id, chunk);
+  holdSendService(core, contact, message.file_size ?? 0);
   const windowChunks = Math.max(SEND_WINDOW_CHUNKS * CHUNK_BYTES, SEND_WINDOW_BYTES) / chunk;
   const size = message.file_size ?? 0;
   const idBytes = from_base64(id);
@@ -261,7 +287,10 @@ export async function streamFile(core: ChatCore, contact: string, id: string, fr
     if (restart) streamFile(core, contact, id, restart.from, restart.chunk).catch((e) => log.warn('envoi du fichier', e));
     // Sinon, une connexion qui a remplacé celle de cet envoi n'a pas reçu l'offre (sautée tant que
     // l'envoi tournait) : elle part maintenant. Déjà partie dans cette connexion : rien ne change.
-    else flush(core, contact);
+    else {
+      flush(core, contact);
+      releaseSendService(core);
+    }
   }
 }
 

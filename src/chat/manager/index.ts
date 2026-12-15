@@ -25,7 +25,7 @@ import { expiryFor } from '../ephemeral';
 import { sendCurrentLocation, sharedLocationId, startLocation, stopLocation, stopOpenLocations, tickLocations } from './location';
 import { isRepairPending, requestRepair } from './sessions';
 import { getMyProfile, saveProfile, shareProfile } from './profile';
-import { acceptFile, closeIncomingFiles, dropIncomingFile, refuseFile, resumeStalledFiles, sendFile } from './transfers';
+import { acceptFile, closeIncomingFiles, dropIncomingFile, refuseFile, releaseSendService, resumeStalledFiles, sendFile } from './transfers';
 import { AFTER_SEND_MS, PickedFile, WAKE_CHECK_MS } from './types';
 import { contactForTag, receivePush } from './incoming';
 import { resumeRelayTexts } from './messageIO';
@@ -137,6 +137,8 @@ class ChatManager extends ChatCore {
         reconcile(this);
         resumeRelayTexts(this);
         resumeStalledFiles(this);
+        // Nébula : le service d'un gros envoi s'arrête quand plus aucun fichier n'attend de partir.
+        if (this.outgoingWork() !== 'files') releaseSendService(this);
         if (AppState.currentState === 'active') resumeRelayDownloads(this);
         this.names.forEach((_, contact) => {
           repushUnconfirmed(this, contact);
@@ -397,7 +399,10 @@ class ChatManager extends ChatCore {
       await this.pushAckFlush;
     } finally {
       this.backgroundSending = false;
-      if (service) await stopSendingService();
+      if (service) {
+        this.sendServiceHeld = false;
+        await stopSendingService();
+      }
     }
     if (stillBackground()) this.stopAll();
   }

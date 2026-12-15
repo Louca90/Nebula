@@ -34,7 +34,7 @@ import { flush, sendEvent } from './outbox';
 import { fileExtras, replyToOf, textPayload } from './payloads';
 import { noteAttempt } from './secure';
 import { expiryFor, validTtl } from '../ephemeral';
-import { dropIncomingFile, requestDirect, setProgress } from './transfers';
+import { dropIncomingFile, holdSendService, releaseSendService, requestDirect, setProgress } from './transfers';
 import { FILE_KEY_BYTES, isCount, isFileKind, Payload, PROTOCOL_VERSION } from './types';
 import { clearFileProgress } from '../notifications';
 import { isRelayEnabled, queuePushAck, textPushPayload } from './wake';
@@ -161,6 +161,7 @@ export function relayPending(core: ChatCore, contact: string) {
       setFileKey(message.id, contact, message.file_key);
     }
     core.relaying.add(message.id);
+    holdSendService(core, contact, message.file_size ?? 0);
     uploadFile(core, contact, message)
       .then(() => uploadFailures.delete(message.id))
       .catch((e) => {
@@ -185,6 +186,7 @@ export function relayPending(core: ChatCore, contact: string) {
         // Nébula : le fichier suivant (album, vocaux à la suite) part aussitôt, sans attendre le tour
         // suivant (jusqu'à 15 s app ouverte).
         relayPending(core, contact);
+        releaseSendService(core);
       });
     // Un fichier à la fois : le réseau n'est pas partagé entre plusieurs envois.
     return;

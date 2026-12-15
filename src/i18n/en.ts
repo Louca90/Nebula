@@ -475,6 +475,7 @@ export const en: Dictionary = {
     envoyerN: 'Send ({n})',
   },
   notifications: {
+    canalTransferts: 'File transfers',
     canalEnvoi: 'Sending messages',
     envoiEnCours: 'Sending to {nom}…',
     canal: 'Messages',

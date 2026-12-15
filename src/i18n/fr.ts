@@ -474,6 +474,7 @@ export const fr = {
     envoyerN: 'Envoyer ({n})',
   },
   notifications: {
+    canalTransferts: 'Transferts de fichiers',
     canalEnvoi: 'Envoi des messages',
     envoiEnCours: 'Envoi à {nom}…',
     canal: 'Messages',

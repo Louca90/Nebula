@@ -6,6 +6,8 @@
 
 #### Améliorations
 
+- Gros fichiers : la notification « Réception… » / « Envoi… » apparaît dès le début (plus seulement en quittant l'app), ce qui empêche Android de geler l'app en route : le transfert continue quand l'un des deux sort de l'app.
+- Transferts directs plus rapides : l'encodage des morceaux entre JavaScript et Android est fait en natif au lieu de JavaScript.
 - Mise à jour bien plus légère à télécharger : les bibliothèques natives sont compressées dans l'APK (environ 110 Mo → 70 Mo).
 
 ## 1.1.23 (versionCode 25)
