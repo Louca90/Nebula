@@ -3,7 +3,8 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
-import { Archive, FileDown, FileUp, LucideIcon, ShieldAlert, User } from 'lucide-react-native';
+import { Archive, FileDown, FileUp, LucideIcon, Share2, ShieldAlert, User } from 'lucide-react-native';
+import { File } from 'expo-file-system';
 
 import { reloadApp } from '../../modules/pear-native';
 import { setSetting } from '../chat/database';
@@ -14,6 +15,7 @@ import { log } from '../log';
 import { enterUp, timing } from '../motion';
 import { createStyles, radius, useColors } from '../theme';
 import { showDialog } from './dialog';
+import { saveToFolder } from '../saveToFolder';
 import { Sheet, SheetChoice } from './Sheet';
 import { Toggle } from './Toggle';
 
@@ -64,6 +66,18 @@ export function BackupSheet({ mode, onClose }: { mode: 'export' | 'import'; onCl
   }, []);
 
   const share = (uri: string) => Sharing.shareAsync(uri, { mimeType: 'application/octet-stream', dialogTitle: t('sauvegarde.partager') }).catch((e) => log.warn('partage de la sauvegarde', e));
+  // Nébula : la sauvegarde s'enregistre d'abord dans un dossier du téléphone (Téléchargements proposé),
+  // copiée côté natif : rien n'est envoyé nulle part. « Partager » reste en second choix.
+  const [savedIn, setSavedIn] = useState<string | null>(null);
+  const download = async (uri: string) => {
+    try {
+      const folder = await saveToFolder(uri, new File(uri).name, 'application/octet-stream');
+      if (folder) setSavedIn(folder);
+    } catch (e) {
+      log.warn('enregistrement de la sauvegarde', e);
+      showDialog(t('sauvegarde.impossible'), errorText(e));
+    }
+  };
 
   const runExport = async () => {
     setStep('working');
@@ -74,7 +88,7 @@ export function BackupSheet({ mode, onClose }: { mode: 'export' | 'import'; onCl
       // Pour la page Sauvegarde : « Dernière sauvegarde : … ».
       setSetting('last_backup', String(Date.now()));
       setStep('done');
-      share(uri);
+      download(uri);
     } catch (e) {
       log.warn('sauvegarde', e);
       setStep('password');
@@ -192,8 +206,9 @@ export function BackupSheet({ mode, onClose }: { mode: 'export' | 'import'; onCl
 
           {step === 'done' && (
             <Reanimated.View entering={enterUp(8, 240)} style={styles.group}>
-              <Text style={styles.help}>{mode === 'export' ? t('sauvegarde.prete') : t('sauvegarde.profilCharge')}</Text>
-              {exported && <PillButton label={t('sauvegarde.partager')} icon={FileDown} secondary onPress={() => share(exported)} />}
+              <Text style={styles.help}>{mode === 'export' ? (savedIn ? t('sauvegarde.enregistreeDans', { dossier: savedIn }) : t('sauvegarde.prete')) : t('sauvegarde.profilCharge')}</Text>
+              {exported && <PillButton label={t('sauvegarde.telecharger')} icon={FileDown} onPress={() => download(exported)} />}
+              {exported && <PillButton label={t('sauvegarde.partager')} icon={Share2} secondary onPress={() => share(exported)} />}
               <PillButton label={t('editeur.termine')} onPress={() => close()} />
             </Reanimated.View>
           )}

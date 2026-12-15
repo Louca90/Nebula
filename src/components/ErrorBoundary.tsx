@@ -1,19 +1,23 @@
 import { t } from '../i18n';
 import { Component, ReactNode } from 'react';
 import { Text, View } from 'react-native';
-import * as Sharing from 'expo-sharing';
 import { FileText, RotateCw } from 'lucide-react-native';
 
-import { exportLog, log } from '../log';
+import { exportLog, exportLogName, log } from '../log';
+import { saveToFolder } from '../saveToFolder';
+import { showDialog } from './dialog';
 import { createStyles, radius, spacing } from '../theme';
 import { Button } from './ui';
 
-// Partage le journal (fichier texte) : il ne contient ni message ni clé.
-export async function shareLog() {
+// Nébula : le journal (fichier texte, ni message ni clé) s'enregistre directement dans un dossier du
+// téléphone (Téléchargements proposé d'abord), sans passer par « Partager ».
+export async function downloadLog() {
   try {
-    await Sharing.shareAsync(exportLog(), { mimeType: 'text/plain', dialogTitle: t('erreur.journal') });
+    const folder = await saveToFolder(await exportLog(), exportLogName(), 'text/plain');
+    if (folder) showDialog(t('erreur.journalEnregistre'), t('erreur.journalEnregistreAide', { dossier: folder }));
   } catch (e) {
     log.warn('export du journal', e);
+    showDialog(t('erreur.journalImpossible'), String(e));
   }
 }
 
@@ -31,7 +35,7 @@ export function ErrorScreen({ detail, onRetry }: { detail?: string; onRetry: () 
       )}
       <View style={styles.actions}>
         <Button label={t('erreur.relancer')} icon={RotateCw} onPress={onRetry} />
-        <Button label={t('erreur.exporterJournal')} icon={FileText} variant="secondary" onPress={shareLog} />
+        <Button label={t('erreur.exporterJournal')} icon={FileText} variant="secondary" onPress={downloadLog} />
       </View>
     </View>
   );
