@@ -371,6 +371,29 @@ function pushInvite(core: ChatCore, contact: string, id: string, video: boolean)
 
 // --- Répondre ---
 
+// Nébula : « Répondre » touché dans la notification avant que l'appel sonne dans ce processus (app
+// relancée par l'appui, invitation encore en route). L'appel est décroché dès qu'il sonne, s'il arrive
+// dans ce délai.
+const ACCEPT_ASKED_MS = 30 * 1000;
+let acceptAsked: { contact: string | null; at: number } | null = null;
+
+// contact : celui de la notification (null s'il manque).
+export async function acceptCallFromNotification(core: ChatCore, contact: string | null) {
+  log.info('appel décroché depuis la notification', state?.phase ?? 'pas encore là');
+  if (state && !state.outgoing && state.phase === 'incoming' && (!contact || state.contact === contact)) {
+    acceptAsked = null;
+    await acceptCall(core);
+    return;
+  }
+  acceptAsked = { contact, at: Date.now() };
+}
+
+function takeAcceptAsked(contact: string) {
+  const asked = acceptAsked;
+  acceptAsked = null;
+  return !!asked && Date.now() - asked.at < ACCEPT_ASKED_MS && (!asked.contact || asked.contact === contact);
+}
+
 export async function acceptCall(core: ChatCore) {
   if (!state || state.outgoing || state.phase !== 'incoming') return;
   const { contact, id, video } = state;
@@ -636,6 +659,11 @@ function ring(core: ChatCore, contact: string, id: string, video: boolean) {
   core.callContact = contact;
   core.keepConnected(contact, RING_MS + 10 * 1000);
   sendCall(core, contact, { action: 'ringing', id });
+  // « Répondre » déjà touché : on décroche sans faire sonner.
+  if (takeAcceptAsked(contact)) {
+    acceptCall(core).catch((e) => log.warn('appel', e));
+    return;
+  }
   startRinging();
   showOverLock(true).catch(() => undefined);
   // App ouverte : l'écran de l'appel suffit. Sinon (ou si elle passe en arrière-plan), la notification

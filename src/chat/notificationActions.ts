@@ -40,7 +40,7 @@ export async function handleNotificationEvent({ type, detail }: Event) {
   if (typeof data?.call === 'string') {
     if (type !== EventType.ACTION_PRESS) return;
     const action = detail.pressAction?.id;
-    if (action === 'call-accept') await chat.acceptCall();
+    if (action === 'call-accept') await chat.acceptCallFromNotification(data.call);
     else if (action === 'call-decline') chat.declineCall();
     else if (action === 'call-end') chat.hangUp();
     return;

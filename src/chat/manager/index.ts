@@ -43,7 +43,7 @@ import { rescheduleCycleNotifications } from '../../couple/cycleNotifications';
 import { MoodId, setMyMood } from '../../couple/mood';
 import { addThought } from '../../couple/thoughts';
 import { clearMoodAsk } from '../../couple/moodAsk';
-import { acceptCall, callKeepsAwake, declineCall, getCall, hangUp, receiveCallPush, startCall, subscribeCall, switchCamera, toggleCamera, toggleMute, toggleSpeaker, chooseOutput, toggleShare } from './calls';
+import { acceptCall, acceptCallFromNotification, callKeepsAwake, declineCall, getCall, hangUp, receiveCallPush, startCall, subscribeCall, switchCamera, toggleCamera, toggleMute, toggleSpeaker, chooseOutput, toggleShare } from './calls';
 
 export type { CallEnd, CallPhase, CallState } from './calls';
 
@@ -77,6 +77,10 @@ class ChatManager extends ChatCore {
   }
   acceptCall() {
     return acceptCall(this);
+  }
+  // « Répondre » de la notification d'appel : décroche maintenant, ou dès que l'appel sonne.
+  acceptCallFromNotification(contact: string | null) {
+    return acceptCallFromNotification(this, contact);
   }
   declineCall() {
     declineCall(this);

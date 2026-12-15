@@ -7,7 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { NebulaBlurTarget } from './modules/pear-native/blur';
 import * as Linking from 'expo-linking';
-import notifee from '@notifee/react-native';
+import notifee, { type InitialNotification } from '@notifee/react-native';
 
 import { backHookAvailable, setBackMode } from './modules/pear-native';
 import { applySecureScreen, startSecureScreen } from './src/secureScreen';
@@ -165,6 +165,14 @@ function routeKey(route: Route) {
 
 const rootStyle = StyleSheet.create({ flex: { flex: 1 } });
 
+// Nébula : l'app a été ouverte par « Répondre » d'une notification d'appel : on décroche.
+function acceptFromLaunch(initial: InitialNotification | null) {
+  if (initial?.pressAction?.id !== 'call-accept') return false;
+  const contact = initial.notification.data?.call;
+  chat.acceptCallFromNotification(typeof contact === 'string' ? contact : null).catch((e) => log.warn('appel', e));
+  return true;
+}
+
 export default function Root() {
   return (
     // Racine des gestes (gesture-handler) pour toute l'app : bulles, micro, éditeur…
@@ -311,11 +319,22 @@ function App() {
 
     // Appuyer sur une notification ouvre directement la conversation : app fermée (notification
     // initiale), au premier plan (ici) ou en arrière-plan (index.ts). L'ouverture se fait plus bas.
-    notifee.getInitialNotification().then((initial) => setNotificationTarget(targetOf(initial?.notification.data)));
+    notifee.getInitialNotification().then((initial) => {
+      if (acceptFromLaunch(initial)) return;
+      setNotificationTarget(targetOf(initial?.notification.data));
+    });
     const stopEvents = notifee.onForegroundEvent(handleNotificationEvent);
     // Les pushs reçus app ouverte sont traités par le moteur des conversations (connections.ts).
     return stopEvents;
   }, []);
+
+  // Nébula : « Répondre » d'un appel ouvre l'app sans passer par les gestionnaires d'événements (le
+  // bouton lance l'activité) : l'action n'était lue nulle part et l'appel ne décrochait pas. Relue à
+  // chaque retour au premier plan, pas seulement au lancement à froid.
+  useEffect(() => {
+    if (!active) return;
+    notifee.getInitialNotification().then(acceptFromLaunch).catch((e) => log.warn('notification d’appel', e));
+  }, [active]);
 
   // On attend l'identité et les contacts. Un contact supprimé depuis ramène simplement à l'accueil.
   const notificationTarget = useNotificationTarget();
