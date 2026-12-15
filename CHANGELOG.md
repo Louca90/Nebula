@@ -10,6 +10,7 @@
 - Appels : « Répondre » dans la notification d'appel décroche (le bouton ouvrait l'app sans que l'action soit lue nulle part) ; touché avant que l'appel sonne dans l'app tout juste relancée, il décroche dès l'arrivée de l'invitation (30 s au plus).
 - Journal et sauvegarde : « Télécharger » enregistre le fichier directement dans un dossier du téléphone (Téléchargements proposé d'abord), copié côté natif par flux, sans passer par « Partager » (qui reste en second choix pour la sauvegarde) ; l'export du journal attend la fin de la copie (le fichier pouvait être lu avant d'être écrit) et une ligne du journal ne dépasse plus 1 500 caractères.
 - Appels (revue) : « Répondre » lu deux fois (événement de la notification puis ouverture de l'app) ne laisse plus de demande en attente qui décrochait seul un nouvel appel du même contact dans les 30 s ; la notification de lancement n'est plus relue au premier passage au premier plan.
+- Journal et sauvegarde (revue) : « Télécharger » écrit le fichier tout droit dans Téléchargements (Android 10 et plus), sans sélecteur ni autorisation ; le sélecteur de dossier ne sert plus qu'en secours (Android 11+ y refuse Téléchargements lui-même) et sa copie ne plante plus (le fichier créé d'avance était supprimé avant l'écriture) ; le dossier s'affiche par son nom (« Nebula », plus « primary%3ADownload »). Demande une nouvelle version native (APK).
 
 ## 1.1.21 (versionCode 23)
 

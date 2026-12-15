@@ -37,6 +37,7 @@ export const en: Dictionary = {
     version: 'Version',
   },
   erreur: {
+    dossierTelechargements: 'Downloads',
     relaisExpire: 'Relay file incomplete or expired',
     journal: 'Nébula log',
     titre: 'Nébula ran into a problem',

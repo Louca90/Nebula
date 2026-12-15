@@ -36,6 +36,7 @@ export const fr = {
     version: 'Version',
   },
   erreur: {
+    dossierTelechargements: 'Téléchargements',
     relaisExpire: 'Fichier du relais incomplet ou expiré',
     journal: 'Journal de Nébula',
     titre: 'Nébula a rencontré un problème',

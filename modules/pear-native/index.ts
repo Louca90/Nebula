@@ -37,6 +37,7 @@ declare class PearNativeModule extends NativeModule<{ onBack: (event: BackEvent)
   openFullScreenIntentSettings?(): boolean;
   downloadFile(url: string, fileUri: string): Promise<void>;
   sha256File(fileUri: string): Promise<string>;
+  saveToDownloads?(fileUri: string, name: string, mime: string): Promise<string | null>;
   resizeImage(inputUri: string, outputUri: string, maxSize: number, quality: number): Promise<string>;
   blurCover?(inputUri: string, outputUri: string, video: boolean): Promise<string>;
   installApk(fileUri: string): void;
@@ -173,6 +174,13 @@ export function resizeImage(inputUri: string, outputUri: string, maxSize: number
 
 export function sha256File(fileUri: string) {
   return PearNative.sha256File(fileUri);
+}
+
+// Nébula : copie le fichier dans Téléchargements. null si ce téléphone (avant Android 10) ou cette
+// version de l'app ne le permet pas : il faut alors passer par le sélecteur de dossier.
+export async function saveToDownloads(fileUri: string, name: string, mime: string): Promise<string | null> {
+  if (!PearNative.saveToDownloads) return null;
+  return PearNative.saveToDownloads(fileUri, name, mime);
 }
 
 // Ouvre l'installeur d'Android sur cet APK.
