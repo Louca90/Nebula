@@ -74,7 +74,8 @@ import { t } from './src/i18n';
 type Route =
   | { name: 'home' }
   // to : ouvert depuis une conversation, la photo part directement à ce contact.
-  | { name: 'camera'; to?: string }
+  // from : la page qui l'a ouverte (retour), la conversation par défaut.
+  | { name: 'camera'; to?: string; from?: 'home' | 'chat' }
   | { name: 'profile' }
   | { name: 'diagnostic' }
   | { name: 'storage' }
@@ -475,7 +476,7 @@ function App() {
     if (current.name === 'servers') return { name: 'settingsPage', page: 'privacy' };
     if (current.name === 'diagnostic') return { name: 'settingsPage', page: 'updates' };
     if (current.name === 'storage' || current.name === 'settings' || current.name === 'settingsPage') return { name: 'profile' };
-    if (current.name === 'camera' && current.to) return { name: 'chat', publicKey: current.to };
+    if (current.name === 'camera' && current.to && current.from !== 'home') return { name: 'chat', publicKey: current.to };
     // Nébula : plus de page « Personnaliser » ; les notifications d'une conversation y reviennent directement.
     if (current.name === 'notifications') return { name: 'chat', publicKey: current.publicKey };
     if (current.name === 'contact' && isSaved(current.publicKey)) return { name: 'chat', publicKey: current.publicKey };
@@ -924,7 +925,7 @@ function App() {
         onCycle={() => setRoute({ name: 'cycle' })}
         onMap={(contact) => setRoute({ name: 'map', focus: contact.publicKey })}
         onShareLocation={(contact, seconds) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: seconds ? `location:${seconds}` : 'location' })}
-        onCamera={(contact) => setRoute({ name: 'camera', to: contact.publicKey })}
+        onCamera={(contact) => setRoute({ name: 'camera', to: contact.publicKey, from: 'home' })}
       />
     );
   };
