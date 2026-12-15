@@ -231,6 +231,7 @@ export const fr = {
     galerie: 'Ta galerie',
   },
   contact: {
+    photoCoeurAide: 'Double appui : lui envoyer un cœur',
     photoGrand: 'Voir la photo de profil',
     photoProfil: 'Photo de profil',
     photoGeste: 'Glisse vers le bas pour fermer · double-touche pour zoomer',

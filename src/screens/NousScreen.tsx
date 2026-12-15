@@ -41,6 +41,7 @@ import { Avatar, useInsets } from '../components/ui';
 import { dateLocale, t } from '../i18n';
 import { enterUp, spring } from '../motion';
 import { Contact } from '../storage';
+import { useScrollTopOnReselect } from '../navigation/tabReselect';
 import { createStyles, fixed, useColors } from '../theme';
 import { relativeTime } from './home/listFormat';
 import { daysUntil, useNextDate } from '../couple/dates';
@@ -206,6 +207,8 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   // Planche 08 : appui long sur la ligne Humeur, la roue sort autour du doigt ; glisser choisit, lâcher
   // envoie, lâcher au centre annule. L'appui simple ouvre toujours la liste des humeurs.
   const root = useRef<ViewRef>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollTopOnReselect('home', scrollRef);
   const [wheel, setWheel] = useState<{ x: number; y: number } | null>(null);
   const [hovered, setHovered] = useState<MoodId | null>(null);
   const hoveredRef = useRef<MoodId | null>(null);
@@ -453,7 +456,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   return (
     <View ref={root} collapsable={false} style={styles.screen}>
       <PageBackdrop page="nous" />
-      <ScrollView scrollEnabled={!wheel && !rail && !arc} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} scrollEnabled={!wheel && !rail && !arc} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
         {header}
 
         <Reanimated.View entering={enterUp(8, 260)} style={styles.who}>

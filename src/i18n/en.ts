@@ -232,6 +232,7 @@ export const en: Dictionary = {
     galerie: 'Your gallery',
   },
   contact: {
+    photoCoeurAide: 'Double tap: send a heart',
     photoGrand: 'View profile picture',
     photoProfil: 'Profile picture',
     photoGeste: 'Swipe down to close · double-tap to zoom',
