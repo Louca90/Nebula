@@ -1091,6 +1091,13 @@ export const en: Dictionary = {
     restant: 'in {j} d {h} h',
     // Maintenir le compte à rebours : le détail jusqu'à la seconde.
     restantDetail: 'in {j} d {h} h {m} min {s} s',
+    pastille: 'Date',
+    glisserJour: 'Drag it onto a day',
+    cetteSemaine: 'This week',
+    unite_j: 'days',
+    unite_h: 'hours',
+    unite_m: 'min',
+    unite_s: 's',
     aujourdhui: 'It’s today',
     aNePasOublier: 'Don’t forget',
     ajouter: 'Add a date',

@@ -1090,6 +1090,13 @@ export const fr = {
     restant: 'dans {j} j {h} h',
     // Maintenir le compte à rebours : le détail jusqu'à la seconde.
     restantDetail: 'dans {j} j {h} h {m} min {s} s',
+    pastille: 'Date',
+    glisserJour: 'Glisse-la sur un jour',
+    cetteSemaine: 'Cette semaine',
+    unite_j: 'jours',
+    unite_h: 'heures',
+    unite_m: 'min',
+    unite_s: 's',
     aujourdhui: 'C’est aujourd’hui',
     aNePasOublier: 'À ne pas oublier',
     ajouter: 'Ajouter une date',

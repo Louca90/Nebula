@@ -19,6 +19,8 @@ import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { PageBackdrop } from '../components/PageBackdrop';
 import { RollingText } from '../components/gestures/RollingText';
+import { FlipText } from '../components/gestures/FlipText';
+import { WeekDrop } from './dates/WeekDrop';
 
 // Planche « Nos dates et compte à rebours ». Tout change des deux côtés : chaque modification part
 // chez l'autre téléphone (la plus récente gagne).
@@ -94,10 +96,11 @@ export function MonthPicker({ value, onChange }: { value: number; onChange: (at:
 }
 
 // La feuille : soit la prochaine fois (juste le jour), soit une date à ne pas oublier (nom, jour, chaque année).
-function DateSheet({ initial, mode, onClose, onSave }: { initial: CoupleDate | null; mode: 'next' | 'date'; onClose: () => void; onSave: (date: CoupleDate) => void }) {
+// initialAt : le jour sur lequel la pastille « Date » a été déposée (planche 12).
+function DateSheet({ initial, initialAt, mode, onClose, onSave }: { initial: CoupleDate | null; initialAt?: number; mode: 'next' | 'date'; onClose: () => void; onSave: (date: CoupleDate) => void }) {
   const styles = useStyles();
   const colors = useColors();
-  const [at, setAt] = useState(initial?.at ?? startOfDay(Date.now()));
+  const [at, setAt] = useState(initial?.at ?? initialAt ?? startOfDay(Date.now()));
   const [title, setTitle] = useState(initial?.title ?? '');
   const [yearly, setYearly] = useState(initial?.yearly ?? true);
   const ready = mode === 'next' || title.trim().length > 0;
@@ -185,7 +188,7 @@ export function DatesScreen({ partner, onBack }: Props) {
   const data = useDates();
   const [now] = useState(() => Date.now());
   const [openId, setOpenId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ mode: 'next' | 'date'; date: CoupleDate | null } | null>(null);
+  const [editing, setEditing] = useState<{ mode: 'next' | 'date'; date: CoupleDate | null; at?: number } | null>(null);
 
   const update = (change: (current: CoupleDates) => Omit<CoupleDates, 'updatedAt'>) => {
     saveDates({ ...change(data), updatedAt: Date.now() });
@@ -210,12 +213,13 @@ export function DatesScreen({ partner, onBack }: Props) {
     setDetail(Date.now());
   };
   const left = next !== null && detail !== null ? Math.max(0, next - detail) : 0;
-  const detailText = t('dates.restantDetail', {
-    j: Math.floor(left / (24 * HOUR)),
+  const parts = {
+    j: String(Math.floor(left / (24 * HOUR))),
     h: String(Math.floor((left % (24 * HOUR)) / HOUR)).padStart(2, '0'),
     m: String(Math.floor((left % HOUR) / 60_000)).padStart(2, '0'),
     s: String(Math.floor((left % 60_000) / 1000)).padStart(2, '0'),
-  });
+  };
+  const detailText = t('dates.restantDetail', parts);
 
   const fill = useSharedValue(0);
   useEffect(() => {
@@ -241,7 +245,7 @@ export function DatesScreen({ partner, onBack }: Props) {
               <AnimatedCircle cx={66} cy={66} r={RING_R} fill="none" stroke={fixed.lilac} strokeWidth={8} strokeLinecap="round" strokeDasharray={CIRCUMFERENCE} animatedProps={arc} />
             </Svg>
             <View style={[StyleSheet.absoluteFill, styles.ringCenter]}>
-              {days === null ? <Text style={styles.ringNumber}>–</Text> : <RollingText text={String(days)} style={styles.ringNumber} />}
+              {days === null ? <Text style={styles.ringNumber}>–</Text> : <FlipText text={String(days)} style={styles.ringNumber} />}
               <Text style={styles.ringUnit}>{days === 1 ? t('dates.jour') : t('dates.jours')}</Text>
             </View>
           </Pressable>
@@ -254,6 +258,26 @@ export function DatesScreen({ partner, onBack }: Props) {
             </Pressable>
           </View>
         </Reanimated.View>
+        {/* Maintenu : le compte à rebours se fend en quatre cases qui défilent (jours, heures, minutes, secondes). */}
+        {detail !== null && next !== null && (
+          <View style={styles.split}>
+            {(['j', 'h', 'm', 's'] as const).map((unit, index) => (
+              <Reanimated.View key={unit} entering={enterUp(10, 220, index * 40)} style={styles.splitBox}>
+                <RollingText text={parts[unit]} style={styles.splitNumber} />
+                <Text style={styles.splitUnit}>{t(`dates.unite_${unit}`)}</Text>
+              </Reanimated.View>
+            ))}
+          </View>
+        )}
+
+        <Text style={styles.section}>{t('dates.cetteSemaine')}</Text>
+        <WeekDrop
+          today={startOfDay(now)}
+          litDays={new Set(data.dates.map((date) => startOfDay(nextOccurrence(date, now))))}
+          nextDay={next !== null ? startOfDay(next) : null}
+          onAdd={() => data.dates.length < MAX_DATES && setEditing({ mode: 'date', date: null })}
+          onDrop={(day) => data.dates.length < MAX_DATES && setEditing({ mode: 'date', date: null, at: day })}
+        />
 
         <Text style={styles.section}>{t('dates.aNePasOublier')}</Text>
         <View style={styles.list}>
@@ -277,6 +301,7 @@ export function DatesScreen({ partner, onBack }: Props) {
         <DateSheet
           mode={editing.mode}
           initial={editing.date}
+          initialAt={editing.at}
           onClose={() => setEditing(null)}
           onSave={(date) =>
             update((current) =>
@@ -324,6 +349,10 @@ const useStyles = createStyles((colors) => ({
   chipDanger: { backgroundColor: colors.dangerSoft },
   chipDangerText: { color: colors.danger },
   add: { marginTop: 14, marginHorizontal: 12 },
+  split: { flexDirection: 'row', gap: 8, marginTop: 10, marginHorizontal: 12 },
+  splitBox: { flex: 1, paddingVertical: 12, borderRadius: 18, backgroundColor: colors.surface, alignItems: 'center' },
+  splitNumber: { fontSize: 28, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'], lineHeight: 32 },
+  splitUnit: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
   sheetBody: { gap: 16, paddingTop: 12 },
   input: { height: 50, borderRadius: 16, paddingHorizontal: 16, backgroundColor: colors.surface, color: colors.text, fontSize: 16 },
   calendar: { gap: 6 },
