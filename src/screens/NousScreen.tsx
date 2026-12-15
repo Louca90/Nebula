@@ -17,6 +17,9 @@ import { usePressScale } from '../components/gestures/press';
 import { RollingText } from '../components/gestures/RollingText';
 import { VinylCover } from '../components/gestures/Vinyl';
 import { clampCenter, wheelIndex } from '../couple/moodWheel';
+import { PositionRail } from '../components/gestures/PositionRail';
+import { railStop } from '../components/gestures/rail';
+import { LOCATION_DURATIONS } from '../chat/location';
 import { Camera, ChevronRight, Droplet, EyeOff, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
 import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
 import { Equalizer } from '../components/Equalizer';
@@ -55,13 +58,17 @@ type Props = {
   onDates: () => void;
   onCycle: () => void;
   onMap: (contact: Contact) => void;
-  onShareLocation: (contact: Contact) => void;
+  // seconds : durée choisie sur le rail (appui long) ; sans, la feuille de choix s'ouvre.
+  onShareLocation: (contact: Contact, seconds?: number) => void;
   onCamera: (contact: Contact) => void;
   onPair: (mode: PairMode) => void;
   onRequests: () => void;
 };
 
 const AVATAR = 72;
+// Les trois crans du rail Position : 15 min, 1 h, 8 h (les durées de la feuille de partage).
+const RAIL_SECONDS = LOCATION_DURATIONS.slice(0, 3);
+const RAIL_LABELS = [t('position.min15'), t('position.h1'), t('position.h8')];
 const MEDIA_COUNT = 4;
 type ViewRef = ComponentRef<typeof View>;
 
@@ -222,6 +229,43 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
       setWheel(null);
     },
   });
+  // Planche 06 : appui long sur Position, le rail des durées sort ; glisser vers le haut choisit,
+  // lâcher sur un cran partage tout de suite, lâcher sur le bouton annule.
+  const [rail, setRail] = useState<{ x: number; y: number } | null>(null);
+  const [railIndex, setRailIndex] = useState<number | null>(null);
+  const railRef = useRef<number | null>(null);
+  const railUsedAt = useRef(0);
+  const shareForRef = useRef<(seconds: number) => void>(() => {});
+  const railGesture = usePanGesture({
+    activateAfterLongPress: 250,
+    runOnJS: true,
+    onActivate: (event) => {
+      haptics.action();
+      railUsedAt.current = Date.now();
+      const { absoluteX, absoluteY } = event;
+      root.current?.measureInWindow((x, y) => setRail({ x: absoluteX - x, y: absoluteY - y }));
+    },
+    onUpdate: (event) => {
+      const index = railStop(-event.translationY, RAIL_SECONDS.length);
+      if (index === railRef.current) return;
+      railRef.current = index;
+      setRailIndex(index);
+      if (index !== null) haptics.tick();
+    },
+    onDeactivate: (event) => {
+      const index = railRef.current;
+      if (index !== null && !event.canceled) {
+        haptics.thud();
+        shareForRef.current(RAIL_SECONDS[index]);
+      }
+    },
+    onFinalize: () => {
+      railUsedAt.current = Date.now();
+      railRef.current = null;
+      setRailIndex(null);
+      setRail(null);
+    },
+  });
   // Juste après la roue, le doigt levé ne doit pas aussi ouvrir la liste.
   const openMoods = () => {
     if (Date.now() - wheelUsedAt.current > 400) setMoodOpen(true);
@@ -294,11 +338,15 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
     chat.sendMood(key, mood);
   };
   pickMoodRef.current = pickMood;
+  shareForRef.current = (seconds) => onShareLocation(partner, seconds);
+  const openLocation = () => {
+    if (Date.now() - railUsedAt.current > 400) onShareLocation(partner);
+  };
 
   return (
     <View ref={root} collapsable={false} style={styles.screen}>
       <PageBackdrop page="nous" />
-      <ScrollView scrollEnabled={!wheel} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView scrollEnabled={!wheel && !rail} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
         {header}
 
         <Reanimated.View entering={enterUp(8, 260)} style={styles.who}>
@@ -354,9 +402,13 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
           <QuickAction label={t('nous.appeler')} onPress={() => chat.startCall(key, false)}>
             <Phone size={22} color={fixed.lilac} strokeWidth={1.8} />
           </QuickAction>
-          <QuickAction label={t('nous.position')} onPress={() => onShareLocation(partner)}>
-            <MapPin size={22} color={fixed.lilac} strokeWidth={1.8} />
-          </QuickAction>
+          <GestureDetector gesture={railGesture}>
+            <View collapsable={false} style={styles.flex}>
+              <QuickAction label={t('nous.position')} onPress={openLocation}>
+                <MapPin size={22} color={fixed.lilac} strokeWidth={1.8} />
+              </QuickAction>
+            </View>
+          </GestureDetector>
           <QuickAction label={t('nous.photo')} onPress={() => onCamera(partner)}>
             <Camera size={22} color={fixed.lilac} strokeWidth={1.8} />
           </QuickAction>
@@ -424,6 +476,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
       </ScrollView>
       {/* Un média de la carte, ouvert seul ; en le fermant, on revient sur Nous. */}
       {viewing && <MediaViewer viewing={viewing} onClose={() => setViewing(null)} />}
+      {rail && <PositionRail x={rail.x} y={rail.y} labels={RAIL_LABELS} selected={railIndex} />}
       {wheel && <MoodWheel x={wheel.x} y={wheel.y} hovered={hovered} />}
       {moodOpen && <MoodSheet current={myMood?.mood ?? null} onClose={() => setMoodOpen(false)} onPick={pickMood} />}
     </View>

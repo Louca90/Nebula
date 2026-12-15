@@ -850,7 +850,7 @@ function App() {
         onDates={() => setRoute({ name: 'dates' })}
         onCycle={() => setRoute({ name: 'cycle' })}
         onMap={(contact) => setRoute({ name: 'map', focus: contact.publicKey })}
-        onShareLocation={(contact) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: 'location' })}
+        onShareLocation={(contact, seconds) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: seconds ? `location:${seconds}` : 'location' })}
         onCamera={(contact) => setRoute({ name: 'camera', to: contact.publicKey })}
       />
     );

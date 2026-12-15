@@ -80,7 +80,8 @@ type Props = {
   onCamera: () => void;
 };
 
-export type ChatIntent = 'search' | 'location' | 'ephemeral';
+// location:<secondes> : partage choisi sur le rail du bouton Position de l'accueil (planche 06).
+export type ChatIntent = 'search' | 'location' | 'ephemeral' | `location:${number}`;
 
 export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview, jump, intent, onNotifications, onMedia, onCamera }: Props) {
   const styles = useStyles();
@@ -377,6 +378,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     const timer = setTimeout(() => {
       if (intent === 'search') setSearching(true);
       else if (intent === 'location') shareLocation();
+      else if (intent.startsWith('location:')) startSharing({ seconds: Number(intent.slice('location:'.length)), open: false });
       else chooseEphemeral();
     }, JUMP_PULSE_DELAY_MS);
     return () => clearTimeout(timer);

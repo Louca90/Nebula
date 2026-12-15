@@ -29,7 +29,7 @@ function WheelItem({ mood, index, hovered }: { mood: MoodId; index: number; hove
   }));
   return (
     <Reanimated.View style={[styles.item, hovered && styles.itemOn, style]}>
-      <MoodIcon mood={mood} size={22} color={hovered ? fixed.onSignatureSoft : fixed.lilac} />
+      <MoodIcon mood={mood} size={22} color={hovered ? fixed.black : fixed.lilac} />
     </Reanimated.View>
   );
 }

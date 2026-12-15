@@ -1,6 +1,6 @@
 import { ComponentType, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AppState, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Reanimated, { cancelAnimation, FadeIn, FadeOut, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
+import Reanimated, { cancelAnimation, FadeIn, FadeOut, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { BluetoothConnected, ChevronDown, Headphones, Mic, MicOff, Phone, PhoneOff, Smartphone, SwitchCamera, Video, VideoOff, Volume2, LucideIcon, ScreenShare, ScreenShareOff } from 'lucide-react-native';
 import { RTCView } from 'react-native-webrtc';
 import { StatusBar } from 'expo-status-bar';
@@ -240,7 +240,7 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
         {!onVideo && (
           <View style={styles.avatarWrap}>
             {waiting && <Breath />}
-            <Avatar uri={photo} size={132} />
+            <BreathingAvatar uri={photo} breathing={waiting} />
           </View>
         )}
         <Text style={[styles.name, { color: textColor }]} numberOfLines={1}>
@@ -430,6 +430,24 @@ function Breath() {
   }, [progress]);
   const ring = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - progress.get()), transform: [{ scale: 1 + 0.32 * progress.get() }] }));
   return <Reanimated.View pointerEvents="none" style={[styles.breath, ring]} />;
+}
+
+// Planche 05 : pendant la sonnerie, la photo respire (5 % toutes les 3 s) ; décroché, elle se pose.
+function BreathingAvatar({ uri, breathing }: { uri: string | null | undefined; breathing: boolean }) {
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    if (!breathing) {
+      scale.set(timing(1, DURATION.small));
+      return;
+    }
+    scale.set(withRepeat(withSequence(withTiming(1.05, { duration: 1500, easing: EASE }), withTiming(1, { duration: 1500, easing: EASE })), -1, false));
+  }, [breathing, scale]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  return (
+    <Reanimated.View style={style}>
+      <Avatar uri={uri} size={132} />
+    </Reanimated.View>
+  );
 }
 
 type IconComponent = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;

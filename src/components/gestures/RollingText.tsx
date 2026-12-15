@@ -38,11 +38,13 @@ function Digit({ digit, style, line }: { digit: number; style: TextStyle; line: 
 // Planche 01 : « 513 km », « 5 j » : quand la valeur change, chaque chiffre roule comme un compteur
 // mécanique. Les chiffres sont rangés depuis la droite : 9 → 10 fait rouler les unités, pas tout.
 export function RollingText({ text, style }: { text: string; style: TextStyle }) {
-  const flat: TextStyle = StyleSheet.flatten(style) ?? {};
+  // Les marges et le placement vont à la rangée, le reste (police, couleur) à chaque chiffre.
+  const { margin, marginTop, marginBottom, marginLeft, marginRight, marginHorizontal, marginVertical, alignSelf, ...flat }: TextStyle = StyleSheet.flatten(style) ?? {};
+  const outer = { margin, marginTop, marginBottom, marginLeft, marginRight, marginHorizontal, marginVertical, alignSelf };
   const line = flat.lineHeight ?? Math.round((flat.fontSize ?? 14) * 1.3);
   const chars = [...text];
   return (
-    <View accessible accessibilityLabel={text} style={styles.row}>
+    <View accessible accessibilityLabel={text} style={[styles.row, outer]}>
       {chars.map((char, index) => {
         const key = chars.length - index;
         return /\d/.test(char) ? (
