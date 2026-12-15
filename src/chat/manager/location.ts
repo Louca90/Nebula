@@ -79,6 +79,12 @@ function send(core: ChatCore, contact: string, id: string, location: SharedLocat
   }
 }
 
+// Le partage en cours avec ce contact : jusqu'à quand, et s'il dure « tant que l'app est ouverte ».
+export function sharedLocationShare(contact: string): { until: number; open: boolean } | null {
+  const share = loadShares().get(contact);
+  return share && !share.once ? { until: share.until, open: !!share.open } : null;
+}
+
 export function sharedLocationId(contact: string): string | null {
   const share = loadShares().get(contact);
   return share && !share.once ? share.id : null;

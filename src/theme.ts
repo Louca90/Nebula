@@ -130,6 +130,9 @@ export const fixed = {
   petalPink: '#F4B6C8',
   // Le rail de durée du bouton Position.
   railTrack: 'rgba(255, 255, 255, 0.18)',
+  // La pastille « en direct » de la carte.
+  liveGreen: '#7CE3A0',
+  liveGreenSoft: 'rgba(20, 60, 38, 0.92)',
   // Petit paysage qui montre l'effet des filtres, et son fond.
   scene: { sky: '#7FBDF0', sun: '#FFC93C', cloud: '#FFFFFF', hill: '#7CC36A', hillDark: '#2E8B4A', house: '#E5483B' },
   filterStripBackground: '#1C1C1E',

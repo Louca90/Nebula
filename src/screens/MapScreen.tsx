@@ -1,3 +1,6 @@
+import { LivePill } from './map/LivePill';
+import { DistanceThread } from './map/DistanceThread';
+import { RollingText } from '../components/gestures/RollingText';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Image, PermissionsAndroid, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Camera, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
@@ -385,6 +388,16 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
         </RoundButton>
       </Reanimated.View>
 
+      {/* Planche 06 : mon partage en direct, en pastille sous le titre ; un revers l'arrête. */}
+      {sharingWith.slice(0, 1).map((contact) => {
+        const share = chat.locationShare(contact.publicKey);
+        return share ? (
+          <View key={contact.publicKey} style={[styles.live, { top: top + spacing.sm + 60 }]} pointerEvents="box-none">
+            <LivePill until={share.until} open={share.open} now={now} onStop={() => chat.stopLocation(contact.publicKey)} />
+          </View>
+        ) : null;
+      })}
+
       {/* Le panneau du bas : un glissé horizontal qui part d'ici change d'onglet (voir tabSwipeLock) ; sur
           la carte elle-même, les glissés la déplacent. */}
       <GestureDetector gesture={panelSwipe}>
@@ -424,6 +437,16 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
         ) : (
           <Text style={styles.cardText}>{t('carte.personne')}</Text>
         )}
+        {/* Planche 10 : la distance en grand, qui roule quand elle change, et le fil entre vous deux. */}
+        {hasMap && chosen && me && (
+          <View style={styles.thread}>
+            <View style={styles.threadHead}>
+              <RollingText text={formatDistance(distanceKm(me, chosen.location), t('position.virgule'))} style={styles.threadKm} />
+              <Text style={styles.cardText}>{t('carte.entreVous')}</Text>
+            </View>
+            <DistanceThread color={ink.ink} />
+          </View>
+        )}
         {hasMap && (!france || franceProgress !== null) && (
           <View style={styles.france}>
             <View style={styles.flex}>
@@ -458,6 +481,10 @@ const useStyles = createStyles((colors) => {
   const p = darkPalette(colors) ? DARK_INK : LIGHT_INK;
   return {
   flex: { flex: 1 },
+  live: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  thread: { marginTop: 10 },
+  threadHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  threadKm: { fontSize: 26, fontWeight: '700', color: p.ink, fontVariant: ['tabular-nums'], lineHeight: 30 },
   screen: { flex: 1, backgroundColor: p.map.background },
   blank: { backgroundColor: p.map.background },
   header: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
