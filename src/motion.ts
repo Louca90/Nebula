@@ -3,6 +3,7 @@ import {
   LinearTransition,
   ReduceMotion,
   withDelay,
+  withSpring,
   withTiming,
   type EntryExitAnimationFunction,
 } from 'react-native-reanimated';
@@ -78,3 +79,18 @@ export function popOut(duration: number = DURATION.small): EntryExitAnimationFun
 
 // Une liste qui se réordonne : les éléments glissent à leur nouvelle place.
 export const reflow = LinearTransition.duration(220).easing(EASE).reduceMotion(ReduceMotion.System);
+
+// Les quatre ressorts des planches gestes (raideur / amortissement, masse 1). Ils servent aux gestes,
+// où l'élan du doigt doit continuer : un ressort reprend la vitesse là où le doigt l'a laissée.
+// - vif : appuis, détentes ; doux : pages, cartes ; souple : lâcher avec élan ; rebond : cœur, pouces.
+export const SPRING = {
+  vif: { stiffness: 600, damping: 38 },
+  doux: { stiffness: 380, damping: 31 },
+  souple: { stiffness: 260, damping: 26 },
+  rebond: { stiffness: 180, damping: 12 },
+} as const;
+
+export function spring(toValue: number, kind: keyof typeof SPRING = 'doux', velocity = 0) {
+  'worklet';
+  return withSpring(toValue, { ...SPRING[kind], mass: 1, velocity, reduceMotion: ReduceMotion.System });
+}

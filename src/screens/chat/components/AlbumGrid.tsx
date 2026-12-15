@@ -1,11 +1,13 @@
-import { useRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Message } from '../../../chat/database';
 import { chat } from '../../../chat/manager';
 import { parseMeta } from '../../../chat/meta';
 import { createStyles, radius } from '../../../theme';
+import { LikeBurst } from '../../../components/LikeAnimation';
 import { TransferPear } from '../../../components/TransferPear';
+import { useDoubleTap } from '../hooks/useDoubleTap';
 import { useTransferAnimation } from '../hooks/useTransferAnimation';
 
 import { LONG_PRESS_MS, MEDIA_WIDTH } from '../constants';
@@ -35,9 +37,11 @@ type CellProps = {
   onOpen: (message: Message, rect: Rect) => void;
   onLongPress: (message: Message) => void;
   onPrepare?: (message: Message) => void;
+  // Double appui sur une case : like de ce média-là (grand cœur au milieu de la case).
+  onLike?: (message: Message) => void;
 };
 
-function Cell({ message, width, height, hidden, onOpen, onLongPress, onPrepare }: CellProps) {
+function Cell({ message, width, height, hidden, onOpen, onLongPress, onPrepare, onLike }: CellProps) {
   const styles = useStyles();
   const view = useRef<ViewRef>(null);
   // L'avancement du transfert est lu ici : la bulle, elle, ne se redessine que si son message change.
@@ -46,11 +50,21 @@ function Cell({ message, width, height, hidden, onOpen, onLongPress, onPrepare }
   const receiving = message.status === 'receiving';
   const thumb = parseMeta(message.meta).thumb;
   const size = { width, height, borderRadius: 6 };
+  const [heart, setHeart] = useState(0);
+  const press = useDoubleTap(
+    onLike
+      ? () => {
+          setHeart(Date.now());
+          onLike(message);
+        }
+      : undefined,
+    () => view.current?.measureInWindow((x, y, w, h) => onOpen(message, { x, y, width: w, height: h })),
+  );
 
   return (
     <Pressable
       ref={view}
-      onPress={() => view.current?.measureInWindow((x, y, w, h) => onOpen(message, { x, y, width: w, height: h }))}
+      onPress={press}
       onPressIn={() => onPrepare?.(message)}
       onLongPress={() => onLongPress(message)}
       delayLongPress={LONG_PRESS_MS}
@@ -67,6 +81,7 @@ function Cell({ message, width, height, hidden, onOpen, onLongPress, onPrepare }
         </View>
       )}
       <TransferPear transfer={transfer} small />
+      {onLike && <LikeBurst token={heart} size={Math.min(56, height * 0.5)} style={StyleSheet.absoluteFill} />}
     </Pressable>
   );
 }
@@ -79,9 +94,10 @@ type Props = {
   onOpen: (message: Message, rect: Rect) => void;
   onLongPress: (message: Message) => void;
   onPrepare?: (message: Message) => void;
+  onLike?: (message: Message) => void;
 };
 
-export function AlbumGrid({ members, viewingId, onOpen, onLongPress, onPrepare }: Props) {
+export function AlbumGrid({ members, viewingId, onOpen, onLongPress, onPrepare, onLike }: Props) {
   const styles = useStyles();
   const wide = members.length % 2 === 1;
   return (
@@ -96,6 +112,7 @@ export function AlbumGrid({ members, viewingId, onOpen, onLongPress, onPrepare }
           onOpen={onOpen}
           onLongPress={onLongPress}
           onPrepare={onPrepare}
+          onLike={onLike}
         />
       ))}
     </View>

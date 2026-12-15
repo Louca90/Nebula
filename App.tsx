@@ -843,14 +843,14 @@ function App() {
           setPairOpen(true);
         }}
         onRequests={() => setRoute({ name: 'requests' })}
-        onOpenChat={(contact) => setRoute({ name: 'chat', publicKey: contact.publicKey })}
+        onOpenChat={(contact, reply) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: reply ? 'reply' : undefined })}
         onProfile={(contact) => setRoute({ name: 'contact', publicKey: contact.publicKey })}
         onMedia={(contact) => setRoute({ name: 'media', publicKey: contact.publicKey })}
         onPense={(contact) => setRoute({ name: 'pense', publicKey: contact.publicKey })}
         onDates={() => setRoute({ name: 'dates' })}
         onCycle={() => setRoute({ name: 'cycle' })}
         onMap={(contact) => setRoute({ name: 'map', focus: contact.publicKey })}
-        onShareLocation={(contact) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: 'location' })}
+        onShareLocation={(contact, seconds) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: seconds ? `location:${seconds}` : 'location' })}
         onCamera={(contact) => setRoute({ name: 'camera', to: contact.publicKey })}
       />
     );

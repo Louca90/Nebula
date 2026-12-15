@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import { File as FsFile } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { GestureDetector, usePinchGesture } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Check } from 'lucide-react-native';
 
 import { Message } from '../../chat/database';
@@ -13,7 +15,7 @@ import { PlayIcon } from '../../components/PlayIcon';
 import { usePressFeedback } from '../../components/ui';
 import { dateLocale, t } from '../../i18n';
 import { EmptyState } from '../../components/EmptyState';
-import { DURATION, EASE, enterUp, timing } from '../../motion';
+import { DURATION, EASE, enterUp, spring, timing } from '../../motion';
 import { createStyles, fixed, radius, spacing, useColors } from '../../theme';
 import { haptics } from '../../haptics';
 import { browsable, loadViewerMedia, MediaViewer, Viewing } from '../chat/components/MediaViewer';
@@ -22,6 +24,10 @@ import { dayLabel } from '../chat/format';
 type ViewRef = ComponentRef<typeof View>;
 
 const COLUMNS = 3;
+// Planche 13 : pincer la grille passe de 3 à 5 colonnes, écarter revient à 3.
+const DENSE_COLUMNS = 5;
+const PINCH_IN = 0.8;
+const PINCH_OUT = 1.2;
 const GAP = 3;
 const APPEAR_MS = 220;
 // Cascade d'apparition : seulement les premières cases (et lignes de fichiers), 25 ms d'écart.
@@ -215,7 +221,32 @@ export function ContactMedia({ messages, fixedKind, selection }: { messages: Mes
   // Mesurée sur la grille elle-même, arrondie vers le bas : trois cases tiennent toujours sur une ligne
   // (avec la largeur de l'écran, un arrondi en trop renvoyait la troisième à la ligne).
   const [gridWidth, setGridWidth] = useState(0);
-  const tileSize = Math.floor((gridWidth - GAP * (COLUMNS - 1)) / COLUMNS);
+  const [columns, setColumns] = useState(COLUMNS);
+  const tileSize = Math.floor((gridWidth - GAP * (columns - 1)) / columns);
+  // La grille suit les doigts en direct (léger), puis se replace au nouveau nombre de colonnes avec un tic.
+  const pinch = useSharedValue(1);
+  const changeColumns = (next: number) => {
+    setColumns((current) => {
+      if (current !== next) haptics.tick();
+      return next;
+    });
+  };
+  const pinchGesture = usePinchGesture({
+    onUpdate: (event) => {
+      'worklet';
+      pinch.set(Math.min(1.15, Math.max(0.85, 1 + (event.scale - 1) * 0.5)));
+    },
+    onDeactivate: (event) => {
+      'worklet';
+      if (event.scale < PINCH_IN) scheduleOnRN(changeColumns, DENSE_COLUMNS);
+      else if (event.scale > PINCH_OUT) scheduleOnRN(changeColumns, COLUMNS);
+    },
+    onFinalize: () => {
+      'worklet';
+      pinch.set(spring(1, 'doux'));
+    },
+  });
+  const pinchStyle = useAnimatedStyle(() => ({ transform: [{ scale: pinch.get() }] }));
 
   const openMedia = (message: Message, view: ViewRef | null) => {
     view?.measureInWindow(async (x, y, width, height) => {
@@ -254,11 +285,13 @@ export function ContactMedia({ messages, fixedKind, selection }: { messages: Mes
         {shown.length === 0 ? (
           <EmptyState label={kind === 'media' ? t('contact.aucunMedia') : t('contact.aucunFichier')} />
         ) : kind === 'media' ? (
-          <View style={styles.grid} onLayout={({ nativeEvent }) => setGridWidth(nativeEvent.layout.width)}>
-            {tileSize > 0 && media.map((message, index) => (
-              <Tile key={message.id} message={message} size={tileSize} index={index} onOpen={openMedia} selection={selection} />
-            ))}
-          </View>
+          <GestureDetector gesture={pinchGesture}>
+            <Reanimated.View style={[styles.grid, pinchStyle]} onLayout={({ nativeEvent }) => setGridWidth(nativeEvent.layout.width)}>
+              {tileSize > 0 && media.map((message, index) => (
+                <Tile key={message.id} message={message} size={tileSize} index={index} onOpen={openMedia} selection={selection} />
+              ))}
+            </Reanimated.View>
+          </GestureDetector>
         ) : (
           <View style={styles.files}>
             {files.map((message, index) => (

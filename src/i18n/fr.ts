@@ -474,6 +474,7 @@ export const fr = {
     envoyerN: 'Envoyer ({n})',
   },
   notifications: {
+    canalTransferts: 'Transferts de fichiers',
     canalEnvoi: 'Envoi des messages',
     envoiEnCours: 'Envoi à {nom}…',
     canal: 'Messages',
@@ -1084,6 +1085,8 @@ export const fr = {
     jours: 'jours',
     jour: 'jour',
     restant: 'dans {j} j {h} h',
+    // Maintenir le compte à rebours : le détail jusqu'à la seconde.
+    restantDetail: 'dans {j} j {h} h {m} min {s} s',
     aujourdhui: 'C’est aujourd’hui',
     aNePasOublier: 'À ne pas oublier',
     ajouter: 'Ajouter une date',

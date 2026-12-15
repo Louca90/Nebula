@@ -369,6 +369,7 @@ export const de: Dictionary = {
     envoyerN: 'Senden ({n})',
   },
   notifications: {
+    canalTransferts: 'Dateiübertragungen',
     canalEnvoi: 'Nachrichten senden',
     envoiEnCours: 'Wird an {nom} gesendet…',
     canal: 'Nachrichten',

@@ -117,6 +117,19 @@ export const fixed = {
   editorTextColors: ['#FFFFFF', '#000000', '#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#00C7BE', '#007AFF', '#AF52DE', '#FF2D92'],
   // Cœur du double appui.
   heart: '#FF6B8A',
+  // Le voile sombre derrière un menu de geste (roue des humeurs).
+  scrim: 'rgba(0, 0, 0, 0.55)',
+  // Le vinyle de la ligne Musique : disque noir, sillons à peine visibles, pochette vide lilas foncé.
+  vinyl: '#111111',
+  vinylGroove: 'rgba(255, 255, 255, 0.12)',
+  cardSolid: '#2A2040',
+  // La lanterne d'une pensée : halo doré, cœur clair.
+  lanternGlow: 'rgba(244, 196, 120, 0.55)',
+  lanternCore: '#FFE6B8',
+  // Les pétales du jumelage.
+  petalPink: '#F4B6C8',
+  // Le rail de durée du bouton Position.
+  railTrack: 'rgba(255, 255, 255, 0.18)',
   // Petit paysage qui montre l'effet des filtres, et son fond.
   scene: { sky: '#7FBDF0', sun: '#FFC93C', cloud: '#FFFFFF', hill: '#7CC36A', hillDark: '#2E8B4A', house: '#E5483B' },
   filterStripBackground: '#1C1C1E',

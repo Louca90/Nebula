@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { findNodeHandle, Pressable, StyleSheet, View } from 'react-native';
 import Reanimated, { useAnimatedProps, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, G, Path } from 'react-native-svg';
@@ -22,6 +22,7 @@ const BAR_PADDING = 6;
 const ICON_SIZE = 24;
 const LILY_SIZE = 26;
 const SLIDE_MS = 300;
+const LEAD_MS = 160;
 const SLIDE_STEP = SLOT_WIDTH + SLOT_GAP;
 // Le verre de la planche : backdrop-filter: blur(60px) saturate(180%), voile rgba(28, 22, 40, .38), filet
 // intérieur de 1 px blanc à 8 %, ombre 0 10 30 noire à 35 %. Flou natif en direct (NebulaBlurView) :
@@ -124,13 +125,24 @@ export function BottomBar({ active, onChange, blurTarget }: { active: Tab; onCha
   const styles = useStyles();
   const bottom = useNavigationBarHeight();
   const activeIndex = Math.max(0, TABS.findIndex(({ tab }) => tab === active));
-  const position = useSharedValue(activeIndex);
+  // Pastille liquide (planche 18) : ses deux bords voyagent séparément. Le bord avant part vite vers
+  // l'onglet visé, le bord arrière le rejoint ensuite : la pastille s'étire comme une goutte puis se resserre.
+  const leftEdge = useSharedValue(activeIndex);
+  const rightEdge = useSharedValue(activeIndex);
+  const previous = useRef(activeIndex);
 
   useEffect(() => {
-    position.set(timing(activeIndex, SLIDE_MS));
-  }, [activeIndex, position]);
+    const forward = activeIndex > previous.current;
+    previous.current = activeIndex;
+    leftEdge.set(timing(activeIndex, forward ? SLIDE_MS : LEAD_MS));
+    rightEdge.set(timing(activeIndex, forward ? LEAD_MS : SLIDE_MS));
+  }, [activeIndex, leftEdge, rightEdge]);
 
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: position.get() * SLIDE_STEP }] }));
+  const slide = useAnimatedStyle(() => {
+    const left = Math.min(leftEdge.get(), rightEdge.get());
+    const right = Math.max(leftEdge.get(), rightEdge.get());
+    return { width: SLOT_WIDTH + (right - left) * SLIDE_STEP, transform: [{ translateX: left * SLIDE_STEP }] };
+  });
 
   // Le numéro natif de la cible (les pages). La vue floue le résout elle-même à chaque image : même s'il
   // arrive après elle, le verre apparaît dès qu'il est connu, sans jamais rester bloqué.

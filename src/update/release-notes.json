@@ -1,6 +1,6 @@
 {
-  "version": "1.1.23",
-  "versionCode": 25,
-  "summary": "- Les vidéos sont compressées avant l'envoi : 3 à 10 fois plus légères, sans perte visible, elles partent et arrivent bien plus vite.\n- Photos, vidéos et fichiers jusqu'à 300 Mo arrivent même quand l'autre n'est pas dans l'app (25 Mo avant).\n- Un gros fichier ne reste plus bloqué : le transfert continue app fermée et reprend là où il s'était arrêté.",
+  "version": "1.1.24",
+  "versionCode": 26,
+  "summary": "- Double appui sur une photo ou une vidéo pour la liker, sans gêner l'ouverture ni les options.\n- L'accueil répond au doigt : roue des humeurs, rail de durée pour la position, glisser pour répondre.\n- Ses pensées arrivent en lanternes, le compte à rebours se détaille à la seconde, l'anneau du cycle se fait tourner.\n- Les gros transferts continuent quand l'un des deux quitte l'app, et vont plus vite.\n- Mise à jour bien plus légère à télécharger (environ 70 Mo au lieu de 110 Mo).",
   "pages": {}
 }

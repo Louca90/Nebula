@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { ArrowLeft } from 'lucide-react-native';
@@ -16,10 +16,17 @@ import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
+import { Lantern } from '../components/gestures/Lantern';
+import { RollingText } from '../components/gestures/RollingText';
 
 // Planche « Pense à toi et pouce contre pouce » : un appui sur le lys envoie une pensée (une vibration
 // douce chez l'autre) ; en bas, les deux pouces posés en même temps font vibrer les deux téléphones.
 type Props = { contact: Contact; onBack: () => void };
+
+// Les pensées reçues déjà montrées en lanterne aujourd'hui : on ne rejoue que les nouvelles.
+let shownTheirs = { day: '', count: 0 };
+const MAX_LANTERNS = 3;
+const LANTERN_GAP_MS = 300;
 
 const BUTTON = 184;
 const RING_COUNT = 3;
@@ -82,12 +89,27 @@ export function PenseScreen({ contact, onBack }: Props) {
   const open = useSharedValue(1);
   const beat = useSharedValue(1);
   const count = stats.mineToday + stats.theirsToday;
+  const { height } = useWindowDimensions();
+  // Planche 21 : ses nouvelles pensées montent du bas en lanternes, l'une après l'autre ; planche 04 :
+  // la mienne part vers le haut.
+  const [lanterns, setLanterns] = useState<{ id: number; mode: 'arrive' | 'part'; delay: number }[]>([]);
+  useEffect(() => {
+    const day = new Date().toDateString();
+    const seen = shownTheirs.day === day ? shownTheirs.count : 0;
+    const fresh = Math.min(MAX_LANTERNS, Math.max(0, stats.theirsToday - seen));
+    shownTheirs = { day, count: stats.theirsToday };
+    if (fresh === 0) return;
+    const now = Date.now();
+    setLanterns((current) => [...current, ...Array.from({ length: fresh }, (_, index) => ({ id: now + index, mode: 'arrive' as const, delay: index * LANTERN_GAP_MS }))]);
+  }, [stats.theirsToday]);
+  const dropLantern = (id: number) => setLanterns((current) => current.filter((item) => item.id !== id));
 
   const send = () => {
     haptics.success();
     chat.sendThought(contact.publicKey);
     setWave((value) => value + 1);
     setSent(true);
+    setLanterns((current) => [...current.slice(-4), { id: Date.now(), mode: 'part', delay: 0 }]);
     beat.set(withSequence(...BEAT.map((value) => withTiming(value, { duration: 220, easing: EASE }))));
   };
   const beatStyle = useAnimatedStyle(() => ({ transform: [{ scale: beat.get() }] }));
@@ -152,13 +174,16 @@ export function PenseScreen({ contact, onBack }: Props) {
           {Array.from({ length: RING_COUNT }, (_, index) => (
             <Ring key={index} wave={wave} index={index} />
           ))}
+          {lanterns.map((lantern) => (
+            <Lantern key={lantern.id} mode={lantern.mode} delay={lantern.delay} from={height * 0.55} onDone={() => dropLantern(lantern.id)} />
+          ))}
           <Pressable onPress={send} accessibilityRole="button" accessibilityLabel={t('pense.envoyer')} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
             <Reanimated.View style={beatStyle}>
               <Lily size={104} color={colors.text} open={open} />
             </Reanimated.View>
           </Pressable>
         </View>
-        <Text style={styles.count}>{count}</Text>
+        <RollingText text={String(count)} style={styles.count} />
         <Text style={styles.caption}>{caption}</Text>
       </View>
 

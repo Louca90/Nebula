@@ -18,6 +18,13 @@ export const haptics = {
   success() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(warn);
   },
+  // Planches gestes : tic d'un cran franchi (roue, rail, anneau) et choc sourd d'un lâcher réussi.
+  tick() {
+    Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Tick).catch(warn);
+  },
+  thud() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(warn);
+  },
   error() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(warn);
   },

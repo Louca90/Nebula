@@ -18,6 +18,7 @@ import { enterUp, timing } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { PageBackdrop } from '../components/PageBackdrop';
+import { RollingText } from '../components/gestures/RollingText';
 
 // Planche « Nos dates et compte à rebours ». Tout change des deux côtés : chaque modification part
 // chez l'autre téléphone (la plus récente gagne).
@@ -197,6 +198,25 @@ export function DatesScreen({ partner, onBack }: Props) {
   const hours = next !== null ? Math.max(0, Math.floor(((next - now) % (24 * HOUR)) / HOUR)) : 0;
   const sorted = useMemo(() => [...data.dates].sort((a, b) => nextOccurrence(a, now) - nextOccurrence(b, now)), [data.dates, now]);
 
+  // Planche 12 : maintenir le compte à rebours le déplie jusqu'à la seconde, qui défile ; lâcher le referme.
+  const [detail, setDetail] = useState<number | null>(null);
+  useEffect(() => {
+    if (detail === null) return;
+    const timer = setInterval(() => setDetail(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [detail !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  const holdDetail = () => {
+    haptics.action();
+    setDetail(Date.now());
+  };
+  const left = next !== null && detail !== null ? Math.max(0, next - detail) : 0;
+  const detailText = t('dates.restantDetail', {
+    j: Math.floor(left / (24 * HOUR)),
+    h: String(Math.floor((left % (24 * HOUR)) / HOUR)).padStart(2, '0'),
+    m: String(Math.floor((left % HOUR) / 60_000)).padStart(2, '0'),
+    s: String(Math.floor((left % 60_000) / 1000)).padStart(2, '0'),
+  });
+
   const fill = useSharedValue(0);
   useEffect(() => {
     const target = days === null ? 0 : Math.max(0.06, 1 - days / RING_SPAN_DAYS);
@@ -215,20 +235,20 @@ export function DatesScreen({ partner, onBack }: Props) {
       </View>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Reanimated.View entering={enterUp(10, 300)} style={styles.countdown}>
-          <View style={styles.ring}>
+          <Pressable onLongPress={next !== null ? holdDetail : undefined} delayLongPress={300} onPressOut={() => setDetail(null)} style={styles.ring} accessibilityHint={next !== null ? detailText : undefined}>
             <Svg width={RING} height={RING} viewBox="0 0 132 132" style={styles.ringSvg}>
               <Circle cx={66} cy={66} r={RING_R} fill="none" stroke={fixed.ringTrack} strokeWidth={8} />
               <AnimatedCircle cx={66} cy={66} r={RING_R} fill="none" stroke={fixed.lilac} strokeWidth={8} strokeLinecap="round" strokeDasharray={CIRCUMFERENCE} animatedProps={arc} />
             </Svg>
             <View style={[StyleSheet.absoluteFill, styles.ringCenter]}>
-              <Text style={styles.ringNumber}>{days ?? '–'}</Text>
+              {days === null ? <Text style={styles.ringNumber}>–</Text> : <RollingText text={String(days)} style={styles.ringNumber} />}
               <Text style={styles.ringUnit}>{days === 1 ? t('dates.jour') : t('dates.jours')}</Text>
             </View>
-          </View>
+          </Pressable>
           <View style={styles.countText}>
             <Text style={styles.cap}>{t('dates.prochaineFois')}</Text>
             <Text style={styles.nextDate}>{next !== null ? format(next, { weekday: 'long', day: 'numeric', month: 'short' }) : t('dates.aucune')}</Text>
-            {next !== null && <Text style={styles.remaining}>{days === 0 ? t('dates.aujourdhui') : t('dates.restant', { j: days ?? 0, h: String(hours).padStart(2, '0') })}</Text>}
+            {next !== null && (detail !== null ? <RollingText text={detailText} style={styles.remaining} /> : <Text style={styles.remaining}>{days === 0 ? t('dates.aujourdhui') : t('dates.restant', { j: days ?? 0, h: String(hours).padStart(2, '0') })}</Text>)}
             <Pressable onPress={() => setEditing({ mode: 'next', date: next !== null ? { id: 'next', title: '', at: next, yearly: false } : null })} style={styles.change}>
               <Text style={styles.changeText}>{next !== null ? t('dates.changer') : t('dates.choisir')}</Text>
             </Pressable>

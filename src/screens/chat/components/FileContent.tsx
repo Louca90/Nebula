@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Image, ImageStyle, Pressable, StyleProp, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { timing } from '../../../motion';
@@ -11,7 +11,9 @@ import { parseMeta } from '../../../chat/meta';
 import { jpegDataUri } from '../../../chat/thumb';
 import { chat } from '../../../chat/manager';
 import { Pear } from '../../../components/Pear';
+import { LikeBurst } from '../../../components/LikeAnimation';
 import { TransferPear } from '../../../components/TransferPear';
+import { useDoubleTap } from '../hooks/useDoubleTap';
 import { useTransferAnimation } from '../hooks/useTransferAnimation';
 import { BubblePalette, createStyles, fixed, radius, spacing, useColors } from '../../../theme';
 
@@ -50,6 +52,9 @@ type FileContentProps = {
   // Fichier trop lourd proposé par l'autre : on le reçoit ou on le refuse.
   onAccept?: () => void;
   onRefuse?: () => void;
+  // Double appui sur une photo ou une vidéo : un like, avec un grand cœur au milieu. L'appui simple
+  // n'ouvre alors le média qu'une fois la fenêtre du double appui passée ; l'appui long ne change pas.
+  onLike?: () => void;
 };
 
 // Photo chiffrée sur le disque (lot 2.3) : affichée depuis sa copie déchiffrée.
@@ -92,7 +97,7 @@ export function BlurThumb({ thumb, label, icon, style }: { thumb: string; label?
   );
 }
 
-export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress, onPrepare, onAccept, onRefuse }: FileContentProps) {
+export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress, onPrepare, onAccept, onRefuse, onLike }: FileContentProps) {
   const styles = useStyles();
   const colors = useColors();
   const media = useRef<ViewRef>(null);
@@ -123,11 +128,22 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
   // des deux boutons, au lieu du grand carré, qui prenait tout l'écran sur un petit téléphone.
   const offered = message.status === 'offered';
   const onMedia = once === 0 && (bare || (!!thumb && !offered));
+  const [heart, setHeart] = useState(0);
+  const likeable = !!onLike && once === 0 && (message.kind === 'image' || message.kind === 'video');
+  const press = useDoubleTap(
+    likeable
+      ? () => {
+          setHeart(Date.now());
+          onLike?.();
+        }
+      : undefined,
+    open,
+  );
 
   return (
     <Pressable
       ref={media}
-      onPress={open}
+      onPress={press}
       onPressIn={onPrepare}
       onLongPress={onLongPress}
       delayLongPress={LONG_PRESS_MS}
@@ -196,6 +212,7 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
         </View>
       )}
       {onMedia && <TransferPear transfer={transfer} />}
+      {likeable && <LikeBurst token={heart} size={72} style={StyleSheet.absoluteFill} />}
     </Pressable>
   );
 }

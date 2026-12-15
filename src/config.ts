@@ -94,6 +94,10 @@ export const MAX_FILE_BYTES = 2 * 1024 * MB;
 // Contrôle de flux : l'envoyeur ne prend pas plus d'avance que ça sur ce que le receveur a écrit.
 // Sans ça, le receveur est débordé : il ne répond plus aux battements de coeur et paraît hors ligne.
 export const SEND_WINDOW_CHUNKS = 128;
+// Nébula : à partir de cette taille, un transfert (envoi, réception, compression vidéo) lance le service
+// de premier plan dès son début, app ouverte : Android refuse souvent de le lancer une fois l'app quittée,
+// et le transfert se figeait dès que l'un des deux sortait de l'app.
+export const TRANSFER_SERVICE_MIN_BYTES = 2 * MB;
 // Nébula : la même avance, comptée en octets (quelle que soit la taille des morceaux), un peu plus grande.
 export const SEND_WINDOW_BYTES = 4 * MB;
 export const WINDOW_POLL_MS = 10;

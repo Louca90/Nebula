@@ -14,7 +14,7 @@ import { haptics } from '../../haptics';
 import * as Sharing from 'expo-sharing';
 import { Bell, Copy, Download, Forward, Images, Pencil, Pin, PinOff, Reply, Search, Send, Timer, Trash2, UserRound } from 'lucide-react-native';
 
-import { deleteMessages, getContactProfile, getContactRows, getConversationSettings, getMutedKinds, getDraft, getMessagePosition, getMessages, getMessageTimeAt, getNewerMessageTime, getPeerState, getPinnedMessages, isBlocked, Message, setDraft as saveDraft } from '../../chat/database';
+import { deleteMessages, getContactProfile, getLastMessage, getContactRows, getConversationSettings, getMutedKinds, getDraft, getMessagePosition, getMessages, getMessageTimeAt, getNewerMessageTime, getPeerState, getPinnedMessages, isBlocked, Message, setDraft as saveDraft } from '../../chat/database';
 import { formatSize, MAX_FILE_BYTES } from '../../chat/files';
 import { exportCopy, openMedia, retainOpenedMedia, saveToGallery, useMediaUri, videoThumbnail } from '../../chat/media';
 import { ALBUM_MAX, albumAt, GroupPosition, groupPosition } from '../../chat/grouping';
@@ -80,7 +80,9 @@ type Props = {
   onCamera: () => void;
 };
 
-export type ChatIntent = 'search' | 'location' | 'ephemeral';
+// location:<secondes> : partage choisi sur le rail du bouton Position de l'accueil (planche 06).
+// reply : glissé depuis la carte du dernier message de l'accueil (planche 03), on répond à son dernier message.
+export type ChatIntent = 'search' | 'location' | 'ephemeral' | 'reply' | `location:${number}`;
 
 export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview, jump, intent, onNotifications, onMedia, onCamera }: Props) {
   const styles = useStyles();
@@ -377,6 +379,12 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     const timer = setTimeout(() => {
       if (intent === 'search') setSearching(true);
       else if (intent === 'location') shareLocation();
+      else if (intent.startsWith('location:')) startSharing({ seconds: Number(intent.slice('location:'.length)), open: false });
+      else if (intent === 'reply') {
+        const last = getLastMessage(contactKey);
+        if (last && last.mine === 0 && last.kind !== 'system' && last.kind !== 'wallpaper') startReply(last);
+        else focusComposer();
+      }
       else chooseEphemeral();
     }, JUMP_PULSE_DELAY_MS);
     return () => clearTimeout(timer);

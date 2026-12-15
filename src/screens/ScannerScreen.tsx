@@ -1,3 +1,4 @@
+import { Petals } from '../components/gestures/Petals';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withTiming, cancelAnimation, Easing, interpolateColor, useReducedMotion, withRepeat } from 'react-native-reanimated';
@@ -122,6 +123,7 @@ export function ScannerPanel({ onKeyReceived }: Props) {
             <Pear height={64} color={colors.onMedia} state="leaf" leafColor={colors.signatureStrong} />
           </Reanimated.View>
         )}
+        {found && <Petals />}
       </View>
       <Text style={styles.text}>
         {invalid ? t('scanner.pasPear') : t('scanner.viser')}

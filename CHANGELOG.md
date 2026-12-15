@@ -1,5 +1,38 @@
 # Journal des versions
 
+## 1.1.24 (versionCode 26)
+
+### Résumé
+
+- Double appui sur une photo ou une vidéo pour la liker, sans gêner l'ouverture ni les options.
+- L'accueil répond au doigt : roue des humeurs, rail de durée pour la position, glisser pour répondre.
+- Ses pensées arrivent en lanternes, le compte à rebours se détaille à la seconde, l'anneau du cycle se fait tourner.
+- Les gros transferts continuent quand l'un des deux quitte l'app, et vont plus vite.
+- Mise à jour bien plus légère à télécharger (environ 70 Mo au lieu de 110 Mo).
+
+### Détails
+
+#### Nouveautés
+
+- Double appui sur une photo ou une vidéo de la conversation : un like, avec un grand cœur sur le média. L'appui simple ouvre toujours le média, l'appui long garde ses options.
+- Accueil : appui long sur la ligne Humeur, une roue des humeurs sort autour du doigt ; glisser choisit, lâcher envoie, lâcher au centre annule.
+- Accueil : appui long sur Position, un rail de durées sort (15 min, 1 h, 8 h) ; lâcher sur une durée partage tout de suite.
+- Accueil : glisser la carte du dernier message vers la droite ouvre la conversation prête à lui répondre.
+- Pense à toi : ses nouvelles pensées montent du bas en lanternes qui éclatent en étincelles ; la mienne part vers le haut.
+- Prochaine fois : maintenir le compte à rebours affiche le temps restant jusqu'à la seconde.
+- Cycle : faire glisser le doigt autour de l'anneau montre chaque jour et sa phase, avec une vibration par jour.
+- Médias partagés : pincer la grille passe à 5 colonnes, écarter revient à 3.
+
+#### Améliorations
+
+- Barre d'onglets : la pastille s'étire vers l'onglet visé puis se resserre.
+- Accueil : les lignes et les boutons se creusent sous le doigt ; les distances et les jours roulent comme un compteur quand ils changent ; le vinyle de la musique tourne derrière la pochette quand elle écoute.
+- Appel : sa photo respire pendant la sonnerie.
+- Jumelage : des pétales s'envolent quand le code est validé.
+- Gros fichiers : la notification « Réception… » / « Envoi… » apparaît dès le début (plus seulement en quittant l'app), ce qui empêche Android de geler l'app en route : le transfert continue quand l'un des deux sort de l'app.
+- Transferts directs plus rapides : l'encodage des morceaux entre JavaScript et Android est fait en natif au lieu de JavaScript.
+- Mise à jour bien plus légère à télécharger : les bibliothèques natives sont compressées dans l'APK (environ 110 Mo → 70 Mo).
+
 ## 1.1.23 (versionCode 25)
 
 ### Résumé

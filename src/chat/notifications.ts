@@ -261,18 +261,22 @@ function enqueue(id: string, task: () => Promise<void>) {
   });
 }
 
+const TRANSFER_CHANNEL_ID = 'transferts';
+
 export function showFileProgress(id: string, name: string, progress: number) {
   const token = fileTokens.get(id) ?? 0;
   activeFiles.add(id);
   enqueue(id, async () => {
     if ((fileTokens.get(id) ?? 0) !== token) return;
-    await ensureChannel();
+    // Nébula : canal discret (ni son ni bandeau) : la notification paraît aussi app ouverte, dès le début
+    // d'une grosse réception, pour tenir l'app éveillée si on la quitte.
+    await notifee.createChannel({ id: TRANSFER_CHANNEL_ID, name: t('notifications.canalTransferts'), importance: AndroidImportance.LOW, vibration: false });
     await notifee.cancelNotification(PAUSED_NOTIFICATION_ID);
     await notifee.displayNotification({
       id: FILE_NOTIFICATION_ID,
       title: t('notifications.reception', { nom: name }),
       android: {
-        channelId: NOTIFICATION_CHANNEL_ID,
+        channelId: TRANSFER_CHANNEL_ID,
         smallIcon: NOTIFICATION_SMALL_ICON,
         onlyAlertOnce: true,
         ongoing: true,
