@@ -52,7 +52,7 @@ export async function handleWake(message: { data?: { [key: string]: unknown }; p
   chat.sync(identity, contacts);
   chat.connectForWake(target ? [target] : contacts.map((contact) => contact.publicKey));
 
-  // Nébula : un fichier reçu en direct qui avance garde l'app éveillée jusqu'au bout (15 min au plus).
+  // Nébula : un fichier reçu en direct qui avance garde l'app éveillée jusqu'au bout (30 min au plus).
   // Avant, tout se coupait au bout de 18 s : une grosse vidéo n'avançait que par bouts, un réveil par
   // minute.
   const start = Date.now();

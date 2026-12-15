@@ -79,7 +79,7 @@ export const BACKGROUND_MAX_AWAKE_MS = 18 * SECOND;
 export const BACKGROUND_QUIET_MS = 4 * SECOND;
 // Nébula : réveillée par un push, l'app reste éveillée tant qu'un fichier reçu en direct avance (le
 // service de premier plan de sa notification de progression garde le processus), au plus ce temps.
-export const BACKGROUND_RECEIVE_MAX_MS = 15 * MINUTE;
+export const BACKGROUND_RECEIVE_MAX_MS = 30 * MINUTE;
 
 // --- Fichiers ---
 

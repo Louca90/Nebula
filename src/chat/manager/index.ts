@@ -58,8 +58,8 @@ const TEXT_RELAY_CHECK_MS = 3500;
 const BACKGROUND_SEND_MS = 45 * 1000;
 const BACKGROUND_FILES_MS = 3 * 60 * 1000;
 // Nébula : un fichier qui avance encore (morceau confirmé ou déposé il y a moins de 20 s) garde l'app
-// éveillée au-delà, jusqu'à 15 min : une vidéo de 25 Mo sur une 4G lente n'est plus coupée en route.
-const BACKGROUND_FILES_MAX_MS = 15 * 60 * 1000;
+// éveillée au-delà, jusqu'à 30 min : une vidéo de 300 Mo sur une 4G lente n'est plus coupée en route.
+const BACKGROUND_FILES_MAX_MS = 30 * 60 * 1000;
 const FILE_PROGRESS_RECENT_MS = 20 * 1000;
 const BACKGROUND_SEND_POLL_MS = 1000;
 // Seul un envoi récent retient l'app : un vieux message qui n'a jamais pu partir (pas de réseau chez
@@ -345,7 +345,7 @@ class ChatManager extends ChatCore {
       // laisser jusqu'à la réouverture.
       // Sans réseau, rien ne peut partir : on ne retient pas l'app pour ça.
       if (this.online && getUndelivered(contact).some((message) => message.created_at > since && message.status !== 'refused' && getUpload(message.id, contact)?.state !== 'uploaded' && prefersRelay(this, contact, message))) return 'files';
-      // Nébula : un fichier que seul le direct peut livrer (plus de 25 Mo, ou relais refusé) : l'app reste
+      // Nébula : un fichier que seul le direct peut livrer (plus de 300 Mo, ou relais refusé) : l'app reste
       // éveillée le temps que l'autre téléphone, réveillé par push, se connecte et le demande (3 min),
       // puis tant qu'il avance. Avant, elle se fermait dès le réveil envoyé : l'autre téléphone se
       // connectait pour rien et le fichier attendait la réouverture de l'app.

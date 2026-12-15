@@ -5,15 +5,17 @@ import { log } from '../log';
 import { wakeUrl } from '../remoteConfig';
 import { currentUser } from './tokens';
 import { fetchWithin } from './fetchWithin';
+import { RELAY_CHUNK_BYTES, RELAY_PART_BYTES, relayParts } from '../chat/relayLayout';
 
 const RESERVE_TIMEOUT_MS = 20 * 1000;
 
 // Relais des fichiers par la Realtime Database (voir DOCS_SERVEUR.md) : le serveur réserve l'envoi,
 // puis le téléphone écrit et lit lui-même les morceaux chiffrés sous relay/{id}/chunks/{n}.
 
-export const RELAY_MAX_BYTES = 25 * 1024 * 1024;
-// Même taille que le serveur : un fichier de `size` octets fait ceil(size / RELAY_CHUNK_BYTES) morceaux.
-export const RELAY_CHUNK_BYTES = 512 * 1024;
+// Un dépôt (une réservation) : 25 Mo au plus, comme le serveur. Tailles et découpage en parts d'un
+// fichier plus gros : src/chat/relayLayout.ts.
+export const RELAY_MAX_BYTES = RELAY_PART_BYTES;
+export { RELAY_CHUNK_BYTES };
 
 export type Reservation = { id: string; chunks: number };
 
@@ -50,6 +52,7 @@ export async function downloadRelayChunk(id: string, index: number): Promise<str
   return typeof value === 'string' ? value : null;
 }
 
+// Toutes les parts d'un fichier (voir relayParts).
 export async function deleteRelay(id: string) {
-  await remove(ref(getDatabase(), `relay/${id}`)).catch((e) => log.warn('suppression du relais', e));
+  await Promise.all(relayParts(id).map((part) => remove(ref(getDatabase(), `relay/${part}`)).catch((e) => log.warn('suppression du relais', e))));
 }

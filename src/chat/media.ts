@@ -211,7 +211,9 @@ function newKey(id: string) {
 // Crée (ou reprend, resume) le fichier chiffré id, de plainSize octets en clair. Une reprise garde les
 // morceaux complets déjà écrits ; un fichier coupé en pleine écriture, ou un ancien fichier partiel en
 // clair, repart de zéro.
-export function createStored(id: string, plainSize: number, resume: boolean): StoredWriter {
+// align (Nébula) : une reprise repart sur un multiple de align octets (multiple de STORE_CHUNK_BYTES),
+// pour un téléchargement qui avance par morceaux plus gros que ceux du disque (relais : 512 Ko).
+export function createStored(id: string, plainSize: number, resume: boolean, align = STORE_CHUNK_BYTES): StoredWriter {
   const file = storedFile(id);
   if (resume && file.exists) {
     const key = getStoreKey(id);
@@ -229,7 +231,10 @@ export function createStored(id: string, plainSize: number, resume: boolean): St
       const body = total - HEADER_BYTES;
       const step = chunk + CHUNK_OVERHEAD;
       if (plainLength(total, chunk) === plainSize) return sealedWriter(file, from_base64(key), plainSize, chunkCount(plainSize, chunk));
-      if (body % step === 0) return sealedWriter(file, from_base64(key), plainSize, body / step);
+      if (body % step === 0) {
+        const perAlign = align / STORE_CHUNK_BYTES;
+        return sealedWriter(file, from_base64(key), plainSize, Math.floor(body / step / perAlign) * perAlign);
+      }
     }
   }
   // Clé et fichier créés d'un trait (sans attente) : le nettoyage des clés ne peut pas passer entre les deux.
