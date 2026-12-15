@@ -1,5 +1,5 @@
 import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, PermissionsAndroid, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { FadeIn, FadeInRight, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -209,6 +209,15 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const root = useRef<ViewRef>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollTopOnReselect('home', scrollRef);
+  // Planche 01 : tirer l'accueil vers le bas redemande sa musique et relit tout ; le rond tourne en lilas.
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = () => {
+    haptics.tick();
+    setRefreshing(true);
+    chat.askMusic();
+    setNow(Date.now());
+    setTimeout(() => setRefreshing(false), REFRESH_MS);
+  };
   const [wheel, setWheel] = useState<{ x: number; y: number } | null>(null);
   const [hovered, setHovered] = useState<MoodId | null>(null);
   const hoveredRef = useRef<MoodId | null>(null);
@@ -456,7 +465,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   return (
     <View ref={root} collapsable={false} style={styles.screen}>
       <PageBackdrop page="nous" />
-      <ScrollView ref={scrollRef} scrollEnabled={!wheel && !rail && !arc} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[fixed.lilac]} progressBackgroundColor={fixed.cardSolid} />} scrollEnabled={!wheel && !rail && !arc} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
         {header}
 
         <Reanimated.View entering={enterUp(8, 260)} style={styles.who}>
@@ -812,6 +821,7 @@ function MusicRow({ name, onHeart }: { name: string; onHeart: (track: Track) => 
 }
 
 const MENU_MS = 4000;
+const REFRESH_MS = 900;
 
 // Le titre change avec la pochette : il glisse un peu en entrant (sauf le morceau en cours, déjà là).
 function RollingTitle({ first, title, artist }: { first: boolean; title: string; artist: string }) {
