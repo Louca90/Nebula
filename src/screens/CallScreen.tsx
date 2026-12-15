@@ -19,6 +19,7 @@ import { t, TextKey } from '../i18n';
 import { addPipListener } from '../../modules/pear-native';
 import { PearChronometer, PearVideoView } from '../../modules/pear-native/video';
 import { SnapDraggable } from './call/SnapDraggable';
+import { AnswerPull } from './call/AnswerPull';
 import { ZoomableShare } from './call/ZoomableShare';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
@@ -273,9 +274,12 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
 
       <Reanimated.View pointerEvents={chromeEvents} style={[styles.controls, { paddingBottom: bottom + 32 }, chromeStyle]}>
         {call.phase === 'incoming' ? (
+          <View>
+          <AnswerPull video={call.video} onAnswer={() => chat.acceptCall()} />
           <View style={styles.answerRow}>
             <RoundButton icon={PhoneOff} label={t('appel.refuser')} variant="danger" onPress={() => chat.declineCall()} onVideo={onVideo} big delay={0} />
             <RoundButton icon={call.video ? Video : Phone} label={t('appel.repondre')} variant="accept" onPress={() => chat.acceptCall()} onVideo={onVideo} big delay={60} />
+          </View>
           </View>
         ) : (
           <View style={[styles.activeControls, ended && styles.disabled]} pointerEvents={ended ? 'none' : 'auto'}>

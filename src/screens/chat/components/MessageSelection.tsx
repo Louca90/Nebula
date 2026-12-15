@@ -16,6 +16,7 @@ import { Bubble } from './MessageBubble';
 import { ACTION_HEIGHT, REACTIONS_HEIGHT, SELECTION_CLOSE_MS, SELECTION_GAP } from '../constants';
 import { Action, Palettes, Rect, ViewRef } from '../types';
 import { t } from '../../../i18n';
+import { setDragTarget, startDragTargets, stopDragTargets, useDragHovered } from '../selectionDrag';
 
 // Grossissement léger du message soulevé.
 const LIFT_SCALE = 1.03;
@@ -131,6 +132,23 @@ export function MessageSelection({ message, name, palettes, position, avatar, re
     dismiss(() => onReact(emoji));
   };
 
+  // Planche 15 : le doigt resté posé glisse jusqu'à une réaction ; la survolée grossit, lâcher l'envoie.
+  const latestReact = useRef(react);
+  latestReact.current = react;
+  const hovered = useDragHovered();
+  const reactionRefs = useRef<(ViewRef | null)[]>([]);
+  useEffect(() => {
+    startDragTargets((index) => latestReact.current(QUICK_REACTIONS[index]));
+    // Mesurées une fois la barre arrivée à sa place.
+    const timer = setTimeout(() => {
+      reactionRefs.current.forEach((view, index) => view?.measureInWindow((x, y, width, height) => setDragTarget(index, { x, y, width, height })));
+    }, 380);
+    return () => {
+      clearTimeout(timer);
+      stopDragTargets();
+    };
+  }, []);
+
   const metaRoom = metaRoomFor(position);
   const { areaTop, areaBottom, previewHeight, tooLong, startY, targetY } = selectionLayout(rect, origin, clip, actions.length, metaRoom);
   const fold = tooLong && canFold(message);
@@ -173,9 +191,17 @@ export function MessageSelection({ message, name, palettes, position, avatar, re
       <Timed exit={exit} delay={40} duration={260} kind="bar" style={[styles.reactionBar, edge, { top: targetY - REACTIONS_HEIGHT - spacing.sm, transformOrigin: `${side} bottom` }]}>
         {QUICK_REACTIONS.map((emoji, index) => (
           <Timed key={emoji} exit={exit} delay={90 + index * 30} duration={240} kind="emoji">
-            <IconButton onPress={() => react(emoji)} label={emoji} hitSlop={4} style={[styles.reactionOption, message.my_reaction === emoji && styles.reactionChosen]}>
-              <Text style={styles.reactionChoice}>{emoji}</Text>
-            </IconButton>
+            <View
+              ref={(view) => {
+                reactionRefs.current[index] = view;
+              }}
+              collapsable={false}
+              style={hovered === index && styles.reactionHover}
+            >
+              <IconButton onPress={() => react(emoji)} label={emoji} hitSlop={4} style={[styles.reactionOption, message.my_reaction === emoji && styles.reactionChosen]}>
+                <Text style={styles.reactionChoice}>{emoji}</Text>
+              </IconButton>
+            </View>
           </Timed>
         ))}
         <Timed exit={exit} delay={90 + QUICK_REACTIONS.length * 30} duration={240} kind="emoji">
@@ -204,6 +230,9 @@ export function MessageSelection({ message, name, palettes, position, avatar, re
 const useStyles = createStyles((colors) => ({
   flex: {
     flex: 1,
+  },
+  reactionHover: {
+    transform: [{ scale: 1.4 }, { translateY: -6 }],
   },
   alignEnd: {
     right: spacing.md,

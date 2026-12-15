@@ -1,5 +1,42 @@
 # Journal des versions
 
+## 1.1.25 (versionCode 27)
+
+### Résumé
+
+- Glisser la carte de son dernier message ne bloque plus à mi-chemin : elle suit le doigt et part ouvrir la conversation.
+- Les pages naissent de la ligne touchée et s'y replient au retour ; retour en glissant depuis le bord.
+- Plein de nouveaux gestes : réponses rapides, arc de réactions, pile de pochettes, tirer pour décrocher, glisser sur la barre d'onglets.
+- Le verrou s'ouvre en deux portes, la Carte montre ton partage en direct, Prochaine fois se glisse sur la semaine.
+- Appuyer sur une ligne ne la surligne plus : seul son contenu rétrécit.
+
+### Détails
+
+#### Nouveautés
+
+- Accueil : sous son dernier message, trois réponses en un appui (« Moi aussi », « J'arrive », un cœur), puis « Envoyé ».
+- Accueil : appui long sur la carte du dernier message, un arc de réactions sort ; glisser choisit, lâcher réagit.
+- Accueil : tirer vers le bas redemande sa musique.
+- Pages : elles s'ouvrent depuis la ligne touchée et s'y replient au retour, l'accueil recule dessous ; glisser depuis le bord gauche revient en arrière.
+- Musique : ses derniers morceaux en pile de pochettes, un revers fait passer au précédent ; appui long pour l'ouvrir dans Spotify ou lui envoyer un cœur ; la ligne prend la couleur de la pochette.
+- Pense à toi : maintenir le bouton remplit un anneau doré puis envoie ; lancer vers le haut envoie aussi. Les lanternes éclatent au toucher, flottent, et éclatent seules au bout de 5 s.
+- Prochaine fois : les jours tournent sur des volets ; maintenir découpe le temps restant en quatre cases (j, h, min, s) ; une pastille « Date » se dépose sur un jour de la semaine pour créer une date.
+- Carte : pastille verte de mon partage en direct (temps restant, un revers l'arrête) ; la distance entre vous roule comme un compteur, avec un fil à tirer.
+- Conversation : en sélection, glisser le doigt sur une réaction la grossit, lâcher l'envoie.
+- Profil : double appui sur sa photo, un cœur et des étincelles, elle reçoit un « pense à toi ».
+- Appel : tirer la pilule verte vers le haut décroche (les boutons restent).
+- Médias : appui long puis glisser coche chaque vignette au passage.
+
+#### Améliorations
+
+- Accueil : la carte du dernier message suit le doigt sans résistance et part d'un coup ; elle ne reste plus bloquée à mi-chemin.
+- Accueil : les lignes ne se surlignent plus au toucher, seul leur contenu rétrécit.
+- Verrou : la fleur éclot et l'écran s'ouvre en deux portes ; un mauvais code fait trembler l'écran avec une double vibration.
+- Barre d'onglets : glisser le doigt dessus fait suivre la pastille ; l'icône choisie gonfle un instant ; retoucher l'onglet ouvert remonte en haut.
+- Envoi : anneau lilas pendant la compression, anneau vert pendant l'envoi, onde verte et vibration à l'arrivée.
+- Jumelage : le code lu pivote et révèle la poire.
+- Conversation : les coches de lecture passent en lilas.
+
 ## 1.1.24 (versionCode 26)
 
 ### Résumé

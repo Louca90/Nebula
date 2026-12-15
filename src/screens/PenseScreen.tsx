@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Reanimated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Reanimated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import { ArrowLeft } from 'lucide-react-native';
 
 import { chat } from '../chat/manager';
@@ -11,7 +13,7 @@ import { haptics } from '../haptics';
 import { Lily } from '../components/Lily';
 import { IconButton, useInsets } from '../components/ui';
 import { t } from '../i18n';
-import { DURATION, timing } from '../motion';
+import { DURATION, spring, timing } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { getDisplayName } from '../chat/displayName';
@@ -36,6 +38,9 @@ const RING_STAGGER = 180;
 const BEAT = [1.12, 1, 1.06, 1];
 const THUMB_REFRESH_MS = 1200;
 const BUZZ_MS = 700;
+const HOLD_MS = 800;
+const HOLD_R = 96;
+const HOLD_CIRCUMFERENCE = 2 * Math.PI * HOLD_R;
 const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
 const EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
 
@@ -52,16 +57,26 @@ function Ring({ wave, index }: { wave: number; index: number }) {
 }
 
 // Un pouce : le cercle se remplit quand il est posé.
-function Thumb({ label, down }: { label: string; down: boolean }) {
+// Planche 04 : posé, le pouce émet des ondes toutes les 1,2 s ; le sien reste pâle tant qu'elle n'est
+// pas là, net dès qu'elle pose le sien.
+function Thumb({ label, down, faintWhenUp = false }: { label: string; down: boolean; faintWhenUp?: boolean }) {
   const styles = useStyles();
   const fill = useSharedValue(down ? 1 : 0);
+  const wave = useSharedValue(0);
   useEffect(() => {
     fill.set(withTiming(down ? 1 : 0, { duration: 700, easing: EASE }));
-  }, [down, fill]);
+    if (down) {
+      wave.set(0);
+      wave.set(withRepeat(withTiming(1, { duration: 1200, easing: EASE }), -1, false));
+    } else wave.set(withTiming(0, { duration: 200 }));
+  }, [down, fill, wave]);
+  const waveStyle = useAnimatedStyle(() => ({ opacity: down ? 0.6 * (1 - wave.get()) : 0, transform: [{ scale: 1 + 0.6 * wave.get() }] }));
+  const presence = useAnimatedStyle(() => ({ opacity: faintWhenUp ? 0.25 + 0.75 * fill.get() : 1 }));
   const circumference = 2 * Math.PI * 35;
   const props = useAnimatedProps(() => ({ strokeDashoffset: circumference * (1 - fill.get()) }));
   return (
-    <View style={styles.thumb}>
+    <Reanimated.View style={[styles.thumb, presence]}>
+      <Reanimated.View pointerEvents="none" style={[styles.thumbWave, waveStyle]} />
       <Svg width={76} height={76} viewBox="0 0 76 76" style={[StyleSheet.absoluteFill, styles.thumbRing]}>
         <Circle cx={38} cy={38} r={35} fill="none" stroke={fixed.thumbTrack} strokeWidth={2.5} />
         <AnimatedCircle cx={38} cy={38} r={35} fill="none" stroke={fixed.lilac} strokeWidth={2.5} strokeDasharray={circumference} strokeLinecap="round" animatedProps={props} />
@@ -71,7 +86,7 @@ function Thumb({ label, down }: { label: string; down: boolean }) {
           {label}
         </Text>
       </View>
-    </View>
+    </Reanimated.View>
   );
 }
 
@@ -112,7 +127,45 @@ export function PenseScreen({ contact, onBack }: Props) {
     setLanterns((current) => [...current.slice(-4), { id: Date.now(), mode: 'part', delay: 0 }]);
     beat.set(withSequence(...BEAT.map((value) => withTiming(value, { duration: 220, easing: EASE }))));
   };
-  const beatStyle = useAnimatedStyle(() => ({ transform: [{ scale: beat.get() }] }));
+  const lift = useSharedValue(0);
+  const beatStyle = useAnimatedStyle(() => ({ transform: [{ scale: beat.get() }, { translateY: lift.get() }] }));
+
+  // Planche 21 : maintenir le lys remplit un anneau doré en 0,8 s, avec une vibration qui monte ; plein,
+  // la pensée part. Planche 04 : un lancer vers le haut l'envoie aussi, le lys suit le doigt.
+  const hold = useSharedValue(0);
+  const holdTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const clearHold = () => {
+    holdTimers.current.forEach(clearTimeout);
+    holdTimers.current = [];
+  };
+  useEffect(() => clearHold, []);
+  const holdIn = () => {
+    hold.set(withTiming(1, { duration: HOLD_MS, easing: Easing.linear }));
+    holdTimers.current = [200, 400, 600].map((at) => setTimeout(() => haptics.tick(), at));
+  };
+  const holdOut = () => {
+    clearHold();
+    hold.set(withTiming(0, { duration: 200 }));
+  };
+  const holdArc = useAnimatedProps(() => ({ strokeDashoffset: HOLD_CIRCUMFERENCE * (1 - hold.get()) }));
+  const sendLatest = useRef(send);
+  sendLatest.current = send;
+  const fling = () => sendLatest.current();
+  const flingGesture = usePanGesture({
+    activeOffsetY: [-14, 14],
+    onUpdate: (event) => {
+      'worklet';
+      lift.set(Math.min(0, event.translationY) * 0.5);
+    },
+    onDeactivate: (event) => {
+      'worklet';
+      if (!event.canceled && event.velocityY < -700) scheduleOnRN(fling);
+    },
+    onFinalize: () => {
+      'worklet';
+      lift.set(spring(0, 'souple'));
+    },
+  });
 
   // Pouce contre pouce : le mien est envoyé tant qu'il est posé (rafraîchi), le sien arrive en direct.
   const [mine, setMine] = useState(false);
@@ -149,9 +202,24 @@ export function PenseScreen({ contact, onBack }: Props) {
   const linkStyle = useAnimatedStyle(() => ({ width: `${link.get() * 100}%` }));
   const bloom = useSharedValue(0);
   useEffect(() => {
-    bloom.set(timing(together ? 1 : 0, DURATION.mascot));
+    bloom.set(together ? spring(1, 'rebond') : timing(0, DURATION.mascot));
   }, [together, bloom]);
-  const bloomStyle = useAnimatedStyle(() => ({ opacity: bloom.get(), transform: [{ scale: 0.6 + 0.4 * bloom.get() }] }));
+  // Ensemble : la fleur se forme avec un rebond, puis bat en double toutes les 900 ms.
+  const pulse = useSharedValue(1);
+  useEffect(() => {
+    if (!together) {
+      pulse.set(withTiming(1, { duration: 200 }));
+      return;
+    }
+    pulse.set(
+      withRepeat(
+        withSequence(withTiming(1.18, { duration: 110 }), withTiming(1, { duration: 130 }), withTiming(1.1, { duration: 110 }), withTiming(1, { duration: 550 })),
+        -1,
+        false,
+      ),
+    );
+  }, [together, pulse]);
+  const bloomStyle = useAnimatedStyle(() => ({ opacity: bloom.get(), transform: [{ scale: (0.6 + 0.4 * bloom.get()) * pulse.get() }] }));
 
   const thumbText = unreachable ? t('pense.pouceHorsLigne', { nom: name }) : together ? t('pense.pouceEnsemble') : mine ? t('pense.pouceAttente') : t('pense.pouceAide');
   const caption = sent ? t('pense.envoyee', { nom: name }) : stats.theirsToday > 0 ? t('pense.recues', { nom: name, n: stats.theirsToday }) : t('pense.aujourdhui');
@@ -177,11 +245,28 @@ export function PenseScreen({ contact, onBack }: Props) {
           {lanterns.map((lantern) => (
             <Lantern key={lantern.id} mode={lantern.mode} delay={lantern.delay} from={height * 0.55} onDone={() => dropLantern(lantern.id)} />
           ))}
-          <Pressable onPress={send} accessibilityRole="button" accessibilityLabel={t('pense.envoyer')} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-            <Reanimated.View style={beatStyle}>
-              <Lily size={104} color={colors.text} open={open} />
-            </Reanimated.View>
-          </Pressable>
+          <Svg pointerEvents="none" width={HOLD_R * 2 + 8} height={HOLD_R * 2 + 8} style={styles.holdRing}>
+            <AnimatedCircle cx={HOLD_R + 4} cy={HOLD_R + 4} r={HOLD_R} fill="none" stroke={fixed.lanternCore} strokeWidth={3} strokeLinecap="round" strokeDasharray={HOLD_CIRCUMFERENCE} animatedProps={holdArc} transform={`rotate(-90 ${HOLD_R + 4} ${HOLD_R + 4})`} />
+          </Svg>
+          <GestureDetector gesture={flingGesture}>
+            <Pressable
+              onPress={send}
+              onPressIn={holdIn}
+              onPressOut={holdOut}
+              onLongPress={() => {
+                clearHold();
+                send();
+              }}
+              delayLongPress={HOLD_MS}
+              accessibilityRole="button"
+              accessibilityLabel={t('pense.envoyer')}
+              style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+            >
+              <Reanimated.View style={beatStyle}>
+                <Lily size={104} color={colors.text} open={open} />
+              </Reanimated.View>
+            </Pressable>
+          </GestureDetector>
         </View>
         <RollingText text={String(count)} style={styles.count} />
         <Text style={styles.caption}>{caption}</Text>
@@ -197,7 +282,7 @@ export function PenseScreen({ contact, onBack }: Props) {
             <Reanimated.View style={[styles.trackFill, linkStyle]} />
           </View>
           <Thumb label={t('pense.toi')} down={mine} />
-          <Thumb label={name} down={theirs} />
+          <Thumb label={name} down={theirs} faintWhenUp />
           {/* Nébula : une couche qui couvre toute la rangée et centre le lys sur les deux axes (posé en
               « left: 50% » avec une marge, il tombait à côté du milieu de la ligne). */}
           <View pointerEvents="none" style={styles.bloomLayer}>
@@ -266,6 +351,17 @@ const useStyles = createStyles((colors) => ({
     borderRadius: 100,
     borderWidth: 1.5,
     borderColor: fixed.lilac,
+  },
+  thumbWave: {
+    position: 'absolute',
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    borderWidth: 1.5,
+    borderColor: fixed.lilac,
+  },
+  holdRing: {
+    position: 'absolute',
   },
   button: {
     width: BUTTON,

@@ -1,7 +1,7 @@
 import { Petals } from '../components/gestures/Petals';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Reanimated, { useAnimatedStyle, useSharedValue, withTiming, cancelAnimation, Easing, interpolateColor, useReducedMotion, withRepeat } from 'react-native-reanimated';
+import Reanimated, { useAnimatedStyle, useSharedValue, withTiming, withDelay, cancelAnimation, Easing, interpolateColor, useReducedMotion, withRepeat } from 'react-native-reanimated';
 import { EASE } from '../motion';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Camera } from 'lucide-react-native';
@@ -21,7 +21,9 @@ type Bounds = { origin: { x: number; y: number }; size: { width: number; height:
 
 // Le cadre fait 70 % de la zone ; il se resserre sur le code lu, puis la poire pousse sa feuille.
 const FRAME = 0.7;
-const LINGER_MS = 700;
+const LINGER_MS = 900;
+const PIVOT_DELAY_MS = 260;
+const PIVOT_MS = 300;
 
 // Le lecteur de QR code, posé dans la feuille « QR code » (onglet Scanner).
 export function ScannerPanel({ onKeyReceived }: Props) {
@@ -38,6 +40,8 @@ export function ScannerPanel({ onKeyReceived }: Props) {
   const breathe = useSharedValue(0);
   const sweep = useSharedValue(0);
   const lock = useSharedValue(0);
+  // Planche 19 : vérifié, le code pivote d'un quart de tour (rotateY) et révèle la poire de l'autre côté.
+  const pivot = useSharedValue(0);
   useEffect(() => {
     if (reduced) return;
     breathe.set(withRepeat(withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.sin) }), -1, true));
@@ -48,13 +52,24 @@ export function ScannerPanel({ onKeyReceived }: Props) {
     };
   }, [reduced, breathe, sweep]);
   const frameStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: shiftX.get() }, { translateY: shiftY.get() }, { scale: scale.get() * (1 + 0.025 * breathe.get() * (1 - lock.get())) }],
+    opacity: pivot.get() < 0.5 ? 1 : 0,
+    transform: [{ perspective: 600 }, { translateX: shiftX.get() }, { translateY: shiftY.get() }, { scale: scale.get() * (1 + 0.025 * breathe.get() * (1 - lock.get())) }, { rotateY: `${Math.min(90, pivot.get() * 180)}deg` }],
   }));
   const cornerColor = useAnimatedStyle(() => ({ borderColor: interpolateColor(lock.get(), [0, 1], [colors.onMedia, colors.signatureStrong]) }));
   const sweepStyle = useAnimatedStyle(() => ({ opacity: 1 - lock.get(), transform: [{ translateY: sweep.get() * Math.max(0, box * FRAME - 24) }] }));
-  const pearStyle = useAnimatedStyle(() => ({ opacity: pearOpacity.get() }));
+  const pearStyle = useAnimatedStyle(() => ({
+    opacity: pearOpacity.get() * (pivot.get() >= 0.5 ? 1 : 0),
+    transform: [{ perspective: 600 }, { rotateY: `${Math.min(90, (1 - pivot.get()) * 180)}deg` }],
+  }));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const pivotTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+      if (pivotTimer.current) clearTimeout(pivotTimer.current);
+    },
+    [],
+  );
   const [permission, requestPermission] = useCameraPermissions();
   const [invalid, setInvalid] = useState(false);
   // La caméra signale le même QR code plusieurs fois par seconde : on ne garde que le premier.
@@ -89,6 +104,8 @@ export function ScannerPanel({ onKeyReceived }: Props) {
     shiftX.set(withTiming(dx, config));
     shiftY.set(withTiming(dy, config));
     pearOpacity.set(withTiming(1, { duration: motion.small, easing: EASE }));
+    pivot.set(withDelay(motion.reduced ? 0 : PIVOT_DELAY_MS, withTiming(1, { duration: motion.reduced ? 0 : PIVOT_MS, easing: EASE })));
+    pivotTimer.current = setTimeout(haptics.action, motion.reduced ? 0 : PIVOT_DELAY_MS);
     timer.current = setTimeout(() => onKeyReceived(key), motion.reduced ? 0 : LINGER_MS);
   };
 

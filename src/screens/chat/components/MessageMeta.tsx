@@ -6,7 +6,7 @@ import { Clock, Timer } from 'lucide-react-native';
 
 import { Message } from '../../../chat/database';
 import { isSelf } from '../../../chat/self';
-import { motion, useColors } from '../../../theme';
+import { fixed, motion, useColors } from '../../../theme';
 import { EASE } from '../../../motion';
 
 import { formatTime } from '../format';
@@ -80,7 +80,7 @@ export function StatusTicks({ status, tone }: { status: Message['status']; tone:
       <Ticks double={double} color={tone.muted} draw={draw} />
       {status === 'read' && (
         <Reanimated.View style={[StyleSheet.absoluteFill, tintStyle]}>
-          <Ticks double color={colors.signatureStrong} />
+          <Ticks double color={fixed.lilac} />
         </Reanimated.View>
       )}
     </View>

@@ -22,7 +22,7 @@ import { publishMyToken, retryAll, watch } from './connections';
 import { ChatCore } from './core';
 import { addSystemMessage, applyEphemeral, ephemeralFor, ephemeralSettingTime, flush, lastEphemeralChoice, sendEvent } from './outbox';
 import { expiryFor } from '../ephemeral';
-import { sendCurrentLocation, sharedLocationId, startLocation, stopLocation, stopOpenLocations, tickLocations } from './location';
+import { sendCurrentLocation, sharedLocationId, sharedLocationShare, startLocation, stopLocation, stopOpenLocations, tickLocations } from './location';
 import { isRepairPending, requestRepair } from './sessions';
 import { getMyProfile, saveProfile, shareProfile } from './profile';
 import { acceptFile, closeIncomingFiles, dropIncomingFile, refuseFile, releaseSendService, resumeStalledFiles, sendFile } from './transfers';
@@ -683,6 +683,11 @@ class ChatManager extends ChatCore {
 
   stopOpenLocations() {
     stopOpenLocations(this);
+  }
+
+  // Mon partage en cours avec ce contact (fin prévue), pour la pastille « en direct » de la carte.
+  locationShare(contact: string) {
+    return sharedLocationShare(contact);
   }
 
   // Je partage ma position avec ce contact en ce moment.

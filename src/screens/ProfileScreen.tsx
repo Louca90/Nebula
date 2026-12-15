@@ -19,6 +19,7 @@ import type { SettingsPage } from './settings/SettingsPages';
 import { Avatar, Header, Screen, usePressFeedback } from '../components/ui';
 import { haptics } from '../haptics';
 import { DURATION, enterUp, timing } from '../motion';
+import { useScrollTopOnReselect } from '../navigation/tabReselect';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
 import { BackdropPicker } from '../components/BackdropPicker';
 import { t } from '../i18n';
@@ -69,6 +70,8 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
   const [photo, setPhoto] = useState(saved.photo);
   const [editingName, setEditingName] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollTopOnReselect('profile', scrollRef);
   const [lockOn, setLockOn] = useState(() => getSetting('app_lock') === '1');
   // On vérifie que l'empreinte ou le code marche avant d'activer : sinon on s'enfermerait dehors.
   const changeLock = async (value: boolean) => {
@@ -128,7 +131,7 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
       <PageBackdrop page="profil" />
       <Header title={t('profil.titre')} />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: barSpace + spacing.lg }]} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: barSpace + spacing.lg }]} keyboardShouldPersistTaps="handled">
           <Reanimated.View entering={enterUp(10, 260)} style={styles.card}>
             <Pressable onPress={choosePhoto} accessibilityRole="button" accessibilityLabel={t('profil.choisirPhoto')}>
               <Avatar uri={photo} size={AVATAR} />

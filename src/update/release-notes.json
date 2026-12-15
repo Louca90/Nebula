@@ -1,6 +1,6 @@
 {
-  "version": "1.1.24",
-  "versionCode": 26,
-  "summary": "- Double appui sur une photo ou une vidéo pour la liker, sans gêner l'ouverture ni les options.\n- L'accueil répond au doigt : roue des humeurs, rail de durée pour la position, glisser pour répondre.\n- Ses pensées arrivent en lanternes, le compte à rebours se détaille à la seconde, l'anneau du cycle se fait tourner.\n- Les gros transferts continuent quand l'un des deux quitte l'app, et vont plus vite.\n- Mise à jour bien plus légère à télécharger (environ 70 Mo au lieu de 110 Mo).",
+  "version": "1.1.25",
+  "versionCode": 27,
+  "summary": "- Glisser la carte de son dernier message ne bloque plus à mi-chemin : elle suit le doigt et part ouvrir la conversation.\n- Les pages naissent de la ligne touchée et s'y replient au retour ; retour en glissant depuis le bord.\n- Plein de nouveaux gestes : réponses rapides, arc de réactions, pile de pochettes, tirer pour décrocher, glisser sur la barre d'onglets.\n- Le verrou s'ouvre en deux portes, la Carte montre ton partage en direct, Prochaine fois se glisse sur la semaine.\n- Appuyer sur une ligne ne la surligne plus : seul son contenu rétrécit.",
   "pages": {}
 }

@@ -1,6 +1,6 @@
 import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Reanimated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { Image, Linking, PermissionsAndroid, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Reanimated, { FadeIn, FadeInRight, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
@@ -16,12 +16,17 @@ import { MoodIcon } from '../components/MoodIcon';
 import { MoodWheel } from '../components/gestures/MoodWheel';
 import { usePressScale } from '../components/gestures/press';
 import { RollingText } from '../components/gestures/RollingText';
-import { VinylCover } from '../components/gestures/Vinyl';
+import { CoverPile } from '../components/gestures/CoverPile';
 import { clampCenter, wheelIndex } from '../couple/moodWheel';
 import { PositionRail } from '../components/gestures/PositionRail';
+import { QuickReplies } from '../components/gestures/QuickReplies';
+import { ReactionArc } from '../components/gestures/ReactionArc';
+import { arcIndex, arcOffsets } from '../components/gestures/arc';
+import { LIKE } from './chat/constants';
+import { openFrom } from '../navigation/pageOrigin';
 import { railStop } from '../components/gestures/rail';
-import { Camera, ChevronRight, Reply, Droplet, EyeOff, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
-import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
+import { Camera, ChevronRight, Reply, Droplet, EyeOff, Heart, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
+import { connectSpotify, isListeningNow, spotifyAvailable, type Track, useMusic, useSpotifyConnected } from '../music/spotify';
 import { Equalizer } from '../components/Equalizer';
 import { Sheet } from '../components/Sheet';
 import { haptics } from '../haptics';
@@ -36,6 +41,7 @@ import { Avatar, useInsets } from '../components/ui';
 import { dateLocale, t } from '../i18n';
 import { enterUp, spring } from '../motion';
 import { Contact } from '../storage';
+import { useScrollTopOnReselect } from '../navigation/tabReselect';
 import { createStyles, fixed, useColors } from '../theme';
 import { relativeTime } from './home/listFormat';
 import { daysUntil, useNextDate } from '../couple/dates';
@@ -68,6 +74,12 @@ type Props = {
 
 const AVATAR = 72;
 const CARD_REPLY = 96;
+const CARD_AWAY = 480;
+// Un appui long ne doit jamais ouvrir la conversation au lâcher : c'est l'arc de réactions qui le prend.
+const HOLD_NOTHING = () => {};
+// Les réactions de l'arc (appui long sur la carte du dernier message).
+const ARC_EMOJIS = ['❤️', '😂', '😮', '😢'] as const;
+const ARC_POINTS = arcOffsets(ARC_EMOJIS.length);
 // Les trois crans du rail Position : 15 min, 1 h, 8 h (les durées de la feuille de partage).
 const RAIL_SECONDS = LOCATION_DURATIONS.slice(0, 3);
 const RAIL_LABELS = [t('position.min15'), t('position.h1'), t('position.h8')];
@@ -195,27 +207,45 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   // Planche 08 : appui long sur la ligne Humeur, la roue sort autour du doigt ; glisser choisit, lâcher
   // envoie, lâcher au centre annule. L'appui simple ouvre toujours la liste des humeurs.
   const root = useRef<ViewRef>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollTopOnReselect('home', scrollRef);
+  // Planche 01 : tirer l'accueil vers le bas redemande sa musique et relit tout ; le rond tourne en lilas.
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = () => {
+    haptics.tick();
+    setRefreshing(true);
+    chat.askMusic();
+    setNow(Date.now());
+    setTimeout(() => setRefreshing(false), REFRESH_MS);
+  };
   const [wheel, setWheel] = useState<{ x: number; y: number } | null>(null);
   const [hovered, setHovered] = useState<MoodId | null>(null);
   const hoveredRef = useRef<MoodId | null>(null);
   const wheelUsedAt = useRef(0);
   const pickMoodRef = useRef<(mood: MoodId) => void>(() => {});
   const messagePress = usePressScale(0.97);
+  const cardRef = useRef<ViewRef>(null);
   // Planche 03 : glisser la carte du dernier message vers la droite pour lui répondre. La carte suit
   // le doigt, une flèche grandit derrière ; passé le seuil, un tic, et au lâcher la conversation
   // s'ouvre prête à répondre.
   const cardSwipe = useSharedValue(0);
   const cardArmed = useSharedValue(false);
+  const cardLeaving = useSharedValue(false);
   const replyRef = useRef<() => void>(() => {});
   const tick = () => haptics.tick();
-  const replyNow = () => replyRef.current();
+  const replyNow = () => {
+    replyRef.current();
+    // La carte est partie à droite : elle revient à sa place une fois la conversation ouverte.
+    setTimeout(() => cardSwipe.set(0), 600);
+  };
   const cardGesture = usePanGesture({
-    activeOffsetX: [-10000, 12],
-    failOffsetY: [-12, 12],
+    activeOffsetX: [-10000, 10],
+    failOffsetY: [-20, 20],
     onUpdate: (event) => {
       'worklet';
-      const raw = Math.max(0, event.translationX);
-      const distance = raw <= CARD_REPLY ? raw : CARD_REPLY + (raw - CARD_REPLY) * 0.35;
+      // La carte suit le doigt 1:1 sur toute la largeur (avant, elle freinait fort passé le seuil et
+      // paraissait bloquée à mi-chemin).
+      const distance = Math.max(0, event.translationX);
       cardSwipe.set(distance);
       const reached = distance >= CARD_REPLY;
       if (reached !== cardArmed.get()) {
@@ -225,12 +255,23 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
     },
     onDeactivate: (event) => {
       'worklet';
-      if (cardArmed.get() && !event.canceled) scheduleOnRN(replyNow);
+      // Seuil franchi (ou lancer franc vers la droite) : la carte file hors de l'écran avec l'élan du
+      // doigt, puis la conversation s'ouvre.
+      if (!event.canceled && (cardArmed.get() || (event.velocityX > 800 && event.translationX > 40))) {
+        cardLeaving.set(true);
+        cardSwipe.set(withTiming(CARD_AWAY, { duration: 160 }, (finished) => {
+          if (finished) scheduleOnRN(replyNow);
+        }));
+      }
     },
     onFinalize: () => {
       'worklet';
       cardArmed.set(false);
-      cardSwipe.set(spring(0, 'souple'));
+      if (cardLeaving.get()) {
+        cardLeaving.set(false);
+        return;
+      }
+      cardSwipe.set(spring(0, 'souple', 0));
     },
   });
   const cardStyle = useAnimatedStyle(() => ({ transform: [{ translateX: cardSwipe.get() }] }));
@@ -303,6 +344,40 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
       railRef.current = null;
       setRailIndex(null);
       setRail(null);
+    },
+  });
+  // Planche 03 : appui long sur la carte de son dernier message, les réactions sortent en arc ; le
+  // doigt glisse dessus sans se lever, lâcher sur une réaction l'envoie.
+  const [arc, setArc] = useState<{ x: number; y: number } | null>(null);
+  const [arcPick, setArcPick] = useState<number | null>(null);
+  const arcRef = useRef<number | null>(null);
+  const reactRef = useRef<(emoji: string) => void>(() => {});
+  const arcGesture = usePanGesture({
+    activateAfterLongPress: 300,
+    runOnJS: true,
+    onActivate: (event) => {
+      haptics.action();
+      const { absoluteX, absoluteY } = event;
+      root.current?.measureInWindow((x, y) => setArc({ x: absoluteX - x, y: absoluteY - y }));
+    },
+    onUpdate: (event) => {
+      const index = arcIndex(event.translationX, event.translationY, ARC_POINTS);
+      if (index === arcRef.current) return;
+      arcRef.current = index;
+      setArcPick(index);
+      if (index !== null) haptics.tick();
+    },
+    onDeactivate: (event) => {
+      const index = arcRef.current;
+      if (index !== null && !event.canceled) {
+        haptics.thud();
+        reactRef.current(ARC_EMOJIS[index]);
+      }
+    },
+    onFinalize: () => {
+      arcRef.current = null;
+      setArcPick(null);
+      setArc(null);
     },
   });
   // Juste après la roue, le doigt levé ne doit pas aussi ouvrir la liste.
@@ -378,6 +453,10 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   };
   pickMoodRef.current = pickMood;
   replyRef.current = () => onOpenChat(partner, true);
+  const answerable = !!last && last.mine === 0 && last.kind !== 'system' && last.kind !== 'wallpaper';
+  reactRef.current = (emoji) => {
+    if (answerable && last && last.my_reaction !== emoji) chat.react(key, last.id, emoji);
+  };
   shareForRef.current = (seconds) => onShareLocation(partner, seconds);
   const openLocation = () => {
     if (Date.now() - railUsedAt.current > 400) onShareLocation(partner);
@@ -386,7 +465,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   return (
     <View ref={root} collapsable={false} style={styles.screen}>
       <PageBackdrop page="nous" />
-      <ScrollView scrollEnabled={!wheel && !rail} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[fixed.lilac]} progressBackgroundColor={fixed.cardSolid} />} scrollEnabled={!wheel && !rail && !arc} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
         {header}
 
         <Reanimated.View entering={enterUp(8, 260)} style={styles.who}>
@@ -418,9 +497,12 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
           <Reanimated.View pointerEvents="none" style={[styles.cardReply, arrowStyle]}>
             <Reply size={20} color={fixed.lilac} strokeWidth={1.8} />
           </Reanimated.View>
+          <GestureDetector gesture={arcGesture}>
+          <View collapsable={false}>
           <GestureDetector gesture={cardGesture}>
-          <Reanimated.View style={[messagePress.style, cardStyle]}>
-          <Pressable onPress={() => onOpenChat(partner)} onPressIn={messagePress.onPressIn} onPressOut={messagePress.onPressOut} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={({ pressed }) => [styles.message, pressed && styles.pressed]}>
+          <Reanimated.View style={cardStyle}>
+          <Pressable ref={cardRef} onPress={() => openFrom(cardRef.current, () => onOpenChat(partner))} onPressIn={messagePress.onPressIn} onPressOut={messagePress.onPressOut} onLongPress={HOLD_NOTHING} delayLongPress={300} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={styles.message}>
+            <Reanimated.View style={[styles.rowInner, messagePress.style]}>
             <View style={styles.flex}>
               <Text style={styles.messageText} numberOfLines={1}>
                 {last ? describeMessage(last) : t('nous.premierMessage')}
@@ -434,9 +516,21 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
             <View style={styles.messageButton}>
               <MessageCircle size={20} color={fixed.onGrainButton} strokeWidth={2} />
             </View>
+            </Reanimated.View>
           </Pressable>
           </Reanimated.View>
           </GestureDetector>
+          </View>
+          </GestureDetector>
+          {answerable && last && (
+            <QuickReplies
+              messageId={last.id}
+              onText={(text) => chat.send(key, text)}
+              onHeart={() => {
+                if (last.my_reaction !== LIKE) chat.react(key, last.id, LIKE);
+              }}
+            />
+          )}
         </Reanimated.View>
 
         {/* Quatre gestes, en ronds comme sur une fiche contact. */}
@@ -493,7 +587,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
               icon={<Navigation size={18} color={fixed.lilac} strokeWidth={1.8} />}
             />
           )}
-          {spotifyAvailable() && <MusicRow name={name} />}
+          {spotifyAvailable() && <MusicRow name={name} onHeart={(track) => chat.send(key, t('musique.coeurTexte', { titre: track.title, artiste: track.artist }))} />}
           <TodayRow
             label={t('nous.prochaineFois')}
             detail={nextDate ? new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(nextDate) : t('nous.ajouterDate')}
@@ -521,6 +615,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
       </ScrollView>
       {/* Un média de la carte, ouvert seul ; en le fermant, on revient sur Nous. */}
       {viewing && <MediaViewer viewing={viewing} onClose={() => setViewing(null)} />}
+      {arc && <ReactionArc x={arc.x} y={arc.y} emojis={ARC_EMOJIS} selected={arcPick} />}
       {rail && <PositionRail x={rail.x} y={rail.y} labels={RAIL_LABELS} selected={railIndex} />}
       {wheel && <MoodWheel x={wheel.x} y={wheel.y} hovered={hovered} />}
       {moodOpen && <MoodSheet current={myMood?.mood ?? null} onClose={() => setMoodOpen(false)} onPick={pickMood} />}
@@ -580,8 +675,9 @@ function MoodSheet({ current, onClose, onPick }: { current: MoodId | null; onClo
 function QuickAction({ label, badge, onPress, children }: { label: string; badge?: number; onPress: () => void; children: ReactNode }) {
   const styles = useStyles();
   const press = usePressScale(0.9, 'rebond');
+  const self = useRef<ViewRef>(null);
   return (
-    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={styles.action}>
+    <Pressable ref={self} onPress={() => openFrom(self.current, onPress)} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={styles.action}>
       <Reanimated.View style={[styles.actionCircle, press.style]}>
         {children}
         {!!badge && (
@@ -602,9 +698,12 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
   const styles = useStyles();
   const colors = useColors();
   const press = usePressScale(0.97);
+  const self = useRef<ViewRef>(null);
+  // Appuyée, la ligne ne s'éclaircit plus : seul son contenu rapetisse un peu. La page qu'elle ouvre
+  // naît d'elle (planche 02).
   return (
-    <Reanimated.View style={press.style}>
-    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.row, !first && styles.rowBorder, pressed && styles.rowPressed]}>
+    <Pressable ref={self} onPress={() => openFrom(self.current, onPress)} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={[styles.row, !first && styles.rowBorder]}>
+      <Reanimated.View style={[styles.rowInner, press.style]}>
       <View style={styles.rowIcon}>{icon}</View>
       <View style={styles.flex}>
         <Text style={styles.rowTitle}>{label}</Text>
@@ -614,52 +713,124 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
       </View>
       {!!value && <RollingText text={value} style={styles.rowValue} />}
       <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
+      </Reanimated.View>
     </Pressable>
-    </Reanimated.View>
   );
 }
 
 // Nébula : ce que l'autre écoute sur Spotify, en ce moment ou en dernier. Un appui ouvre le morceau ;
 // pas encore connecté ici, il propose de connecter son compte.
-function MusicRow({ name }: { name: string }) {
+function MusicRow({ name, onHeart }: { name: string; onHeart: (track: Track) => void }) {
   const styles = useStyles();
   const colors = useColors();
-  const { theirs } = useMusic();
+  const { theirs, history } = useMusic();
   const connected = useSpotifyConnected();
   const [now, setNow] = useState(Date.now);
+  const [index, setIndex] = useState(0);
+  const [menu, setMenu] = useState(false);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  const live = isListeningNow(theirs, now);
+  // Un nouveau morceau reçu : la pile revient sur lui.
+  useEffect(() => setIndex(0), [theirs?.title, theirs?.artist]);
+  useEffect(() => {
+    if (!menu) return;
+    const timer = setTimeout(() => setMenu(false), MENU_MS);
+    return () => clearTimeout(timer);
+  }, [menu]);
+  const tracks = history?.length ? history : theirs ? [theirs] : [];
+  const shown = tracks[index % Math.max(1, tracks.length)] ?? theirs;
+  const live = index === 0 && isListeningNow(theirs, now);
+  const musicPress = usePressScale(0.97);
   const detail = connected ? t('musique.rien', { nom: name }) : t('musique.connecter');
-  const onPress = () => {
+  const openTrack = (track: Track | null | undefined) => {
     if (!connected) connectSpotify().catch((e) => log.warn('spotify', e));
-    else if (theirs?.url) Linking.openURL(theirs.url).catch((e) => log.warn('spotify', e));
+    else if (track?.url) Linking.openURL(track.url).catch((e) => log.warn('spotify', e));
   };
-  // La carte de lecture : grande pochette, titre en gras blanc, artiste dessous.
-  if (theirs) {
-    const label = `${live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })} · ${live ? t('musique.maintenant') : relativeTime(theirs.at, now)}`;
+  // La carte de lecture : la pile de pochettes, titre en gras blanc, artiste dessous ; derrière, la
+  // pochette floutée teinte la ligne de ses couleurs.
+  if (shown) {
+    const first = index === 0;
+    const label = `${live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })} · ${live ? t('musique.maintenant') : relativeTime(shown.at, now)}`;
     return (
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={({ pressed }) => [styles.row, styles.rowBorder, styles.musicRow, pressed && styles.rowPressed]}>
-        <VinylCover art={theirs.art} size={64} live={live} />
-        <View style={styles.flex}>
-          <Text style={styles.musicLabel} numberOfLines={1}>{label}</Text>
-          <Text style={styles.musicTitle} numberOfLines={1}>{theirs.title}</Text>
-          <Text style={styles.rowDetail} numberOfLines={1}>{theirs.artist}</Text>
-        </View>
-        {live && <Equalizer size={16} />}
-        <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
-      </Pressable>
+      <View>
+        <Pressable
+          onPress={() => openTrack(shown)}
+          onLongPress={() => {
+            haptics.thud();
+            setMenu(true);
+          }}
+          delayLongPress={350}
+          accessibilityRole="button"
+          accessibilityLabel={`${label}, ${shown.title}, ${shown.artist}`}
+          accessibilityHint={tracks.length > 1 ? t('musique.pileAide') : undefined}
+          style={[styles.row, styles.rowBorder, styles.musicRow]}
+          onPressIn={musicPress.onPressIn}
+          onPressOut={musicPress.onPressOut}
+        >
+          {shown.art && <Image source={{ uri: shown.art }} blurRadius={40} style={styles.musicTint} />}
+          <Reanimated.View style={[styles.rowInner, musicPress.style]}>
+            <CoverPile arts={tracks.map((track) => track.art)} index={index % Math.max(1, tracks.length)} size={64} live={live} onNext={() => setIndex((i) => (i + 1) % Math.max(1, tracks.length))} />
+            <View style={styles.flex}>
+              <Text style={styles.musicLabel} numberOfLines={1}>{label}</Text>
+              <RollingTitle key={`${shown.title}|${shown.artist}`} first={first} title={shown.title} artist={shown.artist} />
+            </View>
+            {live && <Equalizer size={16} />}
+            <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
+          </Reanimated.View>
+        </Pressable>
+        {menu && (
+          <Reanimated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={styles.musicMenu}>
+            <Pressable
+              style={styles.musicChip}
+              accessibilityRole="button"
+              onPress={() => {
+                setMenu(false);
+                openTrack(shown);
+              }}
+            >
+              <Music size={14} color={fixed.lilac} strokeWidth={2} />
+              <Text style={styles.musicChipLabel}>{t('musique.ouvrirSpotify')}</Text>
+            </Pressable>
+            <Pressable
+              style={styles.musicChip}
+              accessibilityRole="button"
+              onPress={() => {
+                haptics.thud();
+                setMenu(false);
+                onHeart(shown);
+              }}
+            >
+              <Heart size={14} color={fixed.heart} fill={fixed.heart} strokeWidth={1.5} />
+              <Text style={styles.musicChipLabel}>{t('musique.envoyerCoeur')}</Text>
+            </Pressable>
+          </Reanimated.View>
+        )}
+      </View>
     );
   }
   return (
     <TodayRow
       label={t('musique.titre')}
       detail={detail}
-      onPress={onPress}
+      onPress={() => openTrack(null)}
       icon={<Music size={18} color={fixed.lilac} strokeWidth={1.8} />}
     />
+  );
+}
+
+const MENU_MS = 4000;
+const REFRESH_MS = 900;
+
+// Le titre change avec la pochette : il glisse un peu en entrant (sauf le morceau en cours, déjà là).
+function RollingTitle({ first, title, artist }: { first: boolean; title: string; artist: string }) {
+  const styles = useStyles();
+  return (
+    <Reanimated.View entering={first ? undefined : FadeInRight.duration(200)}>
+      <Text style={styles.musicTitle} numberOfLines={1}>{title}</Text>
+      <Text style={styles.rowDetail} numberOfLines={1}>{artist}</Text>
+    </Reanimated.View>
   );
 }
 
@@ -680,16 +851,34 @@ const useStyles = createStyles((colors) => ({
   },
   musicRow: {
     paddingVertical: 12,
+    overflow: 'hidden',
   },
-  musicCover: {
-    width: 64,
-    height: 64,
-    borderRadius: 10,
+  musicTint: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0.28,
   },
-  musicCoverEmpty: {
-    backgroundColor: colors.signature,
+  musicMenu: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingVertical: 8,
+  },
+  musicChip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: 17,
+    backgroundColor: fixed.cardSolid,
+  },
+  musicChipLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: fixed.white,
   },
   musicLabel: {
     fontSize: 12,
@@ -802,6 +991,12 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: fixed.card,
     overflow: 'hidden',
   },
+  rowInner: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
   row: {
     minHeight: 58,
     flexDirection: 'row',
@@ -813,9 +1008,6 @@ const useStyles = createStyles((colors) => ({
   rowBorder: {
     borderTopWidth: 1,
     borderTopColor: fixed.hairline,
-  },
-  rowPressed: {
-    backgroundColor: fixed.hairline,
   },
   rowIcon: {
     width: 36,

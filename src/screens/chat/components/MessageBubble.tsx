@@ -32,6 +32,7 @@ import { Avatar } from '../../../components/ui';
 import { useChatStyles } from '../styles';
 import { Palettes, Rect, ViewRef } from '../types';
 import { takeSendOrigin } from '../sendOrigin';
+import { dragEnd, dragMove } from '../selectionDrag';
 
 // Sans bulle, l'heure et les coches sont posées sur le fond : sur une image, elles gardent leur propre pastille sombre.
 
@@ -288,6 +289,9 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
     <View
       ref={container}
       collapsable={false}
+      onTouchMove={(event) => dragMove(event.nativeEvent.pageX, event.nativeEvent.pageY)}
+      onTouchEnd={() => dragEnd()}
+      onTouchCancel={() => dragEnd(true)}
       style={[styles.row, mine ? styles.rowMine : [styles.rowTheirs, position && styles.withAvatar], spacingTop, hidden && styles.hidden]}
     >
       {onReply && (

@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { findNodeHandle, Pressable, StyleSheet, View } from 'react-native';
-import Reanimated, { useAnimatedProps, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Reanimated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, type SharedValue } from 'react-native-reanimated';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { haptics } from '../haptics';
 import { createStyles, fixed, spacing, useColors } from '../theme';
 import { useNavigationBarHeight } from './ui';
 import { t } from '../i18n';
-import { DURATION, timing } from '../motion';
+import { DURATION, spring, timing } from '../motion';
 import { Lily } from './Lily';
+import { emitTabReselect } from '../navigation/tabReselect';
 import { NebulaBlurView } from '../../modules/pear-native/blur';
 
 export type Tab = 'home' | 'map' | 'profile';
@@ -24,6 +27,8 @@ const LILY_SIZE = 26;
 const SLIDE_MS = 300;
 const LEAD_MS = 160;
 const SLIDE_STEP = SLOT_WIDTH + SLOT_GAP;
+// L'icône choisie gonfle un instant (planche 18).
+const POP_SCALE = 1.12;
 // Le verre de la planche : backdrop-filter: blur(60px) saturate(180%), voile rgba(28, 22, 40, .38), filet
 // intérieur de 1 px blanc à 8 %, ombre 0 10 30 noire à 35 %. Flou natif en direct (NebulaBlurView) :
 // expo-blur liait la force du flou à un voile gris et restait parfois coupé (transparent puis gris).
@@ -95,27 +100,35 @@ function TabButton({ tab, label, active, onPress }: { tab: Tab; label: string; a
   // entrée à chaque sélection et restent entières au repos.
   const open = useSharedValue(active ? 1 : 0);
   const play = useSharedValue(1);
+  const pop = useSharedValue(1);
+  const first = useRef(true);
 
   useEffect(() => {
     open.set(timing(active ? 1 : 0, DURATION.mascot));
     if (active) {
       play.set(0);
       play.set(timing(1, DURATION.mascot));
+      if (!first.current) pop.set(withSequence(spring(POP_SCALE, 'vif'), spring(1, 'rebond')));
     }
-  }, [active, open, play]);
+    first.current = false;
+  }, [active, open, play, pop]);
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
 
   const press = () => {
     haptics.select();
     if (active) {
       play.set(0);
       play.set(timing(1, DURATION.mascot));
+      emitTabReselect(tab);
     } else onPress();
   };
 
   const color = active ? colors.text : colors.textMuted;
   return (
     <Pressable onPress={press} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }} style={styles.slot}>
-      {tab === 'home' ? <Lily size={LILY_SIZE} color={color} open={open} /> : tab === 'map' ? <PinIcon play={play} color={color} /> : <ProfileIcon play={play} color={color} />}
+      <Reanimated.View style={popStyle}>
+        {tab === 'home' ? <Lily size={LILY_SIZE} color={color} open={open} /> : tab === 'map' ? <PinIcon play={play} color={color} /> : <ProfileIcon play={play} color={color} />}
+      </Reanimated.View>
     </Pressable>
   );
 }
@@ -137,6 +150,48 @@ export function BottomBar({ active, onChange, blurTarget }: { active: Tab; onCha
     leftEdge.set(timing(activeIndex, forward ? SLIDE_MS : LEAD_MS));
     rightEdge.set(timing(activeIndex, forward ? LEAD_MS : SLIDE_MS));
   }, [activeIndex, leftEdge, rightEdge]);
+
+  // Glisser le doigt le long de la barre : la pastille le suit, un cran à chaque onglet passé, et le
+  // lâcher choisit l'onglet le plus proche.
+  const last = TABS.length - 1;
+  const dragFrom = useSharedValue(activeIndex);
+  const dragSlot = useSharedValue(activeIndex);
+  const choose = (index: number) => {
+    const tab = TABS[index]?.tab;
+    if (tab && tab !== active) onChange(tab);
+    else {
+      leftEdge.set(spring(activeIndex, 'doux'));
+      rightEdge.set(spring(activeIndex, 'doux'));
+    }
+  };
+  const pan = usePanGesture({
+    activeOffsetX: [-8, 8],
+    failOffsetY: [-20, 20],
+    onActivate: () => {
+      'worklet';
+      const from = Math.round(leftEdge.get());
+      dragFrom.set(from);
+      dragSlot.set(from);
+    },
+    onUpdate: (event) => {
+      'worklet';
+      const at = Math.min(last, Math.max(0, dragFrom.get() + event.translationX / SLIDE_STEP));
+      // Le bord qui mène colle au doigt, l'autre traîne un peu : la goutte s'étire même en glissant.
+      const lead = event.translationX > 0;
+      leftEdge.set(lead ? at - (at - leftEdge.get()) * 0.6 : at);
+      rightEdge.set(lead ? at : at - (at - rightEdge.get()) * 0.6);
+      const slot = Math.round(at);
+      if (slot !== dragSlot.get()) {
+        dragSlot.set(slot);
+        scheduleOnRN(haptics.tick);
+      }
+    },
+    onDeactivate: (event) => {
+      'worklet';
+      const at = dragFrom.get() + (event.translationX + event.velocityX * 0.08) / SLIDE_STEP;
+      scheduleOnRN(choose, Math.min(last, Math.max(0, Math.round(at))));
+    },
+  });
 
   const slide = useAnimatedStyle(() => {
     const left = Math.min(leftEdge.get(), rightEdge.get());
@@ -162,7 +217,8 @@ export function BottomBar({ active, onChange, blurTarget }: { active: Tab; onCha
 
   return (
     <View pointerEvents="box-none" style={[styles.wrapper, { bottom: bottom + spacing.md }]}>
-      <View style={styles.bar} accessibilityRole="tablist">
+      <GestureDetector gesture={pan}>
+      <View collapsable={false} style={styles.bar} accessibilityRole="tablist">
         {/* Le verre : flou et saturation en direct, voile, puis le filet par-dessus (il s'adapte à ce qui passe
             dessous). Sans cible (la copie de la barre sous une page qui arrive), une couleur pleine. */}
         <NebulaBlurView
@@ -182,6 +238,7 @@ export function BottomBar({ active, onChange, blurTarget }: { active: Tab; onCha
           <TabButton key={tab} tab={tab} label={label} active={tab === active} onPress={() => onChange(tab)} />
         ))}
       </View>
+      </GestureDetector>
     </View>
   );
 }
