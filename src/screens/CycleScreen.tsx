@@ -1,9 +1,8 @@
-import { memo, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Reanimated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { ComponentRef, memo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Svg, { Circle } from 'react-native-svg';
 import { ArrowLeft, ChevronLeft, ChevronRight, Droplet, Minus, Pill, Plus } from 'lucide-react-native';
 
 import { chat } from '../chat/manager';
@@ -21,12 +20,13 @@ import { EmptyState } from '../components/EmptyState';
 import { IconButton, useInsets } from '../components/ui';
 import { GrainButton } from '../components/nebula';
 import { dateLocale, t } from '../i18n';
-import { enterUp, timing } from '../motion';
+import { enterUp } from '../motion';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { MonthPicker } from './DatesScreen';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
+import { CycleRing } from './cycle/CycleRing';
 
 // Nébula : le suivi du cycle (carte « Cycle » de l'onglet Nous), sur le modèle de la planche « Nos dates » :
 // un anneau en haut (le jour du cycle), puis des listes sur fond de surface. Elle note ses règles (même
@@ -34,11 +34,7 @@ import { PageBackdrop } from '../components/PageBackdrop';
 // chaque phase, notée ou prévue, aussi loin qu'on veut. Lui voit la même chose, sans rien modifier.
 type Props = { partner: Contact | null; onBack: () => void };
 
-const RING = 132;
-const RING_R = 58;
-const BEAD = 22;
-const CIRCUMFERENCE = 2 * Math.PI * RING_R;
-const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 const PAIN_LEVELS: PainLevel[] = [0, 1, 2, 3];
 
 function format(at: number, options: Intl.DateTimeFormatOptions) {
@@ -437,46 +433,16 @@ export function CycleScreen({ partner, onBack }: Props) {
   const today = dayStart(now);
   const info = dayInfo(today, data.periods, summary.cycleLength, summary.periodLength, now);
 
-  // L'anneau : le jour du cycle sur sa durée (vide tant que rien n'est noté).
-  const fill = useSharedValue(0);
-  const progress = info ? Math.min(1, info.cycleDay / summary.cycleLength) : 0;
-  const started = !!info;
-  useEffect(() => {
-    fill.set(timing(Math.max(progress, started ? 0.04 : 0), 1400));
-  }, [progress, started, fill]);
-  const arc = useAnimatedProps(() => ({ strokeDashoffset: CIRCUMFERENCE * (1 - fill.get()) }));
-
-  // Planche 09 : le doigt fait le tour de l'anneau, une bille suit l'angle et le centre montre ce
-  // jour-là et sa phase. Un tic par jour, une vibration plus franche en changeant de phase ; au lâcher,
-  // retour à aujourd'hui.
-  const [scrub, setScrub] = useState<{ angle: number; day: number } | null>(null);
-  const scrubRef = useRef<{ day: number; phase: Phase | null } | null>(null);
-  const scrubInfo = scrub ? dayInfo(scrub.day, data.periods, summary.cycleLength, summary.periodLength, now) : null;
-  const scrubTo = (x: number, y: number) => {
-    if (!info) return;
-    const angle = (Math.atan2(y - RING / 2, x - RING / 2) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
-    const cycleDay = Math.min(summary.cycleLength, Math.floor((angle / (2 * Math.PI)) * summary.cycleLength) + 1);
-    const day = dayStart(today + (cycleDay - info.cycleDay) * DAY_MS + DAY_MS / 2);
-    const phase = dayInfo(day, data.periods, summary.cycleLength, summary.periodLength, now)?.phase ?? null;
-    const previous = scrubRef.current;
-    if (!previous || previous.day !== day) {
-      if (previous && previous.phase !== phase) haptics.action();
-      else haptics.tick();
-    }
-    scrubRef.current = { day, phase };
-    setScrub({ angle, day });
+  // Planche 09 : le grand anneau de crans (voir cycle/CycleRing.tsx) ; pincer ou toucher la légende
+  // « Pincer : calendrier » descend au calendrier du mois.
+  const { width: screenWidth } = useWindowDimensions();
+  const ringSize = Math.min(screenWidth - 48, 300);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const calendarY = useRef(0);
+  const toCalendar = () => {
+    haptics.select();
+    scrollRef.current?.scrollTo({ y: Math.max(0, calendarY.current - 12), animated: true });
   };
-  const ringGesture = usePanGesture({
-    enabled: !!info,
-    minDistance: 0,
-    runOnJS: true,
-    onActivate: (event) => scrubTo(event.x, event.y),
-    onUpdate: (event) => scrubTo(event.x, event.y),
-    onFinalize: () => {
-      scrubRef.current = null;
-      setScrub(null);
-    },
-  });
 
   const change = (action: () => void) => {
     action();
@@ -519,45 +485,21 @@ export function CycleScreen({ partner, onBack }: Props) {
           {owner === 'partner' && <Text style={styles.subtitle}>{t('cycle.sousTitreLui', { nom: name })}</Text>}
         </View>
       </View>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Reanimated.View entering={enterUp(10, 300)} style={styles.hero}>
-          <View style={styles.heroTop}>
-            <GestureDetector gesture={ringGesture}>
-            <View style={styles.ring} collapsable={false}>
-              <Svg width={RING} height={RING} viewBox="0 0 132 132" style={styles.ringSvg}>
-                <Circle cx={66} cy={66} r={RING_R} fill="none" stroke={fixed.ringTrack} strokeWidth={8} />
-                <AnimatedCircle
-                  cx={66}
-                  cy={66}
-                  r={RING_R}
-                  fill="none"
-                  stroke={summary.current ? fixed.cycle.period : fixed.lilac}
-                  strokeWidth={8}
-                  strokeLinecap="round"
-                  strokeDasharray={CIRCUMFERENCE}
-                  animatedProps={arc}
-                />
-              </Svg>
-              <View style={[StyleSheet.absoluteFill, styles.ringCenter]}>
-                <Text style={styles.ringNumber}>{scrubInfo ? scrubInfo.cycleDay : info ? info.cycleDay : '–'}</Text>
-                <Text style={[styles.ringUnit, scrubInfo && styles.ringPhase]} numberOfLines={1}>
-                  {scrubInfo ? phaseLabel(scrubInfo.phase) : t('cycle.jourDuCycleCourt')}
-                </Text>
-              </View>
-              {scrub && (
-                <View
-                  pointerEvents="none"
-                  style={[styles.bead, { left: RING / 2 + Math.sin(scrub.angle) * RING_R - BEAD / 2, top: RING / 2 - Math.cos(scrub.angle) * RING_R - BEAD / 2 }]}
-                />
-              )}
-            </View>
-            </GestureDetector>
-            <View style={styles.heroText}>
-              <Text style={styles.cap}>{t('cycle.aujourdhui')}</Text>
-              <Text style={styles.headline}>{headline}</Text>
-              <Text style={styles.subline}>{subline}</Text>
-            </View>
+          <View style={styles.ringBox}>
+            <CycleRing
+              size={ringSize}
+              data={data}
+              cycleLength={summary.cycleLength}
+              periodLength={summary.periodLength}
+              todayDay={info ? info.cycleDay : null}
+              now={now}
+              todayLine={info ? `${t('cycle.aujourdhuiMin')} · ${lowerFirst(headline)}` : subline}
+              onCalendar={toCalendar}
+            />
           </View>
+          {info && <Text style={styles.ringSub}>{subline}</Text>}
           {canEdit && (
             <View style={styles.actions}>
               <GrainButton
@@ -569,6 +511,33 @@ export function CycleScreen({ partner, onBack }: Props) {
             </View>
           )}
         </Reanimated.View>
+
+        {/* Les deux chiffres de la planche, puis la légende de l'anneau. */}
+        <Reanimated.View entering={enterUp(8, 260, 30)} style={styles.topStats}>
+          <View style={styles.topStat}>
+            <Text style={styles.topStatLabel}>{t('cycle.cycleMoyen')}</Text>
+            <Text style={styles.topStatValue}>{t('cycle.nJoursCourt', { n: summary.cycleLength })}</Text>
+          </View>
+          <View style={styles.topStat}>
+            <Text style={styles.topStatLabel}>{t('cycle.legendeRegles')}</Text>
+            <Text style={styles.topStatValue}>{t('cycle.nJoursCourt', { n: summary.periodLength })}</Text>
+          </View>
+        </Reanimated.View>
+        <View style={styles.ringLegend}>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: fixed.cycle.period }]} />
+            <Text style={styles.legendText}>{t('cycle.legendeRegles')}</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: fixed.cycle.ovulation }]} />
+            <Text style={styles.legendText}>{t('cycle.fenetreFertile')}</Text>
+          </View>
+          {(canEdit || data.periods.length > 0) && (
+            <Pressable onPress={toCalendar} accessibilityRole="button" style={styles.pinchChip}>
+              <Text style={styles.legendText}>{t('cycle.pincerCalendrier')}</Text>
+            </Pressable>
+          )}
+        </View>
 
         {(summary.current || summary.painToday !== null) && (
           <>
@@ -607,7 +576,9 @@ export function CycleScreen({ partner, onBack }: Props) {
 
         {(canEdit || data.periods.length > 0) && (
           <>
-            <Text style={styles.section}>{t('cycle.calendrier')}</Text>
+            <Text style={styles.section} onLayout={(event) => (calendarY.current = event.nativeEvent.layout.y)}>
+              {t('cycle.calendrier')}
+            </Text>
             <Reanimated.View entering={enterUp(8, 260, 80)} style={[styles.list, styles.calendarBox]}>
               <CycleCalendar data={data} now={now} onDay={onDay} />
             </Reanimated.View>
@@ -693,15 +664,15 @@ const useStyles = createStyles((colors) => ({
   subtitle: { fontSize: 12, color: fixed.lilac },
   scroll: { paddingBottom: 40 },
   hero: { marginTop: 6, marginHorizontal: 12, paddingVertical: 22, paddingHorizontal: 20, borderRadius: 28, backgroundColor: colors.surface, gap: 18 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 20 },
-  ring: { width: RING, height: RING },
-  ringSvg: { transform: [{ rotate: '-90deg' }] },
-  ringCenter: { alignItems: 'center', justifyContent: 'center' },
-  ringNumber: { fontSize: 40, fontWeight: '700', letterSpacing: -1.2, color: colors.text, fontVariant: ['tabular-nums'], lineHeight: 44 },
-  ringUnit: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
-  ringPhase: { color: fixed.lilac, fontWeight: '600', maxWidth: RING - 36 },
-  bead: { position: 'absolute', width: BEAD, height: BEAD, borderRadius: BEAD / 2, backgroundColor: fixed.white, borderWidth: 4, borderColor: fixed.lilac },
-  heroText: { flex: 1, gap: 6 },
+  ringBox: { alignItems: 'center' },
+  ringSub: { textAlign: 'center', fontSize: 13, color: colors.textMuted, marginTop: -6 },
+  topStats: { flexDirection: 'row', gap: 10, marginHorizontal: 12, marginTop: 12 },
+  topStat: { flex: 1, padding: 16, borderRadius: 20, backgroundColor: colors.surface },
+  topStatLabel: { fontSize: 12, color: colors.textMuted },
+  topStatValue: { marginTop: 2, fontSize: 22, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
+  ringLegend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16, marginHorizontal: 20, marginTop: 14 },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  pinchChip: { marginLeft: 'auto', paddingHorizontal: 12, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: colors.surface },
   cap: { fontSize: 12, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.72, textTransform: 'uppercase' },
   headline: { fontSize: 20, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
   subline: { fontSize: 13, lineHeight: 18, color: fixed.mutedLight },

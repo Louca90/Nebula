@@ -1294,6 +1294,11 @@ export const en: Dictionary = {
     apercuAppel: 'Call',
   },
   cycle: {
+    aujourdhuiMin: 'today',
+    cycleMoyen: 'Average cycle',
+    nJoursCourt: '{n} d',
+    fenetreFertile: 'Fertile window',
+    pincerCalendrier: 'Pinch: calendar',
     carteJourCourt: 'D{n}',
     douleurTitre: 'Pain',
     rienNote: 'Nothing logged',

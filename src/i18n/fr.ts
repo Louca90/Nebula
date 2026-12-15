@@ -1299,6 +1299,11 @@ export const fr = {
     apercuAppel: 'Appel',
   },
   cycle: {
+    aujourdhuiMin: 'aujourd’hui',
+    cycleMoyen: 'Cycle moyen',
+    nJoursCourt: '{n} j',
+    fenetreFertile: 'Fenêtre fertile',
+    pincerCalendrier: 'Pincer : calendrier',
     carteJourCourt: 'J{n}',
     douleurTitre: 'Douleur',
     rienNote: 'Rien de noté',
