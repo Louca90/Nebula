@@ -1114,7 +1114,7 @@ function App() {
         />
       )}
       {identity && !error && !filming && TAB_ROUTES.includes(route.name) && (
-        <BottomBar blurTarget={pagesRef} active={route.name as Tab} onChange={(tab) => {
+        <BottomBar blurTarget={pagesRef} drag={tabDrag} active={route.name as Tab} onChange={(tab) => {
             barArrival.current = tab;
             setRoute(tab === 'map' ? { name: 'map', focus: null } : ({ name: tab } as Route));
           }}
