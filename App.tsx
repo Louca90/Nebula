@@ -329,8 +329,14 @@ function App() {
   // Nébula : « Répondre » d'un appel ouvre l'app sans passer par les gestionnaires d'événements (le
   // bouton lance l'activité) : l'action n'était lue nulle part et l'appel ne décrochait pas. Relue à
   // chaque retour au premier plan, pas seulement au lancement à froid.
+  // Le lancement à froid est déjà lu plus haut : seulement les retours suivants au premier plan.
+  const firstActive = useRef(true);
   useEffect(() => {
     if (!active) return;
+    if (firstActive.current) {
+      firstActive.current = false;
+      return;
+    }
     notifee.getInitialNotification().then(acceptFromLaunch).catch((e) => log.warn('notification d’appel', e));
   }, [active]);
 

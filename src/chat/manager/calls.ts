@@ -385,6 +385,10 @@ export async function acceptCallFromNotification(core: ChatCore, contact: string
     await acceptCall(core);
     return;
   }
+  // Nébula : un appel déjà décroché ou en cours (le bouton est lu deux fois : par l'événement de la
+  // notification et à l'ouverture de l'app) : rien à retenir. Sinon, un nouvel appel du même contact
+  // dans les 30 s aurait décroché tout seul.
+  if (state && state.phase !== 'ended') return;
   acceptAsked = { contact, at: Date.now() };
 }
 
