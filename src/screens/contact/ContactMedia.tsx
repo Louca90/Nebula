@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import { File as FsFile } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { GestureDetector, usePinchGesture } from 'react-native-gesture-handler';
+import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Check } from 'lucide-react-native';
 
@@ -29,6 +29,8 @@ const DENSE_COLUMNS = 5;
 const PINCH_IN = 0.8;
 const PINCH_OUT = 1.2;
 const GAP = 3;
+// Appui long avant que glisser sélectionne (le défilement garde les glissés plus rapides).
+const DRAG_SELECT_MS = 350;
 const APPEAR_MS = 220;
 // Cascade d'apparition : seulement les premières cases (et lignes de fichiers), 25 ms d'écart.
 const CASCADE = 12;
@@ -185,7 +187,8 @@ function FileRow({ message, index, now, locale, onOpen, selection }: { message: 
 
 // La sélection, tenue par l'écran qui affiche la grille (galerie Médias) : un appui long sélectionne,
 // puis chaque appui ajoute ou retire.
-export type SelectionProps = { selected: Set<string>; onToggle: (message: Message) => void; onLongPress: (message: Message) => void };
+// onAdd : planche 13, appui long puis glisser sur plusieurs vignettes, chacune se coche au passage.
+export type SelectionProps = { selected: Set<string>; onToggle: (message: Message) => void; onLongPress: (message: Message) => void; onAdd?: (message: Message) => void };
 
 export function useMediaSelection() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -202,7 +205,15 @@ export function useMediaSelection() {
     haptics.action();
     setSelected((current) => new Set(current).add(message.id));
   };
-  return { selected, clear: () => setSelected(new Set()), props: { selected, onToggle: toggle, onLongPress: longPress } satisfies SelectionProps };
+  const latest = useRef(selected);
+  latest.current = selected;
+  const add = (message: Message) => {
+    if (latest.current.has(message.id)) return;
+    haptics.tick();
+    latest.current = new Set(latest.current).add(message.id);
+    setSelected(latest.current);
+  };
+  return { selected, clear: () => setSelected(new Set()), props: { selected, onToggle: toggle, onLongPress: longPress, onAdd: add } satisfies SelectionProps };
 }
 
 // L'onglet « Médias » du profil d'un contact : photos et vidéos envoyées et reçues, puis les fichiers.
@@ -248,6 +259,31 @@ export function ContactMedia({ messages, fixedKind, selection }: { messages: Mes
   });
   const pinchStyle = useAnimatedStyle(() => ({ transform: [{ scale: pinch.get() }] }));
 
+  // Glisser pour sélectionner : après un appui long, la vignette sous le doigt se coche au passage.
+  const dragLast = useRef(-1);
+  const dragAt = (x: number, y: number) => {
+    if (!selection?.onAdd || tileSize <= 0) return;
+    const step = tileSize + GAP;
+    const col = Math.floor(x / step);
+    const row = Math.floor(y / step);
+    if (col < 0 || col >= columns || row < 0) return;
+    const index = row * columns + col;
+    if (index === dragLast.current || index >= media.length) return;
+    dragLast.current = index;
+    selection.onAdd(media[index]);
+  };
+  const dragGesture = usePanGesture({
+    enabled: !!selection?.onAdd,
+    activateAfterLongPress: DRAG_SELECT_MS,
+    runOnJS: true,
+    onActivate: (event) => {
+      dragLast.current = -1;
+      dragAt(event.x, event.y);
+    },
+    onUpdate: (event) => dragAt(event.x, event.y),
+  });
+  const gridGesture = useSimultaneousGestures(pinchGesture, dragGesture);
+
   const openMedia = (message: Message, view: ViewRef | null) => {
     view?.measureInWindow(async (x, y, width, height) => {
       try {
@@ -285,7 +321,7 @@ export function ContactMedia({ messages, fixedKind, selection }: { messages: Mes
         {shown.length === 0 ? (
           <EmptyState label={kind === 'media' ? t('contact.aucunMedia') : t('contact.aucunFichier')} />
         ) : kind === 'media' ? (
-          <GestureDetector gesture={pinchGesture}>
+          <GestureDetector gesture={gridGesture}>
             <Reanimated.View style={[styles.grid, pinchStyle]} onLayout={({ nativeEvent }) => setGridWidth(nativeEvent.layout.width)}>
               {tileSize > 0 && media.map((message, index) => (
                 <Tile key={message.id} message={message} size={tileSize} index={index} onOpen={openMedia} selection={selection} />
