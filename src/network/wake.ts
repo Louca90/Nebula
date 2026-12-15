@@ -2,6 +2,10 @@ import { getAuth, getIdToken } from '@react-native-firebase/auth';
 
 import { log } from '../log';
 import { wakeUrl } from '../remoteConfig';
+import { fetchWithin } from './fetchWithin';
+
+// Au-delà, la demande de push est abandonnée et comptée comme un échec (réessayée).
+const PUSH_TIMEOUT_MS = 15 * 1000;
 
 export type PushType = 'wake' | 'msg' | 'call';
 // expired : le token FCM du destinataire n'existe plus (app désinstallée ou token renouvelé).
@@ -25,7 +29,7 @@ export async function sendPush(fcmToken: string, type: PushType, payload?: strin
   const quiet = options.quiet === true && !quietRefused;
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchWithin(PUSH_TIMEOUT_MS, url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${await getIdToken(user)}`,

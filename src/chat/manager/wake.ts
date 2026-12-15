@@ -23,6 +23,14 @@ const ACK_DELAY_MS = 300;
 // Un accusé qui n'a pas pu partir (réseau qui hésite au réveil) est retenté deux fois, avec le même
 // contenu chiffré : sans accusé, l'expéditeur croit son message perdu.
 const ACK_RETRY_MS = [1500, 4000];
+// Nébula : le serveur a refusé un push (plus de 20 par minute vers ce téléphone) : on attend avant de
+// réessayer. Avant, chaque tour (toutes les secondes en arrière-plan) retentait pour rien et
+// rechiffrait les événements, une clé du ratchet perdue à chaque fois.
+const PUSH_PAUSE_MS = 20 * 1000;
+// Un tour d'envoi qui dure plus que ça (requête bloquée) n'empêche plus d'en lancer un autre.
+const PUSH_RUN_STALE_MS = 40 * 1000;
+const NEXT_ROUND_MS = 2000;
+const RETRY_ROUND_MS = 3000;
 
 
 // Réglage « Relais des fichiers » : activé tant qu'il n'a pas été coupé. Il sert aussi aux textes trop
@@ -38,16 +46,42 @@ export function textPushPayload(core: ChatCore, contact: string, message: Messag
 // Le contact n'est pas connecté : ce qui attend part chiffré dans un push. Le destinataire l'affiche
 // tout de suite, même app fermée. Un texte trop long pour un push passe par le relais (relay.ts) ; un
 // fichier déclenche en plus un simple réveil : l'autre téléphone se connecte et le reçoit en direct.
-export function wakeIfNeeded(core: ChatCore, contact: string) {
+// retried : ce tour suit un push raté ; s'il rate encore, on attend le tour régulier.
+export function wakeIfNeeded(core: ChatCore, contact: string, retried = false) {
   // Plus de garde sur « pas de réseau » : Android dit parfois « sans internet » sur un réseau qui marche
   // (Wi-Fi non validé, VPN, DNS privé) et le message attendait pour rien. Sans réseau, l'essai échoue
   // aussitôt et le suivant repart au prochain tour.
   // Connecté : seul ce qui est parti en direct sans accusé depuis DIRECT_ACK_MS repart par push.
   const connected = core.links.get(contact)?.status === 'connected';
+  if ((core.pushPausedUntil.get(contact) ?? 0) > Date.now()) return;
   if (connected ? !hasOverdue(core, contact, Date.now()) : getUndelivered(contact).length === 0 && getOutboxEvents(contact).length === 0) return;
+  // Nébula : un seul envoi de pushs à la fois par contact ; un appel pendant ce temps relance un tour
+  // juste après. Avant, plusieurs tours en parallèle dépassaient la limite du serveur et pouvaient
+  // livrer deux textes dans le désordre. Un tour bloqué (réseau) n'empêche pas les suivants longtemps.
+  const running = core.pushRuns.get(contact);
+  if (running && Date.now() - running.since < PUSH_RUN_STALE_MS) {
+    running.again = true;
+    return;
+  }
+  const run = { since: Date.now(), again: false, retry: false };
+  core.pushRuns.set(contact, run);
   resolveToken(core, contact)
-    .then((token) => (token ? pushPending(core, contact, token, connected) : undefined))
-    .catch((e) => log.warn('push', e));
+    .then(async (token) => {
+      if (!token) return;
+      // Plafond du tour atteint (plusieurs messages d'un coup) : la suite part 2 s plus tard. Push raté
+      // (réseau qui hésite) : un nouvel essai 3 s plus tard. Sans attendre le prochain tour de 15 s.
+      const outcome = await pushPending(core, contact, token, connected);
+      if (outcome === 'done' || (outcome === 'failed' && (retried || !core.online))) return;
+      await backgroundSleep(outcome === 'capped' ? NEXT_ROUND_MS : RETRY_ROUND_MS);
+      run.again = true;
+      run.retry = outcome === 'failed';
+    })
+    .catch((e) => log.warn('push', e))
+    .finally(() => {
+      if (core.pushRuns.get(contact) !== run) return;
+      core.pushRuns.delete(contact);
+      if (run.again) wakeIfNeeded(core, contact, run.retry);
+    });
 }
 
 // Nébula : un texte ou un événement parti en direct dont l'accusé n'est pas revenu au bout de ce délai
@@ -61,24 +95,42 @@ function overdueText(core: ChatCore, message: Message, now: number) {
   return message.kind === 'text' && !!message.last_attempt_at && now - message.last_attempt_at >= DIRECT_ACK_MS && !core.pushed.has(message.id);
 }
 
-function overdueEvent(core: ChatCore, event: { id: string; created_at: number }, now: number) {
-  return now - event.created_at >= DIRECT_ACK_MS && !core.pushed.has(event.id);
+// Compté depuis son départ dans la connexion, pas depuis sa création : un événement ancien qui vient
+// de partir en direct à la reconnexion a, lui aussi, le temps d'être confirmé.
+function overdueEvent(core: ChatCore, event: { id: string }, now: number) {
+  const sentAt = core.directSentAt.get(event.id);
+  return sentAt !== undefined && now - sentAt >= DIRECT_ACK_MS && !core.pushed.has(event.id);
 }
 
 function hasOverdue(core: ChatCore, contact: string, now: number) {
   return getUndelivered(contact).some((message) => overdueText(core, message, now)) || getOutboxEvents(contact).some((event) => overdueEvent(core, event, now));
 }
 
-// Revient vérifier l'accusé d'un envoi direct (attente native : elle tourne aussi écran éteint).
+// Revient vérifier l'accusé d'un envoi direct (attente native : elle tourne aussi écran éteint). Un
+// seul contrôle en cours par contact, prolongé jusqu'au dernier envoi : avant, un message parti pendant
+// l'attente d'un autre n'était vérifié qu'au tour suivant (15 s plus tard, ou jamais app fermée).
 export function checkDirectAck(core: ChatCore, contact: string) {
-  if (core.ackChecks.has(contact)) return;
-  core.ackChecks.add(contact);
-  backgroundSleep(DIRECT_ACK_MS + 200)
-    .then(() => {
-      core.ackChecks.delete(contact);
+  const running = core.ackChecks.has(contact);
+  core.ackChecks.set(contact, Date.now() + DIRECT_ACK_MS + 200);
+  if (running) return;
+  const run = async () => {
+    for (;;) {
+      const due = core.ackChecks.get(contact) ?? 0;
+      if (due > Date.now()) await backgroundSleep(due - Date.now());
       wakeIfNeeded(core, contact);
-    })
-    .catch((e) => log.warn('accusé direct', e));
+      if ((core.ackChecks.get(contact) ?? 0) <= Date.now()) break;
+    }
+  };
+  run()
+    .catch((e) => log.warn('accusé direct', e))
+    .finally(() => core.ackChecks.delete(contact));
+}
+
+// Attend l'accusé de ce qui vient de partir en direct, au plus DIRECT_ACK_MS (et un peu plus).
+async function waitDirectAcks(core: ChatCore, contact: string) {
+  const until = Date.now() + DIRECT_ACK_MS + 200;
+  const waiting = () => getUndelivered(contact).some((message) => message.kind === 'text' && !!message.last_attempt_at) || getOutboxEvents(contact).length > 0;
+  while (Date.now() < until && core.links.get(contact)?.status === 'connected' && waiting()) await backgroundSleep(250);
 }
 
 // Un texte parti par push dont l'accusé n'est jamais revenu. Souvent il est bien arrivé et c'est
@@ -138,17 +190,23 @@ export async function sendStatusNow(core: ChatCore, contact: string, state: 'rem
 
 // Envoie tout de suite ce qui attend, et attend la fin (réponse depuis une notification, app fermée :
 // Android peut arrêter l'app juste après).
+// Nébula : connecté, on attend l'accusé direct ; sans lui, le même paquet part par push. Avant, une
+// réponse partie dans une connexion en train de mourir restait là, l'app arrêtée juste après.
 export async function deliverNow(core: ChatCore, contact: string) {
-  if (core.links.get(contact)?.status === 'connected') return;
+  if (core.links.get(contact)?.status === 'connected') await waitDirectAcks(core, contact);
   const token = await resolveToken(core, contact);
-  if (token) await pushPending(core, contact, token);
+  if (token) await pushPending(core, contact, token, core.links.get(contact)?.status === 'connected');
 }
 
 // overdueOnly : la connexion directe est ouverte ; seul ce qui y est parti sans accusé repart.
-async function pushPending(core: ChatCore, contact: string, token: string, overdueOnly = false) {
+// Rend 'capped' si le tour s'est arrêté au plafond MAX_PUSHES_PER_ROUND (la suite part au tour suivant),
+// 'failed' si un push n'a pas pu partir (réseau), sinon 'done'.
+async function pushPending(core: ChatCore, contact: string, token: string, overdueOnly = false): Promise<'done' | 'capped' | 'failed'> {
   const keys = pushKeysFor(core, contact);
   const now = Date.now();
   let sent = 0;
+  let capped = false;
+  let failed = false;
   // Ce qui ne tient pas dans un push demande un réveil. Pour les messages listés ici (fichiers…), un
   // réveil accepté compte comme un essai.
   let needsWake = false;
@@ -156,13 +214,18 @@ async function pushPending(core: ChatCore, contact: string, token: string, overd
   // payload : le push déjà préparé ; messageId : le message dont c'est un essai (pas pour un événement).
   const send = async (id: string, payload: string, messageId?: string, quiet = false) => {
     if (core.pushed.has(id)) return true;
-    if (sent >= MAX_PUSHES_PER_ROUND) return false;
+    if (sent >= MAX_PUSHES_PER_ROUND) {
+      capped = true;
+      return false;
+    }
     core.pushed.add(id);
     sent += 1;
     const result = await sendPush(token, 'msg', payload, { quiet });
     if (messageId && countsAsAttempt(result)) noteAttempt(core, contact, messageId);
+    if (result === 'failed') failed = true;
     return handleResult(core, contact, result, id);
   };
+  const outcome = () => (capped ? 'capped' : failed ? 'failed' : 'done');
 
   for (const message of getUndelivered(contact)) {
     if (overdueOnly && !overdueText(core, message, now)) continue;
@@ -173,7 +236,7 @@ async function pushPending(core: ChatCore, contact: string, token: string, overd
     const payload = textPushPayload(core, contact, message);
     const route = offlineRoute(payload, isRelayEnabled());
     if (payload) {
-      if (!(await send(message.id, payload, message.id))) return;
+      if (!(await send(message.id, payload, message.id))) return outcome();
     } else if (route === 'wake') {
       // Relais coupé : le même texte allégé (aperçu de lien sans son image) s'il tient dans un push,
       // sinon il attend la connexion directe. Le texte complet reste celui envoyé en direct.
@@ -182,7 +245,7 @@ async function pushPending(core: ChatCore, contact: string, token: string, overd
       if (meta?.preview?.image && !core.pushed.has(message.id) && sent < MAX_PUSHES_PER_ROUND) {
         const lighter = { ...textPayload(message, false), meta: { ...meta, preview: { ...meta.preview, image: undefined } } };
         const light = encodePushPayload(keys.tag, keys.key, sealSecure(core, contact, lighter));
-        if (light && !(await send(message.id, light, message.id))) return;
+        if (light && !(await send(message.id, light, message.id))) return outcome();
       }
     }
     // route === 'relay' : relayPending (relay.ts) le dépose chiffré dans le relais ; le réveil permet
@@ -192,32 +255,48 @@ async function pushPending(core: ChatCore, contact: string, token: string, overd
   for (const event of getOutboxEvents(contact)) {
     // Vérifié avant de chiffrer : chaque chiffrement d'un événement consomme une clé du ratchet.
     if (core.pushed.has(event.id) || (overdueOnly && !overdueEvent(core, event, now))) continue;
-    if (sent >= MAX_PUSHES_PER_ROUND) return;
+    if (sent >= MAX_PUSHES_PER_ROUND) return 'capped';
     let body = JSON.parse(event.payload);
-    // Nébula : une donnée de couple trop grosse (le cycle) part réduite, mesurée avant de chiffrer.
-    const size = (part: Record<string, unknown>) => JSON.stringify({ v: PROTOCOL_VERSION, type: 'event', eventId: event.id, ...part }).length;
-    if (size(body) > PUSH_BODY_BUDGET) body = sharedEventForPush(body, size) ?? body;
-    const payload = encodePushPayload(keys.tag, keys.key, sealSecure(core, contact, { type: 'event', eventId: event.id, ...body }));
+    // Nébula : déjà chiffré à un essai précédent (push refusé, réseau coupé) : le même paquet repart.
+    let payload = core.eventPushes.get(event.id)?.payload ?? null;
+    if (!payload) {
+      // Nébula : une donnée de couple trop grosse (le cycle) part réduite, mesurée avant de chiffrer.
+      const size = (part: Record<string, unknown>) => JSON.stringify({ v: PROTOCOL_VERSION, type: 'event', eventId: event.id, ...part }).length;
+      if (size(body) > PUSH_BODY_BUDGET) body = sharedEventForPush(body, size) ?? body;
+      // Nébula : l'annonce d'un fichier déposé dans le relais part sans sa mini-preview si elle ne tient
+      // pas dans un push : le fichier arrive quand même, l'app fermée.
+      if (size(body) > PUSH_BODY_BUDGET && body.action === 'relay' && body.meta?.thumb) body = { ...body, meta: { ...body.meta, thumb: undefined } };
+      payload = encodePushPayload(keys.tag, keys.key, sealSecure(core, contact, { type: 'event', eventId: event.id, ...body }));
+      if (payload) core.eventPushes.set(event.id, { contact, payload });
+    }
     if (!payload) {
       // Trop gros pour un push : il partira en direct, sans être rechiffré à chaque tour.
       core.pushed.add(event.id);
       needsWake = true;
       continue;
     }
-    if (!(await send(event.id, payload, undefined, !eventNotifies(body)))) return;
+    if (!(await send(event.id, payload, undefined, !eventNotifies(body)))) return outcome();
   }
   if (!overdueOnly && (needsWake || waking.length > 0) && Date.now() - (core.lastWake.get(contact) ?? 0) >= WAKE_INTERVAL_MS) {
     core.lastWake.set(contact, Date.now());
     const result = await sendPush(token, 'wake', keys.tag);
     if (countsAsAttempt(result)) waking.forEach((id) => noteAttempt(core, contact, id));
+    // Nébula : réveil pas parti : il pourra repartir dès le tour suivant.
+    if (result === 'failed' || result === 'limited') core.lastWake.delete(contact);
+    if (result === 'failed') failed = true;
     handleResult(core, contact, result);
   }
+  return outcome();
 }
 
 // Renvoie false s'il faut arrêter d'envoyer pour l'instant.
 function handleResult(core: ChatCore, contact: string, result: PushResult, id?: string) {
   if (result === 'sent') return true;
   if (id) core.pushed.delete(id);
+  if (result === 'limited') {
+    core.pushPausedUntil.set(contact, Date.now() + PUSH_PAUSE_MS);
+    log.info('pushs en pause (limite du serveur)', contact.slice(0, 6));
+  }
   if (result === 'expired') {
     // Le token ne sert plus : on l'oublie. Le prochain essai relit celui que le contact a publié.
     deleteContactToken(contact);
@@ -228,14 +307,17 @@ function handleResult(core: ChatCore, contact: string, result: PushResult, id?: 
 
 // Un message reçu sans connexion (par push) est confirmé par push aussi : l'expéditeur voit « reçu »
 // même si les deux apps restent fermées.
-export function queuePushAck(core: ChatCore, contact: string, ack: { id?: string; eventId?: string }) {
+// force : confirmé par push même si une connexion directe est ouverte (elle est peut-être morte : c'est
+// pour ça que l'expéditeur est passé par un push).
+export function queuePushAck(core: ChatCore, contact: string, ack: { id?: string; eventId?: string }, force = false) {
   let pending = core.pushAcks.get(contact);
   if (!pending) {
-    pending = { ids: new Set(), events: new Set() };
+    pending = { ids: new Set(), events: new Set(), force: false };
     core.pushAcks.set(contact, pending);
   }
   if (ack.id) pending.ids.add(ack.id);
   if (ack.eventId) pending.events.add(ack.eventId);
+  if (force) pending.force = true;
   if (core.pushAckScheduled) return;
   core.pushAckScheduled = true;
   // Attente native, pas setTimeout : écran éteint, les minuteurs de React Native sont arrêtés et
@@ -259,14 +341,14 @@ export async function settlePushAcks(core: ChatCore) {
 async function flushPushAcks(core: ChatCore) {
   const all = [...core.pushAcks];
   core.pushAcks.clear();
-  for (const [contact, { ids, events }] of all) {
+  for (const [contact, { ids, events, force }] of all) {
     // Connecté entre-temps : les accusés partent par la connexion. Avant, ils étaient oubliés (on les
     // croyait déjà partis en direct, mais ils avaient été mis de côté faute de connexion) : l'expéditeur
     // restait sur « Envoi… » et renvoyait son message toutes les 2 minutes.
     const peer = core.links.get(contact)?.peer;
     if (peer?.isOpen()) {
       const direct = [...ids].every((id) => peer.send({ type: 'ack', id })) && [...events].every((id) => peer.send({ type: 'event-ack', id }));
-      if (direct) continue;
+      if (direct && !force) continue;
     }
     const token = await resolveToken(core, contact);
     if (!token) continue;

@@ -149,7 +149,14 @@ function setOnline(core: ChatCore, online: boolean) {
   if (online) {
     const wasOffline = !core.online;
     core.online = true;
-    if (wasOffline) retryAll(core);
+    if (wasOffline) {
+      retryAll(core);
+      // Nébula : le réseau revient : ce qui attendait part tout de suite, sans attendre le tour de 15 s.
+      core.names.forEach((_, contact) => {
+        wakeIfNeeded(core, contact);
+        relayPending(core, contact);
+      });
+    }
     core.notify();
   } else {
     core.offlineTimer = setTimeout(() => {

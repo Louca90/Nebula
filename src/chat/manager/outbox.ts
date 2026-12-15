@@ -12,7 +12,6 @@ import {
   getOutboxEvents,
   getPendingReadReceipts,
   getReadMessages,
-  getUpload,
   getUndelivered,
   setFileKey,
   setFileSize,
@@ -28,7 +27,7 @@ import { isSelf } from '../self';
 import { DEFAULT_EPHEMERAL, ephemeralSystemText, nextSettingTime, parseEphemeralSystem, shouldMergeEphemeral, validTtl } from '../ephemeral';
 import { fileExtras } from './payloads';
 import { cursorToSend, latestReadId } from '../readCursor';
-import { prefersRelay } from './relay';
+import { relayHolds } from './relay';
 
 // --- Messages éphémères (lot 4.7) ---
 
@@ -71,7 +70,7 @@ export function ephemeralSettingTime(contact: string) {
 }
 
 
-import { checkDirectAck, isRelayEnabled, wakeIfNeeded } from './wake';
+import { checkDirectAck, wakeIfNeeded } from './wake';
 
 export function sendEvent(core: ChatCore, contact: string, event: object) {
   // Notes à moi-même : il n'y a personne à prévenir, rien n'attend dans la file d'envoi.
@@ -123,8 +122,8 @@ export function flush(core: ChatCore, contact: string) {
     if (core.sentOnce.has(contact, epoch, message.id)) continue;
     if (message.kind !== 'text') {
       // Déjà déposé dans le relais : le destinataire le télécharge de là, on ne l'envoie pas deux fois.
-      // Nébula : pareil pendant le dépôt, et quand le relais le livrera mieux (voir prefersRelay).
-      if (core.sendingFiles.has(message.id) || core.relaying.has(message.id) || (isRelayEnabled() && !!getUpload(message.id, contact)) || prefersRelay(core, contact, message)) continue;
+      // Nébula : pareil pendant le dépôt, et quand le relais le livrera mieux (voir relayHolds).
+      if (core.sendingFiles.has(message.id) || relayHolds(core, contact, message)) continue;
       // Réparation : une ancienne version pouvait annoncer une taille plus grande que le fichier,
       // et l'envoi échouait en boucle en arrivant au bout du fichier.
       const realSize = message.file_uri ? storedSize(message.file_uri) : 0;
@@ -160,7 +159,10 @@ export function flush(core: ChatCore, contact: string) {
   }
   // Après les messages : une modification ou une réaction arrive toujours après ce qu'elle vise.
   for (const event of getOutboxEvents(contact)) {
+    if (core.sentOnce.has(contact, epoch, `event:${event.id}`)) continue;
     if (!once(`event:${event.id}`, () => sendSecure(core, contact, { type: 'event', eventId: event.id, ...JSON.parse(event.payload) }))) return;
+    // Son accusé est attendu à partir de maintenant (voir checkDirectAck).
+    core.directSentAt.set(event.id, Date.now());
     checkDirectAck(core, contact);
   }
   // Les confirmations de lecture restées en attente pendant une coupure partent aussi.

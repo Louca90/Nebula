@@ -57,6 +57,10 @@ const TEXT_RELAY_CHECK_MS = 3500;
 // App quittée avec un envoi en cours : on finit l'envoi, au plus ce temps (un fichier par le relais : plus).
 const BACKGROUND_SEND_MS = 45 * 1000;
 const BACKGROUND_FILES_MS = 3 * 60 * 1000;
+// Nébula : un fichier qui avance encore (morceau confirmé ou déposé il y a moins de 20 s) garde l'app
+// éveillée au-delà, jusqu'à 15 min : une vidéo de 25 Mo sur une 4G lente n'est plus coupée en route.
+const BACKGROUND_FILES_MAX_MS = 15 * 60 * 1000;
+const FILE_PROGRESS_RECENT_MS = 20 * 1000;
 const BACKGROUND_SEND_POLL_MS = 1000;
 // Seul un envoi récent retient l'app : un vieux message qui n'a jamais pu partir (pas de réseau chez
 // nous, contact sans token) ne doit pas réveiller le téléphone à chaque sortie de l'app.
@@ -331,7 +335,8 @@ class ChatManager extends ChatCore {
       // Nébula : un vocal, une photo… que le direct ne livrera pas (pas de connexion, l'autre app en
       // arrière-plan, la nôtre qui se ferme) : on attend de l'avoir déposé dans le relais, au lieu de le
       // laisser jusqu'à la réouverture.
-      if (getUndelivered(contact).some((message) => message.created_at > since && message.status !== 'refused' && getUpload(message.id, contact)?.state !== 'uploaded' && prefersRelay(this, contact, message))) return 'files';
+      // Sans réseau, rien ne peut partir : on ne retient pas l'app pour ça.
+      if (this.online && getUndelivered(contact).some((message) => message.created_at > since && message.status !== 'refused' && getUpload(message.id, contact)?.state !== 'uploaded' && prefersRelay(this, contact, message))) return 'files';
       // Un texte n'est « parti » que si son push a été accepté (Google le livrera) : un essai seulement en
       // direct a pu se perdre dans une connexion en train de mourir. Avant, il ne retenait pas l'app et
       // restait coincé jusqu'à la prochaine ouverture (des heures parfois).
@@ -361,7 +366,8 @@ class ChatManager extends ChatCore {
       while (stillBackground()) {
         const work = this.outgoingWork();
         if (work === 'none') break;
-        if (Date.now() - start > (work === 'files' ? BACKGROUND_FILES_MS : BACKGROUND_SEND_MS)) {
+        const advancing = work === 'files' && Date.now() - this.fileProgressAt < FILE_PROGRESS_RECENT_MS && Date.now() - start < BACKGROUND_FILES_MAX_MS;
+        if (!advancing && Date.now() - start > (work === 'files' ? BACKGROUND_FILES_MS : BACKGROUND_SEND_MS)) {
           log.warn('envoi en arrière-plan inachevé', work);
           break;
         }
@@ -545,8 +551,12 @@ class ChatManager extends ChatCore {
     for (const message of pending) {
       this.sentOnce.drop(contact, message.id);
       this.pushed.delete(message.id);
+      // Nébula : un dépôt dans le relais en attente de son prochain essai repart tout de suite aussi.
+      this.relayRetryAt.delete(message.id);
     }
     this.lastWake.delete(contact);
+    // Nébula : « Réessayer » passe outre la pause après un refus du serveur (limite par minute).
+    this.pushPausedUntil.delete(contact);
     this.afterSend(contact);
     flush(this, contact);
     wakeIfNeeded(this, contact);

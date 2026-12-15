@@ -36,10 +36,14 @@ export function receivePush(core: ChatCore, data: PushData) {
   if (!contact) return;
   const envelope = openPushEnvelope(parts, pushKeysFor(core, contact).key);
   if (!envelope) return;
+  // Ce qui arrive ici est aussi confirmé par push, même avec une connexion ouverte (voir acknowledge).
+  core.viaPush = true;
   try {
     receiveRatchet(core, contact, envelope);
     log.info('message reçu par push');
   } catch (e) {
     log.warn('push non déchiffré', e);
+  } finally {
+    core.viaPush = false;
   }
 }
