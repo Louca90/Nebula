@@ -4,7 +4,8 @@ import { Film } from 'lucide-react-native';
 
 import { enterUp } from '../../../motion';
 import { t } from '../../../i18n';
-import { createStyles, motion, radius, spacing, useColors } from '../../../theme';
+import { createStyles, fixed, motion, radius, spacing, useColors } from '../../../theme';
+import { ProgressRing } from '../../../components/gestures/ProgressRing';
 
 // Nébula : au-dessus de la saisie, pendant qu'une vidéo est compressée avant l'envoi (quelques
 // secondes) : le message apparaît dans la conversation dès qu'elle est prête.
@@ -14,7 +15,9 @@ export function PreparingCard({ progress }: { progress: number }) {
   const percent = Math.round(progress * 100);
   return (
     <Reanimated.View entering={enterUp(8, motion.small)} style={styles.card} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }}>
+      {/* Planche 17 : l'anneau lilas de la compression autour de l'icône. */}
       <View style={styles.icon}>
+        <ProgressRing size={40} progress={progress} color={fixed.lilac} track={colors.surface} />
         <Film size={18} color={colors.textMuted} strokeWidth={1.75} />
       </View>
       <View style={styles.text}>
@@ -22,7 +25,7 @@ export function PreparingCard({ progress }: { progress: number }) {
           {t('chat.compressionVideo')}
         </Text>
         <View style={styles.track}>
-          <View style={[styles.fill, { width: `${Math.max(2, percent)}%`, backgroundColor: colors.accent }]} />
+          <View style={[styles.fill, { width: `${Math.max(2, percent)}%`, backgroundColor: fixed.lilac }]} />
         </View>
       </View>
       <Text style={styles.percent}>{percent} %</Text>
@@ -44,8 +47,7 @@ const useStyles = createStyles((colors) => ({
   icon: {
     width: 40,
     height: 40,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
