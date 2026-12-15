@@ -1,6 +1,6 @@
 import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Linking, PermissionsAndroid, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Reanimated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Reanimated, { interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
@@ -19,6 +19,10 @@ import { RollingText } from '../components/gestures/RollingText';
 import { VinylCover } from '../components/gestures/Vinyl';
 import { clampCenter, wheelIndex } from '../couple/moodWheel';
 import { PositionRail } from '../components/gestures/PositionRail';
+import { QuickReplies } from '../components/gestures/QuickReplies';
+import { ReactionArc } from '../components/gestures/ReactionArc';
+import { arcIndex, arcOffsets } from '../components/gestures/arc';
+import { LIKE } from './chat/constants';
 import { railStop } from '../components/gestures/rail';
 import { Camera, ChevronRight, Reply, Droplet, EyeOff, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
 import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
@@ -68,6 +72,12 @@ type Props = {
 
 const AVATAR = 72;
 const CARD_REPLY = 96;
+const CARD_AWAY = 480;
+// Un appui long ne doit jamais ouvrir la conversation au lâcher : c'est l'arc de réactions qui le prend.
+const HOLD_NOTHING = () => {};
+// Les réactions de l'arc (appui long sur la carte du dernier message).
+const ARC_EMOJIS = ['❤️', '😂', '😮', '😢'] as const;
+const ARC_POINTS = arcOffsets(ARC_EMOJIS.length);
 // Les trois crans du rail Position : 15 min, 1 h, 8 h (les durées de la feuille de partage).
 const RAIL_SECONDS = LOCATION_DURATIONS.slice(0, 3);
 const RAIL_LABELS = [t('position.min15'), t('position.h1'), t('position.h8')];
@@ -206,16 +216,22 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   // s'ouvre prête à répondre.
   const cardSwipe = useSharedValue(0);
   const cardArmed = useSharedValue(false);
+  const cardLeaving = useSharedValue(false);
   const replyRef = useRef<() => void>(() => {});
   const tick = () => haptics.tick();
-  const replyNow = () => replyRef.current();
+  const replyNow = () => {
+    replyRef.current();
+    // La carte est partie à droite : elle revient à sa place une fois la conversation ouverte.
+    setTimeout(() => cardSwipe.set(0), 600);
+  };
   const cardGesture = usePanGesture({
-    activeOffsetX: [-10000, 12],
-    failOffsetY: [-12, 12],
+    activeOffsetX: [-10000, 10],
+    failOffsetY: [-20, 20],
     onUpdate: (event) => {
       'worklet';
-      const raw = Math.max(0, event.translationX);
-      const distance = raw <= CARD_REPLY ? raw : CARD_REPLY + (raw - CARD_REPLY) * 0.35;
+      // La carte suit le doigt 1:1 sur toute la largeur (avant, elle freinait fort passé le seuil et
+      // paraissait bloquée à mi-chemin).
+      const distance = Math.max(0, event.translationX);
       cardSwipe.set(distance);
       const reached = distance >= CARD_REPLY;
       if (reached !== cardArmed.get()) {
@@ -225,12 +241,23 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
     },
     onDeactivate: (event) => {
       'worklet';
-      if (cardArmed.get() && !event.canceled) scheduleOnRN(replyNow);
+      // Seuil franchi (ou lancer franc vers la droite) : la carte file hors de l'écran avec l'élan du
+      // doigt, puis la conversation s'ouvre.
+      if (!event.canceled && (cardArmed.get() || (event.velocityX > 800 && event.translationX > 40))) {
+        cardLeaving.set(true);
+        cardSwipe.set(withTiming(CARD_AWAY, { duration: 160 }, (finished) => {
+          if (finished) scheduleOnRN(replyNow);
+        }));
+      }
     },
     onFinalize: () => {
       'worklet';
       cardArmed.set(false);
-      cardSwipe.set(spring(0, 'souple'));
+      if (cardLeaving.get()) {
+        cardLeaving.set(false);
+        return;
+      }
+      cardSwipe.set(spring(0, 'souple', 0));
     },
   });
   const cardStyle = useAnimatedStyle(() => ({ transform: [{ translateX: cardSwipe.get() }] }));
@@ -303,6 +330,40 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
       railRef.current = null;
       setRailIndex(null);
       setRail(null);
+    },
+  });
+  // Planche 03 : appui long sur la carte de son dernier message, les réactions sortent en arc ; le
+  // doigt glisse dessus sans se lever, lâcher sur une réaction l'envoie.
+  const [arc, setArc] = useState<{ x: number; y: number } | null>(null);
+  const [arcPick, setArcPick] = useState<number | null>(null);
+  const arcRef = useRef<number | null>(null);
+  const reactRef = useRef<(emoji: string) => void>(() => {});
+  const arcGesture = usePanGesture({
+    activateAfterLongPress: 300,
+    runOnJS: true,
+    onActivate: (event) => {
+      haptics.action();
+      const { absoluteX, absoluteY } = event;
+      root.current?.measureInWindow((x, y) => setArc({ x: absoluteX - x, y: absoluteY - y }));
+    },
+    onUpdate: (event) => {
+      const index = arcIndex(event.translationX, event.translationY, ARC_POINTS);
+      if (index === arcRef.current) return;
+      arcRef.current = index;
+      setArcPick(index);
+      if (index !== null) haptics.tick();
+    },
+    onDeactivate: (event) => {
+      const index = arcRef.current;
+      if (index !== null && !event.canceled) {
+        haptics.thud();
+        reactRef.current(ARC_EMOJIS[index]);
+      }
+    },
+    onFinalize: () => {
+      arcRef.current = null;
+      setArcPick(null);
+      setArc(null);
     },
   });
   // Juste après la roue, le doigt levé ne doit pas aussi ouvrir la liste.
@@ -378,6 +439,10 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   };
   pickMoodRef.current = pickMood;
   replyRef.current = () => onOpenChat(partner, true);
+  const answerable = !!last && last.mine === 0 && last.kind !== 'system' && last.kind !== 'wallpaper';
+  reactRef.current = (emoji) => {
+    if (answerable && last && last.my_reaction !== emoji) chat.react(key, last.id, emoji);
+  };
   shareForRef.current = (seconds) => onShareLocation(partner, seconds);
   const openLocation = () => {
     if (Date.now() - railUsedAt.current > 400) onShareLocation(partner);
@@ -386,7 +451,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   return (
     <View ref={root} collapsable={false} style={styles.screen}>
       <PageBackdrop page="nous" />
-      <ScrollView scrollEnabled={!wheel && !rail} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView scrollEnabled={!wheel && !rail && !arc} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
         {header}
 
         <Reanimated.View entering={enterUp(8, 260)} style={styles.who}>
@@ -418,9 +483,11 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
           <Reanimated.View pointerEvents="none" style={[styles.cardReply, arrowStyle]}>
             <Reply size={20} color={fixed.lilac} strokeWidth={1.8} />
           </Reanimated.View>
+          <GestureDetector gesture={arcGesture}>
+          <View collapsable={false}>
           <GestureDetector gesture={cardGesture}>
           <Reanimated.View style={[messagePress.style, cardStyle]}>
-          <Pressable onPress={() => onOpenChat(partner)} onPressIn={messagePress.onPressIn} onPressOut={messagePress.onPressOut} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={({ pressed }) => [styles.message, pressed && styles.pressed]}>
+          <Pressable onPress={() => onOpenChat(partner)} onPressIn={messagePress.onPressIn} onPressOut={messagePress.onPressOut} onLongPress={HOLD_NOTHING} delayLongPress={300} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={({ pressed }) => [styles.message, pressed && styles.pressed]}>
             <View style={styles.flex}>
               <Text style={styles.messageText} numberOfLines={1}>
                 {last ? describeMessage(last) : t('nous.premierMessage')}
@@ -437,6 +504,17 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
           </Pressable>
           </Reanimated.View>
           </GestureDetector>
+          </View>
+          </GestureDetector>
+          {answerable && last && (
+            <QuickReplies
+              messageId={last.id}
+              onText={(text) => chat.send(key, text)}
+              onHeart={() => {
+                if (last.my_reaction !== LIKE) chat.react(key, last.id, LIKE);
+              }}
+            />
+          )}
         </Reanimated.View>
 
         {/* Quatre gestes, en ronds comme sur une fiche contact. */}
@@ -521,6 +599,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
       </ScrollView>
       {/* Un média de la carte, ouvert seul ; en le fermant, on revient sur Nous. */}
       {viewing && <MediaViewer viewing={viewing} onClose={() => setViewing(null)} />}
+      {arc && <ReactionArc x={arc.x} y={arc.y} emojis={ARC_EMOJIS} selected={arcPick} />}
       {rail && <PositionRail x={rail.x} y={rail.y} labels={RAIL_LABELS} selected={railIndex} />}
       {wheel && <MoodWheel x={wheel.x} y={wheel.y} hovered={hovered} />}
       {moodOpen && <MoodSheet current={myMood?.mood ?? null} onClose={() => setMoodOpen(false)} onPick={pickMood} />}
