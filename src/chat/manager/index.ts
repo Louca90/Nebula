@@ -30,7 +30,7 @@ import { AFTER_SEND_MS, PickedFile, WAKE_CHECK_MS } from './types';
 import { contactForTag, receivePush } from './incoming';
 import { resumeRelayTexts } from './messageIO';
 import { reconcile } from './strategy';
-import { downloadRelayFile, isRelayEnabled, relayPending, resumeRelayDownloads } from './relay';
+import { downloadRelayFile, prefersRelay, relayPending, resumeRelayDownloads } from './relay';
 import { acceptPairing, blockPairing, declinePairing, requestPairing, startPairing, syncPairRequests } from './pairing';
 import { deliverNow, repushUnconfirmed, sendStatusNow, settlePushAcks, wakeIfNeeded } from './wake';
 import { notifyMessage } from './notify';
@@ -314,8 +314,9 @@ class ChatManager extends ChatCore {
   // direct). Un message déjà essayé qui attend le téléphone de l'autre ne retient rien : son push est
   // chez Google, qui le livrera.
   private outgoingWork(): 'none' | 'short' | 'files' {
-    // Nébula : un fichier en dépôt dans le relais (ou un téléchargement) tient l'app éveillée jusqu'au bout.
-    if (this.sendingFiles.size > 0 || this.relaying.size > 0) return 'files';
+    // Nébula : un fichier en dépôt dans le relais (ou un téléchargement), en envoi ou en réception
+    // directe, tient l'app éveillée jusqu'au bout : quitter l'app ne le coupe plus en route.
+    if (this.sendingFiles.size > 0 || this.relaying.size > 0 || this.incomingFiles.size > 0) return 'files';
     if (this.pushAcks.size > 0) return 'short';
     const since = Date.now() - BACKGROUND_RECENT_MS;
     for (const contact of this.names.keys()) {
@@ -323,11 +324,14 @@ class ChatManager extends ChatCore {
       // En direct, on attend l'accusé : une connexion « connectée » peut être morte (l'autre vient de
       // perdre le réseau) ; sa fin fait alors partir le push.
       const connected = this.links.get(contact)?.status === 'connected';
-      // Nébula : un vocal, une photo… pas encore déposé dans le relais (l'autre n'est pas joignable en
-      // direct) : on attend de pouvoir le déposer, au lieu de le laisser jusqu'à la réouverture.
-      if (!connected && isRelayEnabled() && getUndelivered(contact).some((message) => ['image', 'video', 'audio', 'file'].includes(message.kind) && message.created_at > since && !!message.file_uri && getUpload(message.id, contact)?.state !== 'uploaded')) return 'files';
-      // Un fichier offert en direct attend que l'autre le prenne : il ne retient pas l'app.
-      if (getUndelivered(contact).some((message) => message.created_at > since && (!message.last_attempt_at || (connected && message.kind === 'text')))) return 'short';
+      // Nébula : un vocal, une photo… que le direct ne livrera pas (pas de connexion, l'autre app en
+      // arrière-plan, la nôtre qui se ferme) : on attend de l'avoir déposé dans le relais, au lieu de le
+      // laisser jusqu'à la réouverture.
+      if (getUndelivered(contact).some((message) => message.created_at > since && message.status !== 'refused' && getUpload(message.id, contact)?.state !== 'uploaded' && prefersRelay(this, contact, message))) return 'files';
+      // Un texte n'est « parti » que si son push a été accepté (Google le livrera) : un essai seulement en
+      // direct a pu se perdre dans une connexion en train de mourir. Avant, il ne retenait pas l'app et
+      // restait coincé jusqu'à la prochaine ouverture (des heures parfois).
+      if (getUndelivered(contact).some((message) => message.created_at > since && (!message.last_attempt_at || (message.kind === 'text' && (connected || !this.pushed.has(message.id)))))) return 'short';
       if (getOutboxEvents(contact).some((event) => event.created_at > since && (connected || !this.pushed.has(event.id)))) return 'short';
     }
     return 'none';

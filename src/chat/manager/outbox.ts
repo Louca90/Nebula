@@ -23,11 +23,12 @@ import { parseMeta } from '../meta';
 
 import { ChatCore } from './core';
 import { noteAttempt, sendSealedText, sendSecure } from './secure';
-import { FILE_KEY_BYTES } from './types';
+import { FILE_KEY_BYTES, WIRE_CHUNK_BYTES } from './types';
 import { isSelf } from '../self';
 import { DEFAULT_EPHEMERAL, ephemeralSystemText, nextSettingTime, parseEphemeralSystem, shouldMergeEphemeral, validTtl } from '../ephemeral';
 import { fileExtras } from './payloads';
 import { cursorToSend, latestReadId } from '../readCursor';
+import { prefersRelay } from './relay';
 
 // --- Messages éphémères (lot 4.7) ---
 
@@ -70,7 +71,7 @@ export function ephemeralSettingTime(contact: string) {
 }
 
 
-import { wakeIfNeeded } from './wake';
+import { checkDirectAck, isRelayEnabled, wakeIfNeeded } from './wake';
 
 export function sendEvent(core: ChatCore, contact: string, event: object) {
   // Notes à moi-même : il n'y a personne à prévenir, rien n'attend dans la file d'envoi.
@@ -112,14 +113,18 @@ export function flush(core: ChatCore, contact: string) {
   };
   // Parti dans le canal : c'est un essai (heure affichée sous le message).
   const attempt = (id: string, sent: boolean) => {
-    if (sent) noteAttempt(core, contact, id);
+    if (sent) {
+      noteAttempt(core, contact, id);
+      checkDirectAck(core, contact);
+    }
     return sent;
   };
   for (const message of getUndelivered(contact)) {
     if (core.sentOnce.has(contact, epoch, message.id)) continue;
     if (message.kind !== 'text') {
       // Déjà déposé dans le relais : le destinataire le télécharge de là, on ne l'envoie pas deux fois.
-      if (core.sendingFiles.has(message.id) || getUpload(message.id, contact)?.state === 'uploaded') continue;
+      // Nébula : pareil pendant le dépôt, et quand le relais le livrera mieux (voir prefersRelay).
+      if (core.sendingFiles.has(message.id) || core.relaying.has(message.id) || (isRelayEnabled() && !!getUpload(message.id, contact)) || prefersRelay(core, contact, message)) continue;
       // Réparation : une ancienne version pouvait annoncer une taille plus grande que le fichier,
       // et l'envoi échouait en boucle en arrivant au bout du fichier.
       const realSize = message.file_uri ? storedSize(message.file_uri) : 0;
@@ -142,6 +147,8 @@ export function flush(core: ChatCore, contact: string) {
         key,
         camera: message.from_camera === 1,
         forwarded: message.forwarded === 1,
+        // Nébula : ce téléphone sait envoyer de gros morceaux (le receveur choisit dans sa demande).
+        wire: WIRE_CHUNK_BYTES,
         ...(message.meta ? { meta: parseMeta(message.meta) } : {}),
         ...(message.album ? { album: message.album } : {}),
         ...fileExtras(message),
@@ -154,6 +161,7 @@ export function flush(core: ChatCore, contact: string) {
   // Après les messages : une modification ou une réaction arrive toujours après ce qu'elle vise.
   for (const event of getOutboxEvents(contact)) {
     if (!once(`event:${event.id}`, () => sendSecure(core, contact, { type: 'event', eventId: event.id, ...JSON.parse(event.payload) }))) return;
+    checkDirectAck(core, contact);
   }
   // Les confirmations de lecture restées en attente pendant une coupure partent aussi.
   for (const message of getPendingReadReceipts(contact)) {

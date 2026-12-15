@@ -4,9 +4,9 @@ import { PeerLink, PeerStatus, RouteType } from '../../network/peer';
 import { CHUNK_BYTES } from '../files';
 import { MessageKind } from '../database';
 import type { MessageMeta } from '../meta';
-import { DISK_BATCH_CHUNKS, MAX_PROFILE_NAME_LENGTH, MAX_REACTION_LENGTH, MAX_SAVED_ID_LENGTH, MAX_TEXT_LENGTH, OFFLINE_DELAY_MS, PROGRESS_NOTIFY_MS, SEND_WINDOW_CHUNKS, WAKE_CHECK_MS, WAKE_INTERVAL_MS, WINDOW_POLL_MS } from '../../config';
+import { DISK_BATCH_CHUNKS, MAX_PROFILE_NAME_LENGTH, MAX_REACTION_LENGTH, MAX_SAVED_ID_LENGTH, MAX_TEXT_LENGTH, OFFLINE_DELAY_MS, PROGRESS_NOTIFY_MS, SEND_WINDOW_BYTES, SEND_WINDOW_CHUNKS, WAKE_CHECK_MS, WAKE_INTERVAL_MS, WINDOW_POLL_MS, WIRE_CHUNK_BYTES } from '../../config';
 
-export { MAX_PROFILE_NAME_LENGTH, MAX_REACTION_LENGTH, MAX_SAVED_ID_LENGTH, MAX_TEXT_LENGTH, OFFLINE_DELAY_MS, PROGRESS_NOTIFY_MS, SEND_WINDOW_CHUNKS, WAKE_CHECK_MS, WAKE_INTERVAL_MS, WINDOW_POLL_MS };
+export { MAX_PROFILE_NAME_LENGTH, MAX_REACTION_LENGTH, MAX_SAVED_ID_LENGTH, MAX_TEXT_LENGTH, OFFLINE_DELAY_MS, PROGRESS_NOTIFY_MS, SEND_WINDOW_BYTES, SEND_WINDOW_CHUNKS, WIRE_CHUNK_BYTES, WAKE_CHECK_MS, WAKE_INTERVAL_MS, WINDOW_POLL_MS };
 
 // Un morceau de fichier : l'id du fichier (16 octets), puis son numéro (4 octets) et ses données, chiffrés.
 export const FILE_ID_BYTES = 16;
@@ -37,6 +37,8 @@ export type IncomingFile = {
   // Écrit le fichier chiffré sur le disque (lot 2.3).
   writer: StoredWriter;
   size: number;
+  // Taille des morceaux de ce transfert (CHUNK_BYTES, ou WIRE_CHUNK_BYTES si l'expéditeur la connaît).
+  chunk: number;
   next: number;
   received: number;
   // Morceaux reçus, pas encore écrits sur le disque.

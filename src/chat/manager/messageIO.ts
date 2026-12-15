@@ -48,7 +48,7 @@ import { decryptIncoming, receiveRekey, receiveRekeyAck, receiveRepair, receiveR
 import { queuePushAck } from './wake';
 import { answerMusicAsk } from './music';
 import { dropIncomingFile, receiveFileOffer, setProgress, streamFile } from './transfers';
-import { AFTER_ACTIVITY_MS, asPayload, isCount, isSupportedVersion, UPDATE_REQUIRED, MAX_PROFILE_NAME_LENGTH, MAX_REACTION_LENGTH, MAX_SAVED_ID_LENGTH, MAX_TEXT_LENGTH, Payload } from './types';
+import { AFTER_ACTIVITY_MS, WIRE_CHUNK_BYTES, asPayload, isCount, isSupportedVersion, UPDATE_REQUIRED, MAX_PROFILE_NAME_LENGTH, MAX_REACTION_LENGTH, MAX_SAVED_ID_LENGTH, MAX_TEXT_LENGTH, Payload } from './types';
 import { log } from '../../log';
 import { getDisplayName } from '../displayName';
 
@@ -322,12 +322,14 @@ export function receive(core: ChatCore, contact: string, received: unknown) {
     const { type: _type, ...envelope } = data;
     receiveRatchet(core, contact, envelope);
   } else if (data.type === 'file-resume' && isValidFileId(data.id) && isCount(data.from)) {
-    streamFile(core, contact, data.id, data.from).catch((e) => log.warn('envoi du fichier', e));
+    // Le receveur choisit la taille des morceaux parmi celles qu'on lui a proposées.
+    const chunk = data.chunk === WIRE_CHUNK_BYTES ? WIRE_CHUNK_BYTES : CHUNK_BYTES;
+    streamFile(core, contact, data.id, data.from, chunk).catch((e) => log.warn('envoi du fichier', e));
   } else if (data.type === 'file-ack' && isValidFileId(data.id) && isCount(data.next)) {
     // La barre de l'envoyeur suit ce que le receveur a vraiment écrit : les deux restent alignées.
     core.confirmedChunks.set(data.id, data.next);
     const size = getMessage(data.id, contact)?.file_size;
-    if (size) setProgress(core, data.id, Math.min(1, (data.next * CHUNK_BYTES) / size));
+    if (size) setProgress(core, data.id, Math.min(1, (data.next * (core.sendChunkSizes.get(data.id) ?? CHUNK_BYTES)) / size));
   } else if (data.type === 'file-done' && isValidFileId(data.id)) {
     setStatus(data.id, contact, 'delivered');
     core.progress.delete(data.id);

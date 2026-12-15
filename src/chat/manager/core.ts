@@ -40,6 +40,8 @@ export class ChatCore {
   // Un envoi d'accusés est déjà prévu : les nouveaux s'y ajoutent.
   pushAckScheduled = false;
   pushAckFlush: Promise<void> = Promise.resolve();
+  // Contacts dont l'accusé d'un envoi direct sera vérifié sous peu (wake.ts, checkDirectAck).
+  ackChecks = new Set<string>();
   wakeTimer?: ReturnType<typeof setInterval>;
   version = 0;
   listeners = new Set<() => void>();
@@ -61,6 +63,12 @@ export class ChatCore {
   sendingFiles = new Set<string>();
   // Pour chaque fichier en cours d'envoi, le nombre de morceaux que le receveur a confirmé.
   confirmedChunks = new Map<string, number>();
+  // Taille des morceaux de chaque fichier en cours d'envoi direct, et celle que chaque offre reçue
+  // permet (l'expéditeur connaît les gros morceaux).
+  sendChunkSizes = new Map<string, number>();
+  offeredWire = new Map<string, number>();
+  // Fichiers en cours de téléchargement depuis le relais, et leur contact (notification de progression).
+  relayDownloads = new Map<string, string>();
   incomingFiles = new Map<string, IncomingFile>();
   progress = new Map<string, number>();
   // « écrit… » : jusqu'à quand le contact est considéré en train d'écrire, et notre dernier envoi.
