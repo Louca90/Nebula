@@ -63,7 +63,8 @@
           "android": {
             "kotlinVersion": "2.4.0",
             "enableMinifyInReleaseBuilds": false,
-            "enableShrinkResourcesInReleaseBuilds": false
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "useLegacyPackaging": true
           }
         }
       ],

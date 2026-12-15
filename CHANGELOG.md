@@ -1,5 +1,13 @@
 # Journal des versions
 
+## Prochaine version
+
+### Détails
+
+#### Améliorations
+
+- Mise à jour bien plus légère à télécharger : les bibliothèques natives sont compressées dans l'APK (environ 110 Mo → 70 Mo).
+
 ## 1.1.23 (versionCode 25)
 
 ### Résumé
