@@ -129,6 +129,11 @@ export const MAX_STORED_SKIPPED = 200;
 
 // Débit des vidéos filmées et de l'incrustation du texte : une vidéo retouchée ne regonfle pas.
 export const VIDEO_BITRATE = 2_500_000;
+// Nébula : une vidéo envoyée est recompressée (HEVC) : petit côté 1080 au plus, 4,5 Mbit/s en 1080p
+// (moins pour une vidéo plus petite, ×1,4 à 60 images/s). Une vidéo de la galerie (17 Mbit/s en 1080p,
+// 50 en 4K) pèse 3 à 10 fois moins, sans perte visible sur un téléphone. Voir src/chat/videoCompress.ts.
+export const VIDEO_SEND_SHORT_SIDE = 1080;
+export const VIDEO_SEND_BITRATE = 4_500_000;
 export const PROFILE_PHOTO_QUALITY = 0.7;
 
 // --- Notifications ---

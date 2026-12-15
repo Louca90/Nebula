@@ -1,5 +1,5 @@
 import { AppState } from 'react-native';
-import { FileMode, Paths } from 'expo-file-system';
+import { File, FileMode, Paths } from 'expo-file-system';
 import { from_base64, randombytes_buf, to_base64 } from 'react-native-libsodium';
 
 import { openBytes, sealBytes } from '../../crypto/box';
@@ -56,6 +56,7 @@ import { relayPending } from './relay';
 import { log } from '../../log';
 import { backgroundSleep } from '../../../modules/pear-native';
 import { getDisplayName } from '../displayName';
+import { compressForSend } from '../videoCompress';
 
 // Nébula : sans un seul accusé de morceau pendant ce temps, l'envoi direct s'arrête.
 const STALLED_SEND_MS = 30 * 1000;
@@ -75,7 +76,33 @@ export async function sendFile(core: ChatCore, contact: string, file: PickedFile
     const thumb = await makeBlurThumb(file.uri, file.kind);
     if (thumb) file = { ...file, meta: { ...file.meta, thumb } };
   }
-  const uri = await storeOutgoingFile(file.uri, id, file.keepSource);
+  // Nébula : une vidéo (pas un fichier déjà rangé : transfert d'un message) est recompressée avant
+  // d'être rangée ; la conversation montre « Compression de la vidéo… » pendant ce temps.
+  let source = file.uri;
+  if (file.kind === 'video' && !storedFileId(file.uri)) {
+    core.preparing.set(contact, 0);
+    core.notify();
+    try {
+      const compressed = await compressForSend(file.uri, file.keepSource === true, (progress) => {
+        core.preparing.set(contact, progress);
+        core.fileProgressAt = Date.now();
+        core.notify();
+      });
+      if (compressed) source = compressed.uri;
+    } finally {
+      core.preparing.delete(contact);
+      core.notify();
+    }
+  }
+  const uri = await storeOutgoingFile(source, id, file.keepSource);
+  // L'originale de passage (caméra) ne sert plus : seule la version compressée a été rangée.
+  if (source !== file.uri && !file.keepSource && file.uri.startsWith(Paths.cache.uri)) {
+    try {
+      new File(file.uri).delete();
+    } catch (e) {
+      log.warn('suppression du fichier de passage', e);
+    }
+  }
   // Seule la taille du fichier stocké compte : le sélecteur donne parfois celle de l'original avant
   // compression (photo réduite par quality).
   const size = storedSize(uri) || file.size;

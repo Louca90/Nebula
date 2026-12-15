@@ -88,6 +88,8 @@ export class ChatCore {
   // Nébula : le receveur a redemandé la suite pendant qu'un envoi direct tournait : l'envoi en cours
   // s'arrête et repart de là (sa réception était figée, ou une nouvelle connexion a pris la suite).
   restartFrom = new Map<string, { from: number; chunk: number }>();
+  // Nébula : vidéo en cours de compression avant l'envoi, par contact : son avancée (0 à 1).
+  preparing = new Map<string, number>();
   offeredWire = new Map<string, number>();
   // Fichiers en cours de téléchargement depuis le relais, et leur contact (notification de progression).
   relayDownloads = new Map<string, string>();

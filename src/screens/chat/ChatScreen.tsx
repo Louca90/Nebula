@@ -33,6 +33,7 @@ import { ChatMenu, ChatMenuItem } from './components/ChatMenu';
 import { BellIcon, CopyIcon, PinIcon, TrashIcon } from '../../components/AnimatedIcons';
 import { LocationSheet, ShareChoice } from './components/LocationSheet';
 import { DraftPreviewCard } from './components/LinkPreview';
+import { PreparingCard } from './components/PreparingCard';
 import { StickerSheet } from './components/StickerSheet';
 import { useDraftPreview } from '../../chat/linkPreview';
 import { isSelf, SELF } from '../../chat/self';
@@ -802,6 +803,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
             </View>
           ) : (
             <>
+            {chat.getPreparing(contactKey) !== undefined && <PreparingCard progress={chat.getPreparing(contactKey) ?? 0} />}
             {draftPreview.current && <DraftPreviewCard key={draftPreview.current.url} draft={draftPreview.current} onDismiss={draftPreview.dismiss} />}
             <Composer
               name={name}

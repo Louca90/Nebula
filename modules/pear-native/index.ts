@@ -11,7 +11,7 @@ export type VideoEdit = { overlayUri?: string; matrix?: number[]; startMs?: numb
 
 export type SharedMedia = { uri: string; mime: string; size: number; contact?: string; name?: string; text?: string };
 
-declare class PearNativeModule extends NativeModule<{ onBack: (event: BackEvent) => void; onDownloadProgress: (event: DownloadProgress) => void; onInsetsChange: (event: Insets) => void; onShare: () => void; onHeadset: (event: { kind: Headset }) => void; onPip: (event: { active: boolean }) => void; onCallHangUp: () => void; onScreenCapture: (event: { blocked: boolean }) => void }> {
+declare class PearNativeModule extends NativeModule<{ onBack: (event: BackEvent) => void; onDownloadProgress: (event: DownloadProgress) => void; onInsetsChange: (event: Insets) => void; onShare: () => void; onHeadset: (event: { kind: Headset }) => void; onPip: (event: { active: boolean }) => void; onCallHangUp: () => void; onScreenCapture: (event: { blocked: boolean }) => void; onVideoCompress: (event: { tag: string; progress: number }) => void }> {
   takeSharedMedia?(): Promise<SharedMedia[]>;
   setShareShortcuts?(contacts: { key: string; name: string; photo?: string }[]): Promise<void>;
   burnOverlay(videoUri: string, overlayUri: string, bitrate: number): Promise<string>;
@@ -38,6 +38,7 @@ declare class PearNativeModule extends NativeModule<{ onBack: (event: BackEvent)
   downloadFile(url: string, fileUri: string): Promise<void>;
   sha256File(fileUri: string): Promise<string>;
   saveToDownloads?(fileUri: string, name: string, mime: string): Promise<string | null>;
+  compressVideo?(inputUri: string, tag: string, maxShortSide: number, bitrate: number): Promise<{ uri: string; size: number } | null>;
   resizeImage(inputUri: string, outputUri: string, maxSize: number, quality: number): Promise<string>;
   blurCover?(inputUri: string, outputUri: string, video: boolean): Promise<string>;
   installApk(fileUri: string): void;
@@ -181,6 +182,21 @@ export function sha256File(fileUri: string) {
 export async function saveToDownloads(fileUri: string, name: string, mime: string): Promise<string | null> {
   if (!PearNative.saveToDownloads) return null;
   return PearNative.saveToDownloads(fileUri, name, mime);
+}
+
+// Nébula : recompresse une vidéo avant l'envoi (voir src/chat/videoCompress.ts). null : rien à gagner,
+// ou APK sans cette fonction. onProgress reçoit l'avancée (0 à 1).
+export async function compressVideo(inputUri: string, maxShortSide: number, bitrate: number, onProgress: (progress: number) => void): Promise<{ uri: string; size: number } | null> {
+  if (!PearNative.compressVideo) return null;
+  const tag = `${Date.now()}-${Math.random()}`;
+  const subscription = PearNative.addListener('onVideoCompress', (event) => {
+    if (event.tag === tag) onProgress(Math.max(0, Math.min(1, event.progress)));
+  });
+  try {
+    return await PearNative.compressVideo(inputUri, tag, maxShortSide, bitrate);
+  } finally {
+    subscription.remove();
+  }
 }
 
 // Ouvre l'installeur d'Android sur cet APK.

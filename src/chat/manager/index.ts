@@ -332,7 +332,7 @@ class ChatManager extends ChatCore {
   private outgoingWork(): 'none' | 'short' | 'files' {
     // Nébula : un fichier en dépôt dans le relais (ou un téléchargement), en envoi ou en réception
     // directe, tient l'app éveillée jusqu'au bout : quitter l'app ne le coupe plus en route.
-    if (this.sendingFiles.size > 0 || this.relaying.size > 0 || this.incomingFiles.size > 0) return 'files';
+    if (this.sendingFiles.size > 0 || this.relaying.size > 0 || this.incomingFiles.size > 0 || this.preparing.size > 0) return 'files';
     if (this.pushAcks.size > 0) return 'short';
     const since = Date.now() - BACKGROUND_RECENT_MS;
     for (const contact of this.names.keys()) {
@@ -429,6 +429,11 @@ class ChatManager extends ChatCore {
 
   getProgress(id: string) {
     return this.progress.get(id);
+  }
+
+  // Nébula : avancée de la compression d'une vidéo pour ce contact (0 à 1), undefined sinon.
+  getPreparing(contact: string) {
+    return this.preparing.get(contact);
   }
 
   retryAll() {

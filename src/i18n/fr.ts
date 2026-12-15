@@ -64,6 +64,7 @@ export const fr = {
     copier: 'Copier',
     modifier: 'Modifier',
     fichierTropLourd: 'Fichier trop lourd',
+    compressionVideo: 'Compression de la vidéo…',
     limite: 'La limite est de {taille}.',
     envoiImpossible: 'Envoi impossible',
     envoiEchoueA: 'Le message n\'a pas pu partir pour : {noms}.',
