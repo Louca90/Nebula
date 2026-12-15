@@ -7,9 +7,9 @@ import { log } from '../log';
 // envoyés, ces fichiers ont déjà été chiffrés dans le stockage de Pear : au lancement, il ne reste
 // donc que des restes. pear-open : les copies déchiffrées des médias ouverts (lot 2.3).
 const TEMPORARY_DIRECTORIES = ['Camera', 'ImagePicker', 'DocumentPicker', 'Audio', 'VideoThumbnails', 'exports', 'pear-open'];
-// Fichiers de passage posés à la racine du cache : retouches (image et vidéo), journaux exportés, et les
-// miniatures vidéo en clair d'avant le lot 2.3.
-const TEMPORARY_FILES = /^(edited-.*\.(png|mp4)|pear-journal-.*\.txt|thumbnail-.*\.jpg)$/;
+// Fichiers de passage posés à la racine du cache : retouches (image et vidéo), vidéos compressées avant
+// l'envoi, journaux exportés, et les miniatures vidéo en clair d'avant le lot 2.3.
+const TEMPORARY_FILES = /^((edited|compressed)-.*\.(png|mp4)|pear-journal-.*\.txt|thumbnail-.*\.jpg)$/;
 
 // Taille d'un dossier, sous-dossiers compris (0 si illisible).
 function directorySize(directory: Directory): number {

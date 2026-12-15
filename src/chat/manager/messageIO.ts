@@ -351,7 +351,10 @@ export function receive(core: ChatCore, contact: string, received: unknown) {
   } else if (data.type === 'file-resume' && isValidFileId(data.id) && isCount(data.from)) {
     // Le receveur choisit la taille des morceaux parmi celles qu'on lui a proposées.
     const chunk = data.chunk === WIRE_CHUNK_BYTES ? WIRE_CHUNK_BYTES : CHUNK_BYTES;
-    streamFile(core, contact, data.id, data.from, chunk).catch((e) => log.warn('envoi du fichier', e));
+    // Nébula : déjà en cours d'envoi : il s'arrête et repart de ce que le receveur a vraiment (avant,
+    // la demande était ignorée et une réception figée le restait).
+    if (core.sendingFiles.has(data.id)) core.restartFrom.set(data.id, { from: data.from, chunk });
+    else streamFile(core, contact, data.id, data.from, chunk).catch((e) => log.warn('envoi du fichier', e));
   } else if (data.type === 'file-ack' && isValidFileId(data.id) && isCount(data.next)) {
     // La barre de l'envoyeur suit ce que le receveur a vraiment écrit : les deux restent alignées.
     core.confirmedChunks.set(data.id, data.next);

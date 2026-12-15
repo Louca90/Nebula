@@ -57,6 +57,7 @@ export const es: Dictionary = {
     copier: 'Copiar',
     modifier: 'Editar',
     fichierTropLourd: 'Archivo demasiado grande',
+    compressionVideo: 'Comprimiendo el vídeo…',
     limite: 'El límite es {taille}.',
     envoiImpossible: 'No se pudo enviar',
     envoiEchoueA: 'No se pudo enviar el mensaje a: {noms}.',

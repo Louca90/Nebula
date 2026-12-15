@@ -1,5 +1,21 @@
 # Journal des versions
 
+## 1.1.23 (versionCode 25)
+
+### Résumé
+
+- Les vidéos sont compressées avant l'envoi : 3 à 10 fois plus légères, sans perte visible, elles partent et arrivent bien plus vite.
+- Photos, vidéos et fichiers jusqu'à 300 Mo arrivent même quand l'autre n'est pas dans l'app (25 Mo avant).
+- Un gros fichier ne reste plus bloqué : le transfert continue app fermée et reprend là où il s'était arrêté.
+
+### Détails
+
+#### Corrections
+
+- Gros fichiers en direct (trop gros pour le relais, ou relais refusé) : le téléphone réveillé par push reste éveillé tant que le fichier avance (30 min au plus) au lieu de couper au bout de 18 s, une grosse vidéo n'avançant plus que par bouts, un réveil par minute ; l'app de l'expéditeur quittée reste éveillée le temps que l'autre téléphone se connecte (3 min) puis tant que le fichier avance, au lieu de se fermer dès le réveil envoyé ; une réception sans morceau depuis 10 s, connexion ouverte, redemande la suite, et l'envoi en cours repart de là (avant, un envoi arrêté dans une connexion restée ouverte n'était jamais relancé : « en envoi » d'un côté, « en réception » de l'autre) ; une connexion qui remplace celle d'un envoi en cours reçoit l'offre du fichier dès la fin de cet envoi.
+- Relais jusqu'à 300 Mo (25 Mo avant) : un fichier plus gros passe en parts de 25 Mo, chacune réservée à part (limites du serveur inchangées : 25 Mo par dépôt, 20 dépôts par jour, budget du mois), toutes réservées avant le premier envoi (un refus arrive avant d'avoir envoyé des centaines de Mo) ; un fichier d'une part reste identique pour une ancienne version, qui ignore une annonce en plusieurs parts et le reçoit alors en direct. Un téléchargement du relais coupé reprend là où il en était (frontière de 3,5 Mo) au lieu de tout retélécharger, et vérifie la place libre avant. L'app reste éveillée jusqu'à 30 min (15 avant) tant qu'un fichier avance.
+- Vidéos compressées avant l'envoi : HEVC (H.264 si le téléphone ne sait pas l'encoder), petit côté 1080 au plus, 4,5 Mbit/s en 1080p (moins en dessous, ×1,4 à 60 images/s), son gardé tel quel ; une vidéo de la galerie (17 Mbit/s en 1080p, 50 en 4K) pèse 3 à 10 fois moins, donc part et arrive bien plus vite. Une vidéo déjà légère (caméra de Nébula) ou une compression qui ne gagne pas 15 % part telle quelle ; un échec envoie l'originale. « Compression de la vidéo… » avec sa progression au-dessus de la saisie ; la même vidéo envoyée à plusieurs contacts n'est compressée qu'une fois ; l'app reste éveillée pendant la compression. Demande une nouvelle version native (APK).
+
 ## 1.1.22 (versionCode 24)
 
 ### Résumé

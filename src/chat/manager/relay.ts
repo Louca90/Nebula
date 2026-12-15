@@ -1,8 +1,10 @@
 import { AppState } from 'react-native';
 import { from_base64, randombytes_buf, to_base64 } from 'react-native-libsodium';
+import { Paths } from 'expo-file-system';
 
 import { open, openBytes, seal, sealBytes } from '../../crypto/box';
-import { deleteRelay, downloadRelayChunk, RELAY_CHUNK_BYTES, RELAY_MAX_BYTES, reserveRelay, uploadRelayChunk } from '../../network/relay';
+import { deleteRelay, downloadRelayChunk, reserveRelay, uploadRelayChunk } from '../../network/relay';
+import { announcedParts, chunkAt, chunkCount, partCount, partSize, RELAY_CHUNK_BYTES, RELAY_FILE_MAX_BYTES, RELAY_ID, relayParts, resumeAlign } from '../relayLayout';
 import {
   addMessage,
   addRelayIncoming,
@@ -21,7 +23,8 @@ import {
   setFileKey,
 } from '../database';
 import { isValidFileId, storedFile } from '../files';
-import { createStored, openStored, StoredWriter } from '../media';
+import { createStored, openStored, STORE_CHUNK_BYTES, StoredWriter } from '../media';
+import { sealedLength } from '../sealedFormat';
 import { decideOffer } from '../limits';
 import { encodeMeta, parseMeta, sanitizeMeta } from '../meta';
 
@@ -47,9 +50,9 @@ const RELAY_DELAY_MS = 2 * 1000;
 // Morceaux envoyés ou téléchargés en même temps : chaque aller-retour avec Firebase ne bloque plus le suivant.
 const RELAY_PARALLEL = 4;
 const RELAY_KINDS = ['image', 'video', 'audio', 'file'];
-const RELAY_ID = /^[A-Za-z0-9_-]{22}$/;
-// Nébula : au-delà (jamais, le relais s'arrête à 25 Mo), le fichier attendrait un appui sur « Recevoir ».
-const AUTO_DOWNLOAD_BYTES = RELAY_MAX_BYTES;
+// Nébula : au-delà (jamais, le relais s'arrête à RELAY_FILE_MAX_BYTES), le fichier attendrait un appui
+// sur « Recevoir ». En dessous, les limites de chaque sorte décident (vidéo : 100 Mo, voir decideOffer).
+const AUTO_DOWNLOAD_BYTES = RELAY_FILE_MAX_BYTES;
 // Nébula : relais refusé par le serveur (20 fichiers par jour, budget du mois) : les fichiers passent
 // en direct pendant ce temps, au lieu d'attendre un relais qui ne viendra pas. Serveur injoignable :
 // nouvel essai bien plus tôt.
@@ -68,8 +71,12 @@ const MAX_UNREADABLE = 3;
 const MAX_UPLOAD_FAILURES = 3;
 const uploadFailures = new Map<string, number>();
 
+// Nébula : morceau `local` de la part `relay` (voir relayLayout.ts). Un fichier d'une seule part garde
+// exactement les contextes d'avant.
 const relayContext = (relayId: string, index: number) => `pear-relay-v1.${relayId}.${index}`;
-const chunkCount = (size: number) => Math.ceil(size / RELAY_CHUNK_BYTES);
+// Nébula : une reprise de téléchargement repart sur une frontière commune aux morceaux du relais
+// (512 Ko) et à ceux du disque : avant, chaque coupure faisait tout retélécharger.
+const RESUME_ALIGN = resumeAlign(STORE_CHUNK_BYTES);
 const isConnected = (core: ChatCore, contact: string) => core.links.get(contact)?.status === 'connected';
 
 export { isRelayEnabled };
@@ -84,7 +91,7 @@ export function prefersRelay(core: ChatCore, contact: string, message: Message) 
   if (!isRelayEnabled() || !RELAY_KINDS.includes(message.kind) || core.relayPausedUntil > Date.now()) return false;
   // Nébula : son dépôt vient d'échouer : en attendant le prochain essai, le direct peut le livrer.
   if ((core.relayRetryAt.get(message.id) ?? 0) > Date.now()) return false;
-  if (!message.file_uri || !message.file_size || message.file_size > RELAY_MAX_BYTES) return false;
+  if (!message.file_uri || !message.file_size || message.file_size > RELAY_FILE_MAX_BYTES) return false;
   if (core.sendingFiles.has(message.id)) return false;
   if (!isConnected(core, contact)) return true;
   return !core.isContactOnline(contact) || AppState.currentState !== 'active';
@@ -192,21 +199,46 @@ function pauseRelay(core: ChatCore, contact: string, refused: boolean) {
   flush(core, contact);
 }
 
+// Nébula : réserve toutes les parts du fichier avant d'envoyer quoi que ce soit : un refus (20 dépôts du
+// jour, budget du mois) arrive avant d'avoir envoyé des centaines de Mo pour rien. Réseau coupé entre
+// deux réservations : celles déjà obtenues servent au prochain essai. Refus : celles-là, vides, sont
+// effacées par le serveur au bout de 24 h (et rendues au budget).
+const reservedParts = new Map<string, string[]>();
+
+async function reserveParts(core: ChatCore, contact: string, messageId: string, size: number): Promise<string[] | null> {
+  const count = partCount(size);
+  const parts = reservedParts.get(messageId) ?? [];
+  while (parts.length < count) {
+    const bytes = partSize(size, parts.length);
+    const reservation = await reserveRelay(bytes);
+    // Un serveur qui découperait autrement que nous : le fichier passe en direct.
+    const unexpected = !!reservation && reservation !== 'refused' && reservation.chunks !== chunkCount(bytes);
+    if (!reservation || reservation === 'refused' || unexpected) {
+      if (reservation === null) reservedParts.set(messageId, parts);
+      else reservedParts.delete(messageId);
+      if (unexpected) log.warn('relais : découpage inattendu du serveur');
+      pauseRelay(core, contact, reservation !== null);
+      return null;
+    }
+    parts.push(reservation.id);
+  }
+  reservedParts.delete(messageId);
+  return parts;
+}
+
 async function uploadFile(core: ChatCore, contact: string, message: Message) {
   const size = message.file_size ?? 0;
   let state = getUpload(message.id, contact);
   if (!state) {
-    const reservation = await reserveRelay(size);
-    if (!reservation || reservation === 'refused') {
-      pauseRelay(core, contact, reservation === 'refused');
-      return;
-    }
-    state = { file_id: reservation.id, message_id: message.id, contact, parts_done: 0, state: 'uploading', size };
+    const reserved = await reserveParts(core, contact, message.id, size);
+    if (!reserved) return;
+    state = { file_id: reserved.join(' '), message_id: message.id, contact, parts_done: 0, state: 'uploading', size };
     saveUpload(state);
   }
   const chunks = chunkCount(size);
   const key = from_base64(message.file_key ?? '');
   const fileId = state.file_id;
+  const parts = relayParts(fileId);
   // Le fichier stocké est déchiffré (lot 2.3) puis rechiffré pour le relais avec la clé du transfert.
   // Nébula : lu dans l'ordre, envoyé à RELAY_PARALLEL morceaux à la fois. parts_done reste le nombre
   // de morceaux envoyés d'affilée depuis le début (une reprise repart de là).
@@ -227,9 +259,10 @@ async function uploadFile(core: ChatCore, contact: string, message: Message) {
         return;
       }
       const plain = await reader.read(index * RELAY_CHUNK_BYTES, Math.min(RELAY_CHUNK_BYTES, size - index * RELAY_CHUNK_BYTES));
-      const sealed = to_base64(sealBytes(plain, key, relayContext(fileId, index)));
+      const { relay, local } = chunkAt(parts, index);
+      const sealed = to_base64(sealBytes(plain, key, relayContext(relay, local)));
       const part = index;
-      const sending: Promise<void> = uploadRelayChunk(fileId, part, sealed).then(() => {
+      const sending: Promise<void> = uploadRelayChunk(relay, local, sealed).then(() => {
         done.add(part);
         while (done.has(contiguous)) {
           done.delete(contiguous);
@@ -259,7 +292,10 @@ async function uploadFile(core: ChatCore, contact: string, message: Message) {
   sendEvent(core, contact, {
     action: 'relay',
     id: message.id,
-    relay: state.file_id,
+    relay: parts[0],
+    // Nébula : plusieurs parts. Une version d'avant ignore l'annonce (plus de 25 Mo) : après son accusé,
+    // le fichier lui est proposé en direct (relayHolds).
+    ...(parts.length > 1 ? { parts } : {}),
     size,
     name: message.text,
     mime: message.file_mime,
@@ -360,8 +396,11 @@ export function deleteRelayText(relayId: string) {
 
 // Un fichier annoncé par le relais.
 export function receiveRelayOffer(core: ChatCore, contact: string, data: Payload) {
-  const { id, relay, size, kind } = data;
-  if (!isValidFileId(id) || typeof relay !== 'string' || !RELAY_ID.test(relay) || !isCount(size) || size > RELAY_MAX_BYTES) return;
+  const { id, size, kind } = data;
+  // Nébula : une part (25 Mo au plus) ou plusieurs (voir relayLayout.ts).
+  const parts = announcedParts(data.relay, data.parts, size);
+  if (!isValidFileId(id) || !parts || !isCount(size)) return;
+  const relay = parts.join(' ');
   if (!isFileKind(kind) || !RELAY_KINDS.includes(kind) || typeof data.name !== 'string') return;
   if (typeof data.key !== 'string' || from_base64(data.key).length !== FILE_KEY_BYTES) return;
   const existing = getMessage(id, contact);
@@ -468,6 +507,7 @@ export async function downloadRelayFile(core: ChatCore, contact: string, id: str
   core.relayDownloads.set(id, contact);
   const key = from_base64(message.file_key);
   const chunks = chunkCount(incoming.size);
+  const parts = relayParts(incoming.file_id);
   let writer: StoredWriter | null = null;
   let complete = false;
   // 'expired' : le relais n'a plus le fichier ; 'unreadable' : un morceau ne s'ouvre pas avec la clé.
@@ -476,20 +516,32 @@ export async function downloadRelayFile(core: ChatCore, contact: string, id: str
     // Nébula : une réception directe du même fichier, arrêtée juste avant, finit d'écrire d'abord :
     // sinon ses dernières écritures se mélangeaient au fichier recommencé.
     await core.writeQueue.catch(() => undefined);
-    // Toujours repris de zéro : le fichier est rechiffré sur le disque avec sa propre clé.
-    writer = createStored(id, incoming.size, false);
+    // Nébula : une annonce dont les parts ne correspondent pas à la taille : le fichier attend le direct.
+    if (parts.length !== partCount(incoming.size)) {
+      failure = 'expired';
+      throw new Error(t('erreur.relaisExpire'));
+    }
+    // Nébula : repris là où il en était (frontière RESUME_ALIGN), le fichier rechiffré sur le disque
+    // avec sa propre clé. Avant, toujours repris de zéro : une grosse vidéo coupée à 90 % repartait à 0.
+    writer = createStored(id, incoming.size, true, RESUME_ALIGN);
+    const start = writer.written >= incoming.size ? chunks : writer.written / RELAY_CHUNK_BYTES;
+    // Pas la place de finir : nouvel essai plus tard (espacé), plutôt qu'un fichier tronqué.
+    if (sealedLength(incoming.size, STORE_CHUNK_BYTES) - sealedLength(writer.written, STORE_CHUNK_BYTES) > Paths.availableDiskSpace) {
+      throw new Error('pas assez de place pour recevoir un fichier');
+    }
     // Nébula : les morceaux suivants se téléchargent pendant qu'on écrit celui-ci (RELAY_PARALLEL à la
     // fois), et s'écrivent dans l'ordre.
     const fetches = new Map<number, Promise<string | null>>();
     const prefetch = (index: number) => {
       if (index >= chunks || fetches.has(index)) return;
-      const fetching = downloadRelayChunk(incoming.file_id, index);
+      const { relay, local } = chunkAt(parts, index);
+      const fetching = downloadRelayChunk(relay, local);
       // Un morceau d'avance dont l'échec arrive après l'arrêt de la boucle ne doit rien lever.
       fetching.catch(() => undefined);
       fetches.set(index, fetching);
     };
-    for (let index = 0; index < RELAY_PARALLEL; index += 1) prefetch(index);
-    for (let index = 0; index < chunks; index += 1) {
+    for (let index = start; index < start + RELAY_PARALLEL; index += 1) prefetch(index);
+    for (let index = start; index < chunks; index += 1) {
       const data = await fetches.get(index);
       fetches.delete(index);
       prefetch(index + RELAY_PARALLEL);
@@ -499,7 +551,8 @@ export async function downloadRelayFile(core: ChatCore, contact: string, id: str
       }
       let plain: Uint8Array;
       try {
-        plain = openBytes(from_base64(data), key, relayContext(incoming.file_id, index));
+        const { relay, local } = chunkAt(parts, index);
+        plain = openBytes(from_base64(data), key, relayContext(relay, local));
       } catch (e) {
         failure = 'unreadable';
         throw e;

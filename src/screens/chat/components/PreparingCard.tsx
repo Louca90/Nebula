@@ -1,0 +1,76 @@
+import { Text, View } from 'react-native';
+import Reanimated from 'react-native-reanimated';
+import { Film } from 'lucide-react-native';
+
+import { enterUp } from '../../../motion';
+import { t } from '../../../i18n';
+import { createStyles, motion, radius, spacing, useColors } from '../../../theme';
+
+// Nébula : au-dessus de la saisie, pendant qu'une vidéo est compressée avant l'envoi (quelques
+// secondes) : le message apparaît dans la conversation dès qu'elle est prête.
+export function PreparingCard({ progress }: { progress: number }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const percent = Math.round(progress * 100);
+  return (
+    <Reanimated.View entering={enterUp(8, motion.small)} style={styles.card} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }}>
+      <View style={styles.icon}>
+        <Film size={18} color={colors.textMuted} strokeWidth={1.75} />
+      </View>
+      <View style={styles.text}>
+        <Text style={styles.title} numberOfLines={1}>
+          {t('chat.compressionVideo')}
+        </Text>
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${Math.max(2, percent)}%`, backgroundColor: colors.accent }]} />
+        </View>
+      </View>
+      <Text style={styles.percent}>{percent} %</Text>
+    </Reanimated.View>
+  );
+}
+
+const useStyles = createStyles((colors) => ({
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.background,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  icon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  text: {
+    flex: 1,
+    gap: 6,
+  },
+  title: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  track: {
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
+  fill: {
+    height: 3,
+    borderRadius: 2,
+  },
+  percent: {
+    fontSize: 12,
+    color: colors.textMuted,
+    fontVariant: ['tabular-nums'],
+  },
+}));

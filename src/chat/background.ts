@@ -5,7 +5,7 @@ import { chat } from './manager';
 import { showUpdateNotification } from './notifications';
 import { announcedVersion } from '../update/announce';
 import { appVersionCode, backgroundSleep } from '../../modules/pear-native';
-import { BACKGROUND_MAX_AWAKE_MS, BACKGROUND_QUIET_MS } from '../config';
+import { BACKGROUND_MAX_AWAKE_MS, BACKGROUND_QUIET_MS, BACKGROUND_RECEIVE_MAX_MS } from '../config';
 import { recordPush } from '../diagnostics';
 import { log } from '../log';
 
@@ -52,10 +52,14 @@ export async function handleWake(message: { data?: { [key: string]: unknown }; p
   chat.sync(identity, contacts);
   chat.connectForWake(target ? [target] : contacts.map((contact) => contact.publicKey));
 
+  // Nébula : un fichier reçu en direct qui avance garde l'app éveillée jusqu'au bout (30 min au plus).
+  // Avant, tout se coupait au bout de 18 s : une grosse vidéo n'avançait que par bouts, un réveil par
+  // minute.
   const start = Date.now();
-  while (Date.now() - start < BACKGROUND_MAX_AWAKE_MS) {
+  const receiving = () => Date.now() - start < BACKGROUND_RECEIVE_MAX_MS && chat.receivingFiles();
+  while (Date.now() - start < BACKGROUND_MAX_AWAKE_MS || receiving()) {
     await sleep(500);
-    if (chat.isIdleSince(BACKGROUND_QUIET_MS)) break;
+    if (chat.isIdleSince(BACKGROUND_QUIET_MS) && !receiving()) break;
   }
 
   // Si l'utilisateur a ouvert l'app entre-temps, c'est elle qui garde les connexions.

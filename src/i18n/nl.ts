@@ -57,6 +57,7 @@ export const nl: Dictionary = {
     copier: 'Kopiëren',
     modifier: 'Bewerken',
     fichierTropLourd: 'Bestand te groot',
+    compressionVideo: 'Video comprimeren…',
     limite: 'De limiet is {taille}.',
     envoiImpossible: 'Verzenden mislukt',
     envoiEchoueA: 'Het bericht kon niet worden verstuurd naar: {noms}.',

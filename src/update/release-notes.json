@@ -1,6 +1,6 @@
 {
-  "version": "1.1.22",
-  "versionCode": 24,
-  "summary": "- Les messages et leurs accusés arrivent même quand l'autre vient de quitter l'app : plus de message bloqué pendant des heures.\n- Photos, vidéos et fichiers partent bien plus vite, passent par le relais quand l'autre n'est pas dans l'app et ne restent plus « en réception ».\n- « Répondre » dans la notification d'un appel décroche vraiment.\n- Le journal et la sauvegarde se téléchargent directement dans Téléchargements, sans passer par « Partager ».",
+  "version": "1.1.23",
+  "versionCode": 25,
+  "summary": "- Les vidéos sont compressées avant l'envoi : 3 à 10 fois plus légères, sans perte visible, elles partent et arrivent bien plus vite.\n- Photos, vidéos et fichiers jusqu'à 300 Mo arrivent même quand l'autre n'est pas dans l'app (25 Mo avant).\n- Un gros fichier ne reste plus bloqué : le transfert continue app fermée et reprend là où il s'était arrêté.",
   "pages": {}
 }

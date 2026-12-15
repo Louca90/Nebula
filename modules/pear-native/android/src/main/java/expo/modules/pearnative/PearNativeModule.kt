@@ -48,6 +48,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.DefaultVideoFrameProcessor
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbMatrix
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
@@ -56,6 +57,7 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.facebook.react.ReactActivity
@@ -179,7 +181,7 @@ class PearNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("PearNative")
 
-    Events("onBack", "onDownloadProgress", "onInsetsChange", "onShare", "onHeadset", "onPip", "onCallHangUp", "onScreenCapture")
+    Events("onBack", "onDownloadProgress", "onInsetsChange", "onShare", "onHeadset", "onPip", "onCallHangUp", "onScreenCapture", "onVideoCompress")
 
     OnCreate {
       CallAudio.onHeadsetChange = { kind -> sendEvent("onHeadset", mapOf("kind" to kind)) }
@@ -575,6 +577,16 @@ class PearNativeModule : Module() {
         editVideo(videoUri, edit, promise)
       } catch (e: Exception) {
         promise.reject("ERR_PEAR_VIDEO", e.message ?: "Retouche impossible", e)
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    // Nébula : compression d'une vidéo avant l'envoi (voir src/chat/videoCompress.ts). Media3 depuis le
+    // fil principal, comme editVideo. null : rien à gagner, la vidéo part telle quelle.
+    AsyncFunction("compressVideo") { inputUri: String, tag: String, maxShortSide: Int, bitrate: Int, promise: Promise ->
+      try {
+        compressVideo(inputUri, tag, maxShortSide, bitrate, promise)
+      } catch (e: Exception) {
+        promise.reject("ERR_PEAR_VIDEO", e.message ?: "Compression impossible", e)
       }
     }.runOnQueue(Queues.MAIN)
   }
@@ -1133,6 +1145,87 @@ class PearNativeModule : Module() {
       })
       .build()
       .start(edited.build(), output.absolutePath)
+  }
+
+  // Nébula : recompresse une vidéo en HEVC (H.264 si le téléphone ne sait pas l'encoder), petit côté
+  // ramené à maxShortSide (jamais agrandi), au débit bitrate pour ce petit côté (moins pour une vidéo
+  // plus petite, plus à 50 images/s et au-delà). Rend { uri, size }, ou null s'il n'y a rien à gagner :
+  // vidéo déjà à la taille et au débit visés, ou résultat qui ne gagne pas 15 %. La progression part
+  // dans l'événement onVideoCompress (tag : l'envoi concerné).
+  private fun compressVideo(inputUri: String, tag: String, maxShortSide: Int, bitrate: Int, promise: Promise) {
+    val context = appContext.reactContext ?: throw IllegalStateException("L'app n'est pas prête.")
+    val uri = Uri.parse(inputUri)
+    val inputSize = try {
+      context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+    } catch (e: Exception) {
+      -1L
+    }
+    // Petit côté (pixels), débit d'origine (bit/s, 0 inconnu) et images par seconde.
+    val retriever = MediaMetadataRetriever()
+    val (shortSide, sourceBitrate, fps) = try {
+      retriever.setDataSource(context, uri)
+      val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+      val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+      if (width == null || height == null || width <= 0 || height <= 0) throw IllegalArgumentException("Vidéo illisible.")
+      val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+      val declared = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toLongOrNull() ?: 0L
+      val measured = if (inputSize > 0 && durationMs > 0) inputSize * 8000 / durationMs else 0L
+      val frames = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toLongOrNull() ?: 0L else 0L
+      Triple(minOf(width, height), if (declared > 0) declared else measured, if (frames > 0 && durationMs > 0) frames * 1000.0 / durationMs else 30.0)
+    } finally {
+      retriever.release()
+    }
+    val outShort = minOf(shortSide, maxShortSide)
+    // Débit visé : proportionnel au nombre de pixels (1,5 Mbit/s au moins), ×1,4 à 50 images/s et plus.
+    val scale = outShort.toDouble() / maxShortSide
+    val target = (maxOf(1_500_000.0, bitrate * scale * scale) * (if (fps >= 50) 1.4 else 1.0)).toInt()
+    // Déjà à la taille visée et à peine plus lourde que le débit visé : la recompresser ne gagnerait
+    // presque rien et coûterait de la qualité.
+    if (shortSide <= maxShortSide && sourceBitrate in 1..(target * 13L / 10)) {
+      promise.resolve(null)
+      return
+    }
+    val effects = if (shortSide > maxShortSide) listOf<Effect>(Presentation.createForShortSide(maxShortSide)) else emptyList()
+    val edited = EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(Effects(emptyList(), effects)).build()
+    val output = File(context.cacheDir, "compressed-${System.currentTimeMillis()}.mp4")
+    val encoder = DefaultEncoderFactory.Builder(context)
+      .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(target).build())
+      .build()
+    val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    var finished = false
+    val transformer = Transformer.Builder(context)
+      .setVideoMimeType(MimeTypes.VIDEO_H265)
+      .setEncoderFactory(encoder)
+      .addListener(object : Transformer.Listener {
+        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+          finished = true
+          val size = output.length()
+          if (size <= 0 || (inputSize > 0 && size >= inputSize * 85 / 100)) {
+            output.delete()
+            promise.resolve(null)
+            return
+          }
+          promise.resolve(mapOf("uri" to Uri.fromFile(output).toString(), "size" to size.toDouble()))
+        }
+
+        override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+          finished = true
+          output.delete()
+          promise.reject("ERR_PEAR_VIDEO", exportException.message ?: "Compression impossible", exportException)
+        }
+      })
+      .build()
+    transformer.start(edited, output.absolutePath)
+    val progress = ProgressHolder()
+    handler.post(object : Runnable {
+      override fun run() {
+        if (finished) return
+        if (transformer.getProgress(progress) == Transformer.PROGRESS_STATE_AVAILABLE) {
+          sendEvent("onVideoCompress", mapOf("tag" to tag, "progress" to progress.progress / 100.0))
+        }
+        handler.postDelayed(this, 500)
+      }
+    })
   }
 
   // La taille telle qu'on la voit : une vidéo filmée en portrait est souvent stockée couchée.
