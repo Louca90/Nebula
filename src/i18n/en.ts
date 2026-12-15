@@ -1227,6 +1227,7 @@ export const en: Dictionary = {
     lire: 'Read the license',
   },
   appel: {
+    tirerDecrocher: 'Pull up to answer',
     canal: 'Calls',
     appelerAudio: 'Voice call',
     appelerVideo: 'Video call',

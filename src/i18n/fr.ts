@@ -1232,6 +1232,7 @@ export const fr = {
     lire: 'Lire la licence',
   },
   appel: {
+    tirerDecrocher: 'Tire vers le haut pour décrocher',
     canal: 'Appels',
     appelerAudio: 'Appel audio',
     appelerVideo: 'Appel vidéo',
