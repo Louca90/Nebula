@@ -23,8 +23,6 @@ import { SystemRow } from './SystemRow';
 import { VoiceContent } from './VoiceContent';
 import { LIKE, LONG_PRESS_MS, MEDIA_WIDTH, SWIPE_REPLY, SWIPE_START, TEXT_LINE_HEIGHT } from '../constants';
 
-// Largeur de l'icône de réponse (18) et de son souffle, pour la poser juste avant la ligne qui glisse.
-const SWIPE_ICON = 26;
 import { emojiOnly, isArrivingCover, isBareMedia, isMediaDeleted } from '../format';
 import { LikeBurst, useReactionAppear } from '../../../components/LikeAnimation';
 import { useDoubleTap } from '../hooks/useDoubleTap';
@@ -35,6 +33,9 @@ import { useChatStyles } from '../styles';
 import { Palettes, Rect, ViewRef } from '../types';
 import { takeSendOrigin } from '../sendOrigin';
 import { dragEnd, dragMove } from '../selectionDrag';
+
+// Largeur de l'icône de réponse (18) et de son souffle, pour la poser juste avant la ligne qui glisse.
+const SWIPE_ICON = 26;
 
 // Sans bulle, l'heure et les coches sont posées sur le fond : sur une image, elles gardent leur propre pastille sombre.
 
