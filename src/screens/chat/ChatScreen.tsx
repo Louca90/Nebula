@@ -1,7 +1,7 @@
 import { ComponentRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { FlatList, Image, Keyboard, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Reanimated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { EASE, spring } from '../../motion';
+import { EASE } from '../../motion';
 import { BlurTargetView } from 'expo-blur';
 import { Backdrop } from '../../components/nebula';
 import { ComposerShade } from './components/ComposerShade';
@@ -12,7 +12,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { haptics } from '../../haptics';
 import * as Sharing from 'expo-sharing';
-import { Bell, Copy, Download, Forward, Images, Pencil, Pin, PinOff, Reply, Search, Send, Timer, Trash2, UserRound } from 'lucide-react-native';
+import { Bell, Copy, Download, Forward, Images, Pencil, Phone, Pin, PinOff, Reply, Search, Send, Timer, Trash2, UserRound, Video } from 'lucide-react-native';
 
 import { deleteMessages, getContactProfile, getLastMessage, getContactRows, getConversationSettings, getMutedKinds, getDraft, getMessagePosition, getMessages, getMessageTimeAt, getNewerMessageTime, getPeerState, getPinnedMessages, isBlocked, Message, setDraft as saveDraft } from '../../chat/database';
 import { formatSize, MAX_FILE_BYTES } from '../../chat/files';
@@ -30,10 +30,8 @@ import { bubblePalette, createStyles, fixed, motion, radius, spacing, useColors 
 import { ChatHeader } from './components/ChatHeader';
 import { ChatSearch } from './components/ChatSearch';
 import { ChatMenu, ChatMenuItem } from './components/ChatMenu';
-import { CallDrop } from './components/CallDrop';
-import { ProfilePeek } from './components/ProfilePeek';
 
-import { BellIcon, CopyIcon, PinIcon, SearchIcon, TrashIcon, SendIcon, ReplyIcon, PencilIcon, DownloadIcon, ForwardIcon, PinOffIcon, UserRoundIcon, TimerIcon, ImagesIcon } from '../../components/AnimatedIcons';
+import { BellIcon, CopyIcon, PhoneIcon, PinIcon, SearchIcon, TrashIcon, VideoIcon, SendIcon, ReplyIcon, PencilIcon, DownloadIcon, ForwardIcon, PinOffIcon, UserRoundIcon, TimerIcon, ImagesIcon } from '../../components/AnimatedIcons';
 import { LocationSheet, ShareChoice } from './components/LocationSheet';
 import { DraftPreviewCard } from './components/LinkPreview';
 import { PreparingCard } from './components/PreparingCard';
@@ -65,6 +63,8 @@ import { Action, Palettes, Rect, ViewRef } from './types';
 import { dateLocale, t } from '../../i18n';
 
 // Le menu d'appel sort de l'icône téléphone, juste à gauche des « 3 points » (24 + écart de 16).
+const CALL_MENU_RIGHT = 16 + 24 + 16 - 10;
+const CALL_MENU_WIDTH = 220;
 
 type Props = {
   contactKey: string;
@@ -114,8 +114,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const [scheduling, setScheduling] = useState(false);
   const [searching, setSearching] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [callRect, setCallRect] = useState<Rect | null>(null);
-  const [profileFrom, setProfileFrom] = useState<Rect | null>(null);
+  const [callMenuOpen, setCallMenuOpen] = useState(false);
   const [stickersOpen, setStickersOpen] = useState(false);
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const [selection, setSelection] = useState<{ message: Message; rect: Rect; origin: { y: number; height: number }; clip: { top: number; bottom: number }; position: GroupPosition; keepOriginal: boolean } | null>(null);
@@ -194,21 +193,13 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const scroll = useChatScroll(list, messages, preview, { active: until !== null, reset: resetWindow });
 
   // Date collante (lot 3.4) : pendant qu'on fait défiler, le jour des messages du haut de l'écran.
-  // Planche « Date qui colle et rétrécit » : une fois le défilement arrêté, la date reste en haut et
-  // se réduit en pastille ; elle ne s'efface qu'une fois revenu en bas de la conversation.
+  // Effacée 800 ms après l'arrêt du défilement.
   const [stickyDay, setStickyDay] = useState('');
   const stickyOpacity = useSharedValue(0);
-  const stickyMini = useSharedValue(0);
-  const stickyStyle = useAnimatedStyle(() => ({
-    opacity: stickyOpacity.get() * (1 - 0.25 * stickyMini.get()),
-    transform: [{ translateY: -4 * stickyMini.get() }, { scale: 1 - 0.18 * stickyMini.get() }],
-  }));
+  const stickyStyle = useAnimatedStyle(() => ({ opacity: stickyOpacity.get() }));
   const stickyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const atBottom = useRef(true);
-  const showSticky = (visible: boolean) => {
+  const showSticky = (visible: boolean) =>
     stickyOpacity.set(withTiming(visible ? 1 : 0, { duration: motion.small, easing: EASE }));
-    if (visible) stickyMini.set(spring(0, 'vif'));
-  };
   const stickyProps = {
     onScrollBeginDrag: () => {
       if (stickyTimer.current) clearTimeout(stickyTimer.current);
@@ -217,17 +208,12 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     onMomentumScrollBegin: () => {
       if (stickyTimer.current) clearTimeout(stickyTimer.current);
     },
-    onScrollEndDrag: (event: { nativeEvent: { contentOffset: { y: number } } }) => settleStickyLater(event.nativeEvent.contentOffset.y),
-    onMomentumScrollEnd: (event: { nativeEvent: { contentOffset: { y: number } } }) => settleStickyLater(event.nativeEvent.contentOffset.y),
+    onScrollEndDrag: () => hideStickyLater(),
+    onMomentumScrollEnd: () => hideStickyLater(),
   };
-  // Liste inversée : un décalage proche de 0 veut dire « en bas », sur les derniers messages.
-  const settleStickyLater = (offset: number) => {
-    atBottom.current = offset < STICKY_BOTTOM;
+  const hideStickyLater = () => {
     if (stickyTimer.current) clearTimeout(stickyTimer.current);
-    stickyTimer.current = setTimeout(() => {
-      if (atBottom.current) showSticky(false);
-      else stickyMini.set(spring(1, 'doux'));
-    }, STICKY_HIDE_MS);
+    stickyTimer.current = setTimeout(() => showSticky(false), STICKY_HIDE_MS);
   };
   useEffect(() => () => {
     if (stickyTimer.current) clearTimeout(stickyTimer.current);
@@ -249,8 +235,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const hasWallpaper = settings.wallpaper_uri !== null;
   const palettes: Palettes = useMemo(
     () => ({
-      mine: bubblePalette(settings.my_bubble ?? fixed.bubbleVioletMid),
-      gradient: !settings.my_bubble,
+      mine: bubblePalette(settings.my_bubble ?? colors.bubbleMine),
       theirs: bubblePalette(settings.their_bubble ?? colors.bubbleTheirs),
       hasWallpaper,
     }),
@@ -658,6 +643,11 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   // Le menu « 3 points » de Nébula : rien que l'utile à deux (le fond se choisit dans le Profil, la position
   // dans l'onglet Carte, et on ne bloque pas la personne avec qui on est lié). Vider, à part, en rouge.
   const mutedKinds = getMutedKinds(contactKey).length;
+  // L'icône d'appel de l'en-tête : un seul bouton, et son menu propose vocal ou vidéo.
+  const callItems: ChatMenuItem[] = [
+    { icon: Phone, animated: PhoneIcon, label: t('appel.appelerAudio'), onPress: () => chat.startCall(contactKey, false) },
+    { icon: Video, animated: VideoIcon, label: t('appel.appelerVideo'), onPress: () => chat.startCall(contactKey, true) },
+  ];
   const menuItems: ChatMenuItem[] = [
     { icon: UserRound, animated: UserRoundIcon, label: t('menu.voirProfil'), onPress: onInfo },
     { icon: Search, animated: SearchIcon, label: t('recherche.dansConversation'), onPress: () => setSearching(true) },
@@ -691,7 +681,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
       <BlurTargetView ref={blurTarget} style={styles.flex}>
         {/* Nébula : sans photo de fond, le fond à grain choisi dans le Profil ; Soie en mode éphémère. */}
         {wallpaper ? <Image source={{ uri: wallpaper }} style={styles.wallpaper} resizeMode="cover" /> : <Backdrop kind={ephemeral ? 'soie' : chatBackdrop} />}
-        <ChatHeader contactKey={contactKey} name={name} onBack={onBack} onInfo={setProfileFrom} onCall={setCallRect} callOpen={!!callRect} onMenu={() => setMenuOpen(true)} ephemeral={ephemeral} onEphemeral={chooseEphemeral} dimmed={attachOpen} onUndim={() => setAttachOpen(false)} />
+        <ChatHeader contactKey={contactKey} name={name} onBack={onBack} onInfo={onInfo} onCall={() => setCallMenuOpen(true)} onMenu={() => setMenuOpen(true)} ephemeral={ephemeral} onEphemeral={chooseEphemeral} dimmed={attachOpen} onUndim={() => setAttachOpen(false)} />
         <Reanimated.View style={[styles.flex, keyboardPad]}>
           {composerTop !== null && <ComposerShade top={composerTop} />}
           <View ref={listArea} collapsable={false} style={styles.flex} onLayout={(event) => setComposerTop(event.nativeEvent.layout.y + event.nativeEvent.layout.height)}>
@@ -934,33 +924,14 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
       )}
       {locationOpen && <LocationSheet name={name} onShare={startSharing} onClose={() => setLocationOpen(false)} />}
       {menuOpen && <ChatMenu items={menuItems} onClose={() => setMenuOpen(false)} />}
-      {profileFrom && (
-        <ProfilePeek
-          contactKey={contactKey}
-          name={name}
-          subtitle={chat.isContactOnline(contactKey) ? t('chat.connecte') : t('chat.contactHorsLigne')}
-          from={profileFrom}
-          ephemeralValue={ephemeral ? ephemeralLabel(ephemeral, true) : t('menu.non')}
-          notificationsValue={mutedKinds === 0 ? t('menu.toutes') : mutedKinds >= 5 ? t('menu.coupees') : t('menu.certaines')}
-          onCall={() => chat.startCall(contactKey, false)}
-          onMedia={onMedia}
-          onSearch={() => setSearching(true)}
-          onEphemeral={chooseEphemeral}
-          onNotifications={onNotifications}
-          onFullProfile={onInfo}
-          onClose={() => setProfileFrom(null)}
-        />
-      )}
-      {callRect && <CallDrop rect={callRect} onVoice={() => chat.startCall(contactKey, false)} onVideo={() => chat.startCall(contactKey, true)} onClose={() => setCallRect(null)} />}
+      {callMenuOpen && <ChatMenu items={callItems} onClose={() => setCallMenuOpen(false)} right={CALL_MENU_RIGHT} width={CALL_MENU_WIDTH} />}
       {searching && <ChatSearch contactKey={contactKey} name={name} onClose={() => setSearching(false)} onPick={(id) => jumpTo(id)} />}
       {galleryOpen && <MediaPicker onPick={sendFromGallery} onClose={() => setGalleryOpen(false)} allowOnce={!isSelf(contactKey)} initialOnce={galleryOpen === 'once'} />}
     </Screen>
   );
 }
 
-const STICKY_HIDE_MS = 1300;
-// En deçà (points), la liste est considérée revenue en bas : la date s'efface.
-const STICKY_BOTTOM = 60;
+const STICKY_HIDE_MS = 800;
 // Saut vers un message : au-delà de cette place, pas d'animation (trop de bulles à traverser).
 const JUMP_ANIMATED_MAX = 30;
 // Messages plus récents chargés sous le message rejoint, dans la fenêtre.

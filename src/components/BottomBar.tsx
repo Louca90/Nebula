@@ -11,7 +11,6 @@ import { useNavigationBarHeight } from './ui';
 import { t } from '../i18n';
 import { DURATION, spring, timing } from '../motion';
 import { Lily } from './Lily';
-import { PressGlow, usePressLight } from './pressLight';
 import { emitTabReselect } from '../navigation/tabReselect';
 import { NebulaBlurView } from '../../modules/pear-native/blur';
 
@@ -125,11 +124,8 @@ function TabButton({ tab, label, active, onPress }: { tab: Tab; label: string; a
   };
 
   const color = active ? colors.text : colors.textMuted;
-  // Sous le doigt, une lueur lilas s'allume derrière l'icône de l'onglet.
-  const light = usePressLight();
   return (
-    <Pressable onPress={press} onPressIn={() => light.onPressIn()} onPressOut={light.onPressOut} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }} style={styles.slot}>
-      <PressGlow light={light} size={SLOT_HEIGHT * 1.3} color={fixed.pressGlow} strength={0.3} centered={{ width: SLOT_WIDTH, height: SLOT_HEIGHT }} />
+    <Pressable onPress={press} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }} style={styles.slot}>
       <Reanimated.View style={popStyle}>
         {tab === 'home' ? <Lily size={LILY_SIZE} color={color} open={open} /> : tab === 'map' ? <PinIcon play={play} color={color} /> : <ProfileIcon play={play} color={color} />}
       </Reanimated.View>
@@ -188,19 +184,9 @@ export function BottomBar({ active, onChange, blurTarget, drag }: { active: Tab;
       rightEdge.set(spring(activeIndex, 'doux'));
     }
   };
-  // Doigt posé sur la barre : la pastille gonfle en bulle (planche « Onglets ») et retombe au lâcher.
-  const held = useSharedValue(0);
   const pan = usePanGesture({
     activeOffsetX: [-8, 8],
     failOffsetY: [-20, 20],
-    onBegin: () => {
-      'worklet';
-      held.set(spring(1, 'vif'));
-    },
-    onFinalize: () => {
-      'worklet';
-      held.set(spring(0, 'rebond'));
-    },
     onActivate: () => {
       'worklet';
       const from = Math.round(leftEdge.get());
@@ -237,8 +223,7 @@ export function BottomBar({ active, onChange, blurTarget, drag }: { active: Tab;
     const r0 = Math.max(leftEdge.get(), rightEdge.get()) + (d > 0 ? lead : trail);
     const left = Math.max(0, Math.min(last, l0));
     const right = Math.max(left, Math.min(last, r0));
-    const h = held.get();
-    return { width: SLOT_WIDTH + (right - left) * SLIDE_STEP, transform: [{ translateX: left * SLIDE_STEP }, { scaleX: 1 + 0.1 * h }, { scaleY: 1 + 0.16 * h }] };
+    return { width: SLOT_WIDTH + (right - left) * SLIDE_STEP, transform: [{ translateX: left * SLIDE_STEP }] };
   });
 
   // Le numéro natif de la cible (les pages). La vue floue le résout elle-même à chaque image : même s'il

@@ -1,6 +1,6 @@
 {
-  "version": "1.1.32",
-  "versionCode": 34,
-  "summary": "- La conversation reprend la planche à l'identique : boutons ronds en verre, Envoyer lilas à grain, champ de saisie de la planche, bulles envoyées en dégradé violet.\n- Appel : le téléphone glisse à gauche et la caméra apparaît à sa place, deux boutons séparés, sans lien entre eux.\n- Envoyer : la barre descend pendant que le message monte, puis revient ; l'anneau de maintien ne reste plus bloqué plein.",
+  "version": "1.1.33",
+  "versionCode": 35,
+  "summary": "- Retour à l'apparence et aux gestes de la version 1.1.29.\n- Les ajouts des versions 1.1.30 à 1.1.32 sont retirés : lueur et halo sous le doigt, fonds qui bougent, menus qu'on étire, boutons d'appel séparés, profil qui sort de l'avatar, nouvelle barre de saisie, bulles violettes.\n- Tes conversations, réglages et fichiers ne changent pas.",
   "pages": {}
 }

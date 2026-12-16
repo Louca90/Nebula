@@ -158,21 +158,6 @@ export const fixed = {
   smokeEdge: 'rgba(255, 255, 255, 0.14)',
   grainHighlight: 'rgba(255, 255, 255, 0.7)',
   grainShadow: 'rgba(40, 10, 90, 0.45)',
-  // Planche « Interactions » : boutons ronds en verre (Retour, Appel, ⋮, +), champ de saisie, Envoyer lilas.
-  glass: 'rgba(255, 255, 255, 0.08)',
-  glassEdge: 'rgba(255, 255, 255, 0.1)',
-  glassHighlight: 'rgba(255, 255, 255, 0.14)',
-  fieldSurface: 'rgba(26, 20, 44, 0.78)',
-  fieldHighlight: 'rgba(255, 255, 255, 0.08)',
-  sendShadow: 'rgba(90, 40, 200, 0.45)',
-  // Bulles envoyées sans couleur choisie : dégradé violet de la planche, et sa teinte moyenne (texte lisible).
-  bubbleViolet: ['#6B3CF0', '#9C5CF5', '#C85AF5'] as const,
-  bubbleVioletMid: '#8A4DF2',
-  // Le bouton sous le doigt : halo violet qui gonfle, et son anneau clair.
-  halo: 'rgba(150, 100, 255, 0.75)',
-  haloRing: 'rgba(217, 204, 247, 0.16)',
-  // La lueur sur les boutons sombres.
-  pressGlow: '#D9CCF7',
   // Texte secondaire clair des planches, pistes et pastilles (pouce contre pouce).
   mutedLight: '#A1A1A6',
   thumbTrack: '#2A2A2E',

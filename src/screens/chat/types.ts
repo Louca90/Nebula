@@ -8,8 +8,7 @@ import { BubblePalette } from '../../theme';
 
 export type MetaTone = { text: string; muted: string };
 
-// gradient : les bulles envoyées prennent le dégradé violet de la planche (aucune couleur choisie).
-export type Palettes = { mine: BubblePalette; theirs: BubblePalette; hasWallpaper: boolean; gradient?: boolean };
+export type Palettes = { mine: BubblePalette; theirs: BubblePalette; hasWallpaper: boolean };
 
 export type Rect = { x: number; y: number; width: number; height: number };
 export type ViewRef = ComponentRef<typeof View>;

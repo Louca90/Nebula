@@ -984,9 +984,6 @@ export const en: Dictionary = {
   },
   menu: {
     voirProfil: 'View profile',
-    mediasCourt: 'Media',
-    chercher: 'Search',
-    toutLeProfil: 'Full profile',
     non: 'Off',
     toutes: 'All',
     coupees: 'Off',
