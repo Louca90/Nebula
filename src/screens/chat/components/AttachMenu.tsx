@@ -12,12 +12,13 @@ import { Stretchy } from '../../../components/Stretchy';
 import { haptics } from '../../../haptics';
 import { t } from '../../../i18n';
 import { DURATION, EASE, exitFade, spring, timing } from '../../../motion';
-import { createStyles, radius, spacing, useColors } from '../../../theme';
+import { createStyles, fixed, radius, spacing, useColors } from '../../../theme';
+import { EdgeSweep, PressGlow, usePressLight } from '../../../components/pressLight';
 import { log } from '../../../log';
 
 const BUTTON = 44;
 // Largeur du « + » replié en flèche.
-const FOLDED = 28;
+const FOLDED = 32;
 const SHEET_MS = 300;
 const TILE_MS = 320;
 const TILE_FIRST_DELAY = 60;
@@ -75,37 +76,49 @@ export function AttachButton({ open, onToggle, folded = false, onUnfold }: { ope
   const colors = useColors();
   const styles = useStyles();
   const feedback = usePressFeedback();
+  const light = usePressLight();
   const progress = useSharedValue(open ? 1 : 0);
   useEffect(() => {
     progress.set(timing(open ? 1 : 0, 260));
   }, [open, progress]);
   const fold = useSharedValue(folded ? 1 : 0);
   useEffect(() => {
-    fold.set(spring(folded ? 1 : 0, 'doux'));
+    fold.set(spring(folded ? 1 : 0, 'souple'));
   }, [folded, fold]);
-  const width = useAnimatedStyle(() => ({ width: BUTTON - (BUTTON - FOLDED) * fold.get() }));
-  const plus = useAnimatedStyle(() => ({ opacity: 1 - fold.get(), transform: [{ scale: 1 - 0.5 * fold.get() }] }));
-  const chevron = useAnimatedStyle(() => ({ opacity: fold.get(), transform: [{ translateX: -6 * (1 - fold.get()) }] }));
-  const surface = colors.surface;
+  const glass = fixed.glass;
   const ink = colors.text;
-  const back = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(progress.get(), [0, 1], [surface, ink]) }));
-  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${45 * progress.get()}deg` }] }));
+  const back = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(progress.get(), [0, 1], [glass, ink]) }));
+  // Replié : un rond de 32 points posé 7 points plus haut que le bas du champ (planche « .bar.long »).
+  const shape = useAnimatedStyle(() => {
+    const size = BUTTON - (BUTTON - FOLDED) * fold.get();
+    return { width: size, height: size, borderRadius: size / 2, marginBottom: 7 * fold.get() };
+  });
+  const turn = useAnimatedStyle(() => ({ opacity: 1 - fold.get(), transform: [{ rotate: `${45 * progress.get() + 90 * fold.get()}deg` }, { scale: 1 - 0.6 * fold.get() }] }));
+  const chevron = useAnimatedStyle(() => ({ opacity: fold.get(), transform: [{ rotate: `${-90 * (1 - fold.get())}deg` }, { scale: 0.4 + 0.6 * fold.get() }] }));
   const darkIcon = useAnimatedStyle(() => ({ opacity: 1 - progress.get() }));
   const lightIcon = useAnimatedStyle(() => ({ opacity: progress.get() }));
   return (
     <Pressable
       onPress={folded && onUnfold ? onUnfold : onToggle}
-      onPressIn={feedback.onPressIn}
-      onPressOut={feedback.onPressOut}
+      onPressIn={(event) => {
+        feedback.onPressIn();
+        light.onPressIn(event);
+      }}
+      onPressOut={() => {
+        feedback.onPressOut();
+        light.onPressOut();
+      }}
       accessibilityRole="button"
       accessibilityLabel={open ? t('commun.fermer') : t('chat.joindre')}
       accessibilityState={{ expanded: open }}
     >
-      <Reanimated.View style={[styles.button, back, width, feedback.style]}>
+      <Reanimated.View ref={light.ref} style={[styles.button, back, shape, feedback.style]}>
+        <PressGlow light={light} size={70} color={fixed.pressGlow} strength={0.5} centered={{ width: BUTTON, height: BUTTON }} />
+        <EdgeSweep light={light} width={BUTTON} height={BUTTON} radius={BUTTON / 2} />
         <Reanimated.View pointerEvents="none" style={[styles.chevron, chevron]}>
-          <ChevronRight size={20} color={colors.textMuted} strokeWidth={2} />
+          <ChevronRight size={18} color={colors.text} strokeWidth={2} />
         </Reanimated.View>
-        <Reanimated.View style={[styles.icon, turn, plus]}>
+        <Reanimated.View style={[styles.icon, turn]}>
           <Reanimated.View style={[StyleSheet.absoluteFill, darkIcon]}>
             <Plus size={22} color={colors.text} strokeWidth={2} />
           </Reanimated.View>
@@ -271,8 +284,12 @@ const useStyles = createStyles((colors) => ({
     width: BUTTON,
     height: BUTTON,
     borderRadius: radius.full,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: fixed.glassEdge,
+    boxShadow: `inset 0px 1px 0px ${fixed.glassHighlight}`,
   },
   icon: {
     width: 22,

@@ -82,7 +82,7 @@ export function Backdrop({ kind }: { kind: BackdropKind }) {
 }
 
 // Le grain des fonds, en incrustation sur un bouton (Grain : 0,45 ; Fumé : 0,25).
-function GrainOverlay({ opacity }: { opacity: number }) {
+export function GrainOverlay({ opacity }: { opacity: number }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Image source={GRAIN} resizeMode="cover" style={[fill, { opacity, mixBlendMode: 'overlay' }]} />

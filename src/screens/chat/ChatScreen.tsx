@@ -249,7 +249,8 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const hasWallpaper = settings.wallpaper_uri !== null;
   const palettes: Palettes = useMemo(
     () => ({
-      mine: bubblePalette(settings.my_bubble ?? colors.bubbleMine),
+      mine: bubblePalette(settings.my_bubble ?? fixed.bubbleVioletMid),
+      gradient: !settings.my_bubble,
       theirs: bubblePalette(settings.their_bubble ?? colors.bubbleTheirs),
       hasWallpaper,
     }),

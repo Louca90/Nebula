@@ -123,6 +123,7 @@ export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, callOpen,
                     callBox.current?.measureInWindow((x, y, width, height) => onCall({ x, y, width, height }));
                   }}
                   label={t('nous.appeler')}
+                  variant="glass"
                 >
                   <PhoneIcon size={22} color={colors.text} play={ring} />
                 </IconButton>
@@ -135,6 +136,7 @@ export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, callOpen,
                   onMenu();
                 }}
                 label={t('chat.plusOptions')}
+                variant="glass"
               >
                 <DotsIcon size={24} color={colors.text} play={dots} />
               </IconButton>

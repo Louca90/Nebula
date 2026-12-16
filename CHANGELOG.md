@@ -1,5 +1,29 @@
 # Journal des versions
 
+## 1.1.32 (versionCode 34)
+
+### Résumé
+
+- La conversation reprend la planche à l'identique : boutons ronds en verre, Envoyer lilas à grain, champ de saisie de la planche, bulles envoyées en dégradé violet.
+- Appel : le téléphone glisse à gauche et la caméra apparaît à sa place, deux boutons séparés, sans lien entre eux.
+- Envoyer : la barre descend pendant que le message monte, puis revient ; l'anneau de maintien ne reste plus bloqué plein.
+
+### Détails
+
+#### Améliorations
+
+- Retour, Appel, ⋮ et + : ronds en verre (filet clair, reflet en haut) ; sous le doigt, lueur lilas et filet de lumière qui fait le tour du bord.
+- Envoyer et le micro : lilas à grain, reflet blanc et ombre violette ; sous le doigt, lueur blanche, halo violet qui gonfle et filet de lumière sur le bord.
+- Champ de saisie : fond violet sombre translucide, filet clair et reflet, comme sur la planche.
+- Bulles envoyées : dégradé violet à grain quand aucune couleur de bulle n'est choisie (une couleur choisie reste telle quelle).
+- Envoi : la bulle part du champ en 640 ms, grossit à peine en arrivant ; la barre s'efface vers le bas pendant le vol puis remonte avec un rebond.
+- Long message : le + se replie en petit rond de 32 points avec une flèche, comme sur la planche.
+
+#### Corrections
+
+- Après un envoi, l'anneau de maintien d'Envoyer restait plein au message suivant.
+- Envoyer disparaissait sous le doigt sans être relâché : le fond restait éclairé et le bouton semblait bloqué.
+
 ## 1.1.31 (versionCode 33)
 
 ### Résumé

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import Reanimated, { makeMutable, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -36,6 +36,15 @@ export function usePressLight() {
   // Le bouton lui-même : la position du doigt donnée par l'appui est celle dans l'élément touché (souvent
   // le texte ou l'icône), on la ramène au bouton.
   const ref = useRef<ComponentRef<typeof View>>(null);
+  // Un bouton qui disparaît sous le doigt (Envoyer remplacé par le micro) ne reçoit jamais le relâcher :
+  // il éteint lui-même le fond qu'il avait éveillé.
+  const pressed = useRef(false);
+  useEffect(
+    () => () => {
+      if (pressed.current) backdropWake.set(withTiming(0, config(600)));
+    },
+    [],
+  );
   return {
     ref,
     glow,
@@ -50,6 +59,7 @@ export function usePressLight() {
           y.set(pageY - top);
         });
       }
+      pressed.current = true;
       glow.set(0);
       glow.set(withTiming(1, config(PRESS_IN_MS)));
       sweep.set(0);
@@ -57,6 +67,7 @@ export function usePressLight() {
       backdropWake.set(withTiming(1, config(260)));
     },
     onPressOut: () => {
+      pressed.current = false;
       // Relâcher : la lueur grandit en s'effaçant, puis revient à zéro pour le prochain appui.
       glow.set(withSequence(withTiming(2, config(LIFT_MS)), withTiming(0, { duration: 0 })));
       backdropWake.set(withTiming(0, config(1100)));
