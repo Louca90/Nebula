@@ -1,5 +1,22 @@
 # Journal des versions
 
+## 1.1.28 (versionCode 30)
+
+### Résumé
+
+- La page « Ce que … écoute » est refaite : plus de carte violette sur un fond beige.
+- Le fond est sombre, teinté par les couleurs de la pochette, sur tout l'écran.
+- La pochette est plus grande, avec une ombre, et les boutons sont en verre dépoli.
+
+### Détails
+
+#### Améliorations
+
+- Musique : la pochette (plus grande) et le titre sont posés directement sur le fond, sans cadre.
+- Musique : le fond flouté de la pochette est assombri en dégradé jusqu'en bas de l'écran, toujours lisible, en thème clair comme en sombre.
+- Musique : « Lui dire que tu aimes » et « Lui envoyer ton morceau » passent en boutons translucides.
+- Musique : dans la pile, seule la pochette suivante dépasse derrière celle du dessus.
+
 ## 1.1.27 (versionCode 29)
 
 ### Résumé

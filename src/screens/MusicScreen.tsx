@@ -14,7 +14,7 @@ import { log } from '../log';
 import { connectSpotify, isListeningNow, type Track, useMusic, useSpotifyConnected } from '../music/spotify';
 import { musicText } from '../music/share';
 import { Contact } from '../storage';
-import { createStyles, fixed, useColors } from '../theme';
+import { createStyles, fixed } from '../theme';
 import { GrainButton } from '../components/nebula';
 import { IconButton, useInsets } from '../components/ui';
 import { VinylCover } from '../components/gestures/Vinyl';
@@ -35,25 +35,31 @@ function whenLabel(track: Track, now: number, name: string) {
   return isListeningNow(track, now) ? t('musique.ecouteMaintenant', { nom: name }) : t('musique.ecouteIlYa', { quand: relativeTime(track.at, now) });
 }
 
-function SongCard({ track, width, live, now, name, vinylDelay }: { track: Track; width: number; live: boolean; now: number; name: string; vinylDelay: number }) {
+function SongCard({ track, width, live, now, name, vinylDelay, bare }: { track: Track; width: number; live: boolean; now: number; name: string; vinylDelay: number; bare?: boolean }) {
   const styles = useStyles();
-  const cover = Math.round(width * 0.62);
-  const peek = Math.round(cover * 0.28);
+  const cover = Math.round(width * 0.74);
+  const peek = Math.round(cover * 0.2);
   return (
     <View style={[styles.card, { width }]}>
       {/* La pochette et son disque, centrés ensemble : le disque sort à droite sans décaler la pochette. */}
       <View style={[styles.coverRow, { paddingLeft: peek }]}>
-        <VinylCover art={track.art} size={cover} live={live} peek={peek} radius={18} delay={vinylDelay} />
+        <View style={styles.coverShadow}>
+          <VinylCover art={track.art} size={cover} live={live} peek={peek} radius={20} delay={vinylDelay} />
+        </View>
       </View>
-      <Text style={styles.cardTitle} numberOfLines={2}>
-        {track.title}
-      </Text>
-      <Text style={styles.cardArtist} numberOfLines={1}>
-        {track.artist}
-      </Text>
-      <Text style={styles.cardWhen} numberOfLines={1}>
-        {whenLabel(track, now, name)}
-      </Text>
+      {bare ? null : (
+        <>
+          <Text style={styles.cardTitle} numberOfLines={2}>
+            {track.title}
+          </Text>
+          <Text style={styles.cardArtist} numberOfLines={1}>
+            {track.artist}
+          </Text>
+          <Text style={styles.cardWhen} numberOfLines={1}>
+            {whenLabel(track, now, name)}
+          </Text>
+        </>
+      )}
     </View>
   );
 }
@@ -114,7 +120,6 @@ function LikeButton({ liked, disabled, name, onPress }: { liked: boolean; disabl
 // suivante monte et le fond prend les couleurs de sa pochette. Appui long : écouter ou lui dire que tu aimes.
 export function MusicScreen({ partner, onBack }: Props) {
   const styles = useStyles();
-  const colors = useColors();
   const { top } = useInsets();
   const { width } = useWindowDimensions();
   const { theirs, history, mine } = useMusic();
@@ -131,7 +136,7 @@ export function MusicScreen({ partner, onBack }: Props) {
   const shown = count ? tracks[index % count] : null;
   const below = count > 1 ? tracks[(index + 1) % count] : null;
   const live = index % Math.max(1, count) === 0 && isListeningNow(theirs, now);
-  const cardWidth = Math.min(width - 48, 360);
+  const cardWidth = Math.min(width - 32, 380);
 
   const [menu, setMenu] = useState(false);
   useEffect(() => {
@@ -218,23 +223,25 @@ export function MusicScreen({ partner, onBack }: Props) {
       {/* Les couleurs de la pochette : elle-même, très floutée, sur toute la page, assombrie vers le bas. */}
       {shown?.art && (
         <Reanimated.View key={shown.art} entering={FadeIn.duration(400)} exiting={FadeOut.duration(400)} style={styles.glow} pointerEvents="none">
-          <Image source={{ uri: shown.art }} blurRadius={60} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          <Image source={{ uri: shown.art }} blurRadius={80} style={styles.glowImage} resizeMode="cover" />
         </Reanimated.View>
       )}
-      <Svg pointerEvents="none" style={styles.glow} width="100%" height="100%">
-        <Defs>
-          <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={colors.background} stopOpacity={0.2} />
-            <Stop offset="0.6" stopColor={colors.background} stopOpacity={0.45} />
-            <Stop offset="1" stopColor={colors.background} stopOpacity={0.7} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#fade)" />
-      </Svg>
+      <View pointerEvents="none" style={styles.glow}>
+        <Svg width="100%" height="100%">
+          <Defs>
+            <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={fixed.musicShade} stopOpacity={0.35} />
+              <Stop offset="0.45" stopColor={fixed.musicShade} stopOpacity={0.6} />
+              <Stop offset="1" stopColor={fixed.musicShade} stopOpacity={0.94} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#fade)" />
+        </Svg>
+      </View>
 
       <View style={styles.header}>
         <IconButton onPress={onBack} label={t('commun.retour')}>
-          <ArrowLeft size={22} color={colors.text} strokeWidth={1.8} />
+          <ArrowLeft size={22} color={fixed.white} strokeWidth={1.8} />
         </IconButton>
         <Text style={styles.title} numberOfLines={1}>
           {t('musique.pageTitre', { nom: name })}
@@ -247,7 +254,7 @@ export function MusicScreen({ partner, onBack }: Props) {
             <View style={styles.stack}>
               {below && (
                 <Reanimated.View key={`under-${index}`} style={[styles.under, underStyle]} pointerEvents="none">
-                  <SongCard track={below} width={cardWidth} live={false} now={now} name={name} vinylDelay={0} />
+                  <SongCard track={below} width={cardWidth} live={false} now={now} name={name} vinylDelay={0} bare />
                 </Reanimated.View>
               )}
               <GestureDetector gesture={pan}>
@@ -319,40 +326,50 @@ export function MusicScreen({ partner, onBack }: Props) {
 }
 
 const useStyles = createStyles((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: fixed.musicShade },
   flex: { flex: 1 },
   glow: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  glowImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, transform: [{ scale: 1.3 }] },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
-  title: { flex: 1, fontSize: 17, fontWeight: '600', color: colors.text },
+  title: { flex: 1, fontSize: 17, fontWeight: '600', color: fixed.white },
   scroll: { paddingBottom: 48, alignItems: 'center' },
   stack: { marginTop: 8, alignItems: 'center' },
   under: { position: 'absolute', top: 0 },
-  card: { alignItems: 'center', paddingTop: 24, paddingBottom: 22, paddingHorizontal: 20, borderRadius: 32, backgroundColor: fixed.cardSolid, boxShadow: `0px 18px 40px ${fixed.scrim}` },
-  coverRow: { alignItems: 'center', marginBottom: 18 },
-  cardTitle: { fontSize: 22, fontWeight: '800', color: fixed.white, textAlign: 'center', letterSpacing: -0.3 },
+  card: { alignItems: 'center', paddingTop: 12, paddingHorizontal: 8 },
+  coverRow: { alignItems: 'center', marginBottom: 26 },
+  coverShadow: { borderRadius: 20, boxShadow: `0px 24px 48px ${fixed.scrim}` },
+  cardTitle: { fontSize: 24, fontWeight: '800', color: fixed.white, textAlign: 'center', letterSpacing: -0.4, lineHeight: 29 },
   cardArtist: { marginTop: 4, fontSize: 15, color: fixed.mutedLight, textAlign: 'center' },
   cardWhen: { marginTop: 10, fontSize: 12, color: fixed.mutedLight, opacity: 0.8 },
   menu: { position: 'absolute', bottom: -16, alignSelf: 'center', borderRadius: 18, backgroundColor: colors.elevated, paddingVertical: 4, boxShadow: `0px 12px 30px ${fixed.scrim}`, minWidth: 230 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, height: 46 },
   menuRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: 12 },
   menuLabel: { fontSize: 15, fontWeight: '600', color: colors.text },
-  dots: { flexDirection: 'row', gap: 6, marginTop: 34 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.border },
+  dots: { flexDirection: 'row', gap: 6, marginTop: 22 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: fixed.frostEdge },
   dotOn: { width: 18, backgroundColor: fixed.lilac },
-  actions: { alignSelf: 'stretch', marginTop: 24, marginHorizontal: 24, gap: 12 },
-  likeButton: { height: 52, borderRadius: 26, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  actions: { alignSelf: 'stretch', marginTop: 28, marginHorizontal: 24, gap: 12 },
+  likeButton: {
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: fixed.frost,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: fixed.frostEdge,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
   likeTint: { borderRadius: 26, backgroundColor: fixed.heartSoft },
   likeHeart: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   likeWave: { position: 'absolute', width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: fixed.heart },
   likeLabelOver: { position: 'absolute', left: 0, right: 0, top: 0 },
   likeInner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  likeLabel: { fontSize: 16, fontWeight: '600', color: colors.text },
+  likeLabel: { fontSize: 16, fontWeight: '600', color: fixed.white },
   likeLabelOn: { color: fixed.heart },
-  burst: { position: 'absolute', left: 0, right: 0, top: -10, bottom: 10 },
-  mineRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20, backgroundColor: colors.surface },
+  mineRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: fixed.frost, borderWidth: StyleSheet.hairlineWidth, borderColor: fixed.frostEdge },
   mineArt: { width: 44, height: 44, borderRadius: 8, backgroundColor: fixed.cardSolid },
-  mineLabel: { fontSize: 12, color: colors.textMuted },
-  mineTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
+  mineLabel: { fontSize: 12, color: fixed.mutedLight },
+  mineTitle: { fontSize: 15, fontWeight: '600', color: fixed.white },
   empty: { marginTop: 80, marginHorizontal: 32, alignItems: 'center', gap: 20 },
-  emptyText: { fontSize: 15, color: colors.textMuted, textAlign: 'center' },
+  emptyText: { fontSize: 15, color: fixed.mutedLight, textAlign: 'center' },
 }));
