@@ -1,6 +1,6 @@
 {
-  "version": "1.1.27",
-  "versionCode": 29,
-  "summary": "- « Lui dire que tu aimes » : une animation douce, le cœur bat une fois et le bouton se teinte de rose.\n- La page musique prend les couleurs de la pochette sur tout l'écran.\n- La notification d'envoi de fichier montre le vrai pourcentage.\n- L'anneau autour de l'icône de transfert est maintenant violet.",
+  "version": "1.1.28",
+  "versionCode": 30,
+  "summary": "- La page « Ce que … écoute » est refaite : plus de carte violette sur un fond beige.\n- Le fond est sombre, teinté par les couleurs de la pochette, sur tout l'écran.\n- La pochette est plus grande, avec une ombre, et les boutons sont en verre dépoli.",
   "pages": {}
 }

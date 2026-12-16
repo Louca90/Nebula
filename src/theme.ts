@@ -171,6 +171,9 @@ export const fixed = {
   ringTrack: '#26262A',
   transparent: 'transparent',
   hairline: 'rgba(255, 255, 255, 0.07)',
+  frost: 'rgba(255, 255, 255, 0.09)',
+  frostEdge: 'rgba(255, 255, 255, 0.12)',
+  musicShade: '#0B0910',
   // Verrou : le capteur d'empreinte et ses arcs au repos.
   sensor: 'rgba(255, 255, 255, 0.07)',
   ridgeIdle: 'rgba(255, 255, 255, 0.18)',
