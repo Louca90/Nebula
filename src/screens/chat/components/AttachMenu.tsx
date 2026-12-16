@@ -1,20 +1,23 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View, StyleProp, ViewStyle } from 'react-native';
 import * as MediaLibrary from 'expo-media-library/legacy';
-import Reanimated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
-import { Camera, Eye, FileText, Images, LucideIcon, MapPin, Plus, Sticker } from 'lucide-react-native';
+import Reanimated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
+import { Camera, ChevronRight, Eye, FileText, Images, LucideIcon, MapPin, Plus, Sticker } from 'lucide-react-native';
 import { CameraIcon, type AnimatedIconProps, ImagesIcon, FileTextIcon, MapPinIcon, EyeIcon, StickerIcon } from '../../../components/AnimatedIcons';
 
 import { PickedFile } from '../../../chat/manager';
 import { Thumbnail, toPickedFile } from '../../../components/MediaPicker';
 import { usePressFeedback } from '../../../components/ui';
+import { Stretchy } from '../../../components/Stretchy';
 import { haptics } from '../../../haptics';
 import { t } from '../../../i18n';
-import { DURATION, EASE, exitFade, timing } from '../../../motion';
+import { DURATION, EASE, exitFade, spring, timing } from '../../../motion';
 import { createStyles, radius, spacing, useColors } from '../../../theme';
 import { log } from '../../../log';
 
 const BUTTON = 44;
+// Largeur du « + » replié en flèche.
+const FOLDED = 28;
 const SHEET_MS = 300;
 const TILE_MS = 320;
 const TILE_FIRST_DELAY = 60;
@@ -30,12 +33,14 @@ function config(duration: number) {
   return { duration, easing: EASE, reduceMotion: ReduceMotion.System };
 }
 
-// La feuille grandit depuis le bouton « + » (en bas à gauche) : fondu, montée de 24 points, échelle 0,92 → 1.
+// Le bouton « + » devient la feuille (planche « Le bouton devient le menu ») : partie petite et ronde du
+// coin du bouton, elle s'étire vers le haut puis en largeur, avec un ressort doux.
 const sheetIn: EntryExitAnimationFunction = () => {
   'worklet';
+  const soft = { damping: 16, stiffness: 170, mass: 1, reduceMotion: ReduceMotion.System };
   return {
-    initialValues: { opacity: 0, transform: [{ translateY: 24 }, { scale: 0.92 }] },
-    animations: { opacity: withTiming(1, config(SHEET_MS)), transform: [{ translateY: withTiming(0, config(SHEET_MS)) }, { scale: withTiming(1, config(SHEET_MS)) }] },
+    initialValues: { opacity: 0, transform: [{ scaleX: 0.14 }, { scaleY: 0.16 }] },
+    animations: { opacity: withTiming(1, config(120)), transform: [{ scaleX: withDelay(50, withSpring(1, soft)) }, { scaleY: withSpring(1, soft) }] },
   };
 };
 
@@ -64,7 +69,9 @@ function recentIn(index: number): EntryExitAnimationFunction {
 }
 
 // Le « + » de la saisie : il tourne en « × » et s'inverse (fond clair sur sombre) quand le menu est ouvert.
-export function AttachButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+// folded : un long message est en cours, le « + » se replie en flèche étroite pour laisser la place au
+// champ (planche « Barre de saisie qui grandit ») ; un appui sur la flèche le déplie (onUnfold).
+export function AttachButton({ open, onToggle, folded = false, onUnfold }: { open: boolean; onToggle: () => void; folded?: boolean; onUnfold?: () => void }) {
   const colors = useColors();
   const styles = useStyles();
   const feedback = usePressFeedback();
@@ -72,6 +79,13 @@ export function AttachButton({ open, onToggle }: { open: boolean; onToggle: () =
   useEffect(() => {
     progress.set(timing(open ? 1 : 0, 260));
   }, [open, progress]);
+  const fold = useSharedValue(folded ? 1 : 0);
+  useEffect(() => {
+    fold.set(spring(folded ? 1 : 0, 'doux'));
+  }, [folded, fold]);
+  const width = useAnimatedStyle(() => ({ width: BUTTON - (BUTTON - FOLDED) * fold.get() }));
+  const plus = useAnimatedStyle(() => ({ opacity: 1 - fold.get(), transform: [{ scale: 1 - 0.5 * fold.get() }] }));
+  const chevron = useAnimatedStyle(() => ({ opacity: fold.get(), transform: [{ translateX: -6 * (1 - fold.get()) }] }));
   const surface = colors.surface;
   const ink = colors.text;
   const back = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(progress.get(), [0, 1], [surface, ink]) }));
@@ -80,15 +94,18 @@ export function AttachButton({ open, onToggle }: { open: boolean; onToggle: () =
   const lightIcon = useAnimatedStyle(() => ({ opacity: progress.get() }));
   return (
     <Pressable
-      onPress={onToggle}
+      onPress={folded && onUnfold ? onUnfold : onToggle}
       onPressIn={feedback.onPressIn}
       onPressOut={feedback.onPressOut}
       accessibilityRole="button"
       accessibilityLabel={open ? t('commun.fermer') : t('chat.joindre')}
       accessibilityState={{ expanded: open }}
     >
-      <Reanimated.View style={[styles.button, back, feedback.style]}>
-        <Reanimated.View style={[styles.icon, turn]}>
+      <Reanimated.View style={[styles.button, back, width, feedback.style]}>
+        <Reanimated.View pointerEvents="none" style={[styles.chevron, chevron]}>
+          <ChevronRight size={20} color={colors.textMuted} strokeWidth={2} />
+        </Reanimated.View>
+        <Reanimated.View style={[styles.icon, turn, plus]}>
           <Reanimated.View style={[StyleSheet.absoluteFill, darkIcon]}>
             <Plus size={22} color={colors.text} strokeWidth={2} />
           </Reanimated.View>
@@ -222,6 +239,7 @@ export function AttachSheet({ onPhotos, onFile, onLocation, onStickers, onCamera
   ];
 
   return (
+    <Stretchy style={styles.sheetPlace}>
     <Reanimated.View entering={sheetIn} exiting={exitFade(DURATION.small)} style={styles.sheet} accessibilityLabel={t('chat.joindre')}>
       {recent.length > 0 && (
         <>
@@ -244,6 +262,7 @@ export function AttachSheet({ onPhotos, onFile, onLocation, onStickers, onCamera
         ))}
       </View>
     </Reanimated.View>
+    </Stretchy>
   );
 }
 
@@ -259,22 +278,29 @@ const useStyles = createStyles((colors) => ({
     width: 22,
     height: 22,
   },
+  chevron: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   scrim: {
     backgroundColor: colors.overlay,
   },
-  sheet: {
+  sheetPlace: {
     position: 'absolute',
     left: 10,
     right: 10,
     bottom: '100%',
     marginBottom: spacing.sm,
+  },
+  sheet: {
     borderRadius: 28,
     backgroundColor: colors.elevated,
     padding: spacing.lg,
     gap: spacing.lg,
     boxShadow: `0px 8px 24px ${colors.shadow}`,
     // La feuille grandit depuis le coin du bouton « + ».
-    transformOrigin: '30px 100%',
+    transformOrigin: '22px 100%',
   },
   sheetHeader: {
     flexDirection: 'row',

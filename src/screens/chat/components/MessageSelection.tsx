@@ -7,6 +7,7 @@ import { SmilePlus } from 'lucide-react-native';
 import { Message } from '../../../chat/database';
 import { QUICK_REACTIONS } from '../../../chat/emojis';
 import { GroupPosition } from '../../../chat/grouping';
+import { Stretchy } from '../../../components/Stretchy';
 import { IconButton } from '../../../components/ui';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
 import { createStyles, radius, spacing, useColors } from '../../../theme';
@@ -211,7 +212,9 @@ export function MessageSelection({ message, name, palettes, position, avatar, re
         </Timed>
       </Timed>
 
-      <Timed exit={exit} delay={60} duration={260} kind="menu" style={[styles.actionsMenu, edge, { top: targetY + previewHeight + SELECTION_GAP, transformOrigin: `${side} top` }]}>
+      {/* Le menu des actions s'étire quand on le tire (Stretchy), sans rien choisir. */}
+      <Stretchy style={[styles.actionsPlace, edge, { top: targetY + previewHeight + SELECTION_GAP }]}>
+      <Timed exit={exit} delay={60} duration={260} kind="menu" style={[styles.actionsMenu, { transformOrigin: `${side} top` }]}>
         {actions.map(({ label, icon: Icon, animated: AnimatedIcon, onPress, danger }, index) => (
           <Timed key={label} exit={exit} delay={120 + index * 35} duration={220} kind={mine ? 'rowEnd' : 'rowStart'}>
             <Pressable onPress={() => dismiss(onPress)} style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}>
@@ -221,6 +224,7 @@ export function MessageSelection({ message, name, palettes, position, avatar, re
           </Timed>
         ))}
       </Timed>
+      </Stretchy>
 
       {pickerOpen && <EmojiPicker onPick={react} onClose={() => setPickerOpen(false)} />}
     </View>
@@ -280,8 +284,10 @@ const useStyles = createStyles((colors) => ({
   reactionChoice: {
     fontSize: 26,
   },
-  actionsMenu: {
+  actionsPlace: {
     position: 'absolute',
+  },
+  actionsMenu: {
     // Le fond d'appui des lignes du haut et du bas reste dans les coins arrondis du menu.
     overflow: 'hidden',
     minWidth: 200,

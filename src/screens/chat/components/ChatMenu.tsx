@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { ReduceMotion, withDelay, withSpring, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 
 import { useInsets } from '../../../components/ui';
+import { Stretchy } from '../../../components/Stretchy';
 import type { AnimatedIconProps } from '../../../components/AnimatedIcons';
 import { t } from '../../../i18n';
 import { DURATION, EASE, exitFade, SPRING } from '../../../motion';
@@ -74,7 +75,9 @@ export function ChatMenu({ items, onClose, right = spacing.md, width = MENU_WIDT
       <Reanimated.View entering={scrimIn} exiting={exitFade(DURATION.small)} style={[StyleSheet.absoluteFill, styles.scrim]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('commun.fermer')} />
       </Reanimated.View>
-      <Reanimated.View entering={menuIn} exiting={exitFade(DURATION.small)} style={[styles.menu, { top: top + HEADER_HEIGHT, right, width, transformOrigin: `${width - 22}px 0px` }]} accessibilityRole="menu">
+      {/* On peut tirer le menu : il s'étire vers le doigt et revient (Stretchy). */}
+      <Stretchy style={[styles.place, { top: top + HEADER_HEIGHT, right, width }]}>
+      <Reanimated.View entering={menuIn} exiting={exitFade(DURATION.small)} style={[styles.menu, { width, transformOrigin: `${width - 22}px 0px` }]} accessibilityRole="menu">
         {items.map((item, index) => {
           const color = item.danger ? colors.danger : colors.text;
           const Icon = item.icon;
@@ -102,6 +105,7 @@ export function ChatMenu({ items, onClose, right = spacing.md, width = MENU_WIDT
           );
         })}
       </Reanimated.View>
+      </Stretchy>
     </View>
   );
 }
@@ -110,8 +114,10 @@ const useStyles = createStyles((colors) => ({
   scrim: {
     backgroundColor: colors.overlay,
   },
-  menu: {
+  place: {
     position: 'absolute',
+  },
+  menu: {
     padding: 6,
     borderRadius: 22,
     backgroundColor: colors.elevated,
