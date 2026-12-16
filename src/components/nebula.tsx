@@ -5,6 +5,7 @@ import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reani
 import { haptics } from '../haptics';
 import { DURATION, timing } from '../motion';
 import { createStyles, fixed } from '../theme';
+import { EdgeSweep, PressGlow, PressHalo, usePressLight, useSize } from './pressLight';
 
 // Les fonds violets à grain des planches, déjà calculés en images (scripts/make-backgrounds.mjs) :
 // rien n'est dessiné en direct, aucun coût de batterie.
@@ -60,27 +61,39 @@ type GrainButtonProps = {
   disabled?: boolean;
 };
 
-// Appui : le bouton rétrécit à 0,97, sans rebond (planche « Mouvement »).
+// Appui : le bouton rétrécit à 0,97, sans rebond (planche « Mouvement »). Sous le doigt, une lueur naît où l'on
+// appuie ; le Grain gonfle son halo violet, le Fumé fait courir un filet de lumière sur son bord.
 export function GrainButton({ label, onPress, variant = 'grain', icon, style, disabled }: GrainButtonProps) {
   const styles = useStyles();
   const scale = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   const grain = variant === 'grain';
+  const light = usePressLight();
+  const { size, onLayout } = useSize();
   return (
     <Pressable
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPressIn={() => scale.set(timing(0.97, DURATION.press))}
-      onPressOut={() => scale.set(timing(1, DURATION.press))}
+      onPressIn={(event) => {
+        scale.set(timing(0.97, DURATION.press));
+        light.onPressIn(event);
+      }}
+      onPressOut={() => {
+        scale.set(timing(1, DURATION.press));
+        light.onPressOut();
+      }}
       onPress={() => {
         haptics.action();
         onPress();
       }}
       style={style}
     >
-      <Reanimated.View style={[styles.button, grain ? styles.grain : styles.smoke, disabled && styles.disabled, pressStyle]}>
+      {grain && !disabled && <PressHalo light={light} radius={26} />}
+      <Reanimated.View ref={light.ref} onLayout={onLayout} style={[styles.button, grain ? styles.grain : styles.smoke, disabled && styles.disabled, pressStyle]}>
         <GrainOverlay opacity={grain ? 0.45 : 0.25} />
+        <PressGlow light={light} size={150} color={grain ? fixed.white : fixed.pressGlow} strength={grain ? 0.75 : 0.4} />
+        {!grain && <EdgeSweep light={light} width={size.width} height={size.height} radius={26} />}
         {icon}
         <Text style={[styles.label, grain ? styles.grainLabel : styles.smokeLabel]}>{label}</Text>
       </Reanimated.View>

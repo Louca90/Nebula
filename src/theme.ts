@@ -158,6 +158,11 @@ export const fixed = {
   smokeEdge: 'rgba(255, 255, 255, 0.14)',
   grainHighlight: 'rgba(255, 255, 255, 0.7)',
   grainShadow: 'rgba(40, 10, 90, 0.45)',
+  // Le bouton sous le doigt : halo violet qui gonfle, et son anneau clair.
+  halo: 'rgba(150, 100, 255, 0.75)',
+  haloRing: 'rgba(217, 204, 247, 0.16)',
+  // La lueur sur les boutons sombres.
+  pressGlow: '#D9CCF7',
   // Texte secondaire clair des planches, pistes et pastilles (pouce contre pouce).
   mutedLight: '#A1A1A6',
   thumbTrack: '#2A2A2E',
