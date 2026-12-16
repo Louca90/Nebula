@@ -45,6 +45,11 @@ type HeaderProps = {
 type IconButtonProps = {
   onPress: () => void;
   onLongPress?: () => void;
+  // Durée du maintien avant onLongPress (500 ms par défaut).
+  delayLongPress?: number;
+  // Début et fin de l'appui (l'anneau de maintien d'Envoyer).
+  onPressIn?: () => void;
+  onPressOut?: () => void;
   label: string;
   disabled?: boolean;
   hitSlop?: number;
@@ -66,7 +71,7 @@ export function usePressFeedback(scale: number = motion.pressScale, opacity: num
 
 // Bouton à icône, avec l'effet d'appui commun ; une lueur lilas s'allume derrière l'icône sous le doigt
 // et s'évanouit en grandissant quand on lâche.
-export function IconButton({ onPress, onLongPress, label, disabled, hitSlop = 12, style, children }: IconButtonProps) {
+export function IconButton({ onPress, onLongPress, delayLongPress, onPressIn, onPressOut, label, disabled, hitSlop = 12, style, children }: IconButtonProps) {
   const feedback = usePressFeedback();
   const light = usePressLight();
   const { size, onLayout } = useSize();
@@ -75,13 +80,16 @@ export function IconButton({ onPress, onLongPress, label, disabled, hitSlop = 12
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
+      delayLongPress={delayLongPress}
       onPressIn={() => {
         feedback.onPressIn();
         light.onPressIn();
+        onPressIn?.();
       }}
       onPressOut={() => {
         feedback.onPressOut();
         light.onPressOut();
+        onPressOut?.();
       }}
       disabled={disabled}
       hitSlop={hitSlop}

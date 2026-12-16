@@ -1,5 +1,32 @@
 # Journal des versions
 
+## 1.1.31 (versionCode 33)
+
+### Résumé
+
+- Les menus « ⋮ », « + » et les actions d'un message s'étirent sous le doigt, depuis leur fond, puis reviennent en place.
+- Le bouton d'appel s'ouvre en goutte : appel vocal et appel vidéo en sortent ; le profil sort de l'avatar en fiche.
+- La barre de saisie grandit en douceur, le « + » se replie en flèche sur un long message, un anneau se remplit quand on maintient Envoyer.
+- Les trois points « écrit… » deviennent la réponse ; la date reste en haut pendant le défilement et se réduit en pastille.
+
+### Détails
+
+#### Nouveautés
+
+- En-tête du chat : un appui sur le bouton d'appel fait tomber deux gouttes, appel vocal et appel vidéo ; un appui ailleurs les referme.
+- En-tête du chat : un appui sur le nom ouvre une fiche qui sort de l'avatar (photo, appel, médias, recherche, notifications, chiffrement, éphémères, tout le profil). On la ferme en la tirant vers le bas.
+- Saisie : maintenir Envoyer remplit un anneau lilas autour du bouton ; arrivé au bout, la programmation du message s'ouvre.
+- Conversation : la réponse du contact naît de la bulle des trois points et s'ouvre en bulle.
+
+#### Améliorations
+
+- Menus « ⋮ », « + » et actions d'un message : on peut les étirer en tirant sur leur fond (sans toucher aux options) ; ils résistent puis reviennent avec un léger rebond.
+- Menu « + » : il sort du bouton comme une goutte au lieu d'apparaître d'un coup.
+- Saisie : la pilule suit la hauteur du texte en douceur et ses coins se resserrent sur plusieurs lignes ; sur un long message, le « + » se replie en flèche (un appui le déplie) ; la pilule se creuse un instant quand le message part.
+- Date collante : au lieu de s'effacer, elle reste en haut et se réduit en pastille quand on arrête de défiler ; elle disparaît une fois revenu en bas.
+- Barre d'onglets : la pastille gonfle en bulle tant que le doigt est posé sur la barre.
+- Aucune bibliothèque ajoutée : la taille de l'application ne change pas.
+
 ## 1.1.30 (versionCode 32)
 
 ### Résumé

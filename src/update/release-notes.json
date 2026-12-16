@@ -1,6 +1,6 @@
 {
-  "version": "1.1.30",
-  "versionCode": 32,
-  "summary": "- Les boutons réagissent sous le doigt : une lueur naît où l'on appuie et s'évanouit en grandissant.\n- Les boutons lilas gonflent leur halo violet ; un filet de lumière fait le tour des boutons sombres.\n- Les fonds dégradés coulent tout seuls, lentement, et s'éveillent quand on appuie sur un bouton.",
+  "version": "1.1.31",
+  "versionCode": 33,
+  "summary": "- Les menus « ⋮ », « + » et les actions d'un message s'étirent sous le doigt, depuis leur fond, puis reviennent en place.\n- Le bouton d'appel s'ouvre en goutte : appel vocal et appel vidéo en sortent ; le profil sort de l'avatar en fiche.\n- La barre de saisie grandit en douceur, le « + » se replie en flèche sur un long message, un anneau se remplit quand on maintient Envoyer.\n- Les trois points « écrit… » deviennent la réponse ; la date reste en haut pendant le défilement et se réduit en pastille.",
   "pages": {}
 }
