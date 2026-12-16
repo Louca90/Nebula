@@ -33,6 +33,7 @@ import { useChatStyles } from '../styles';
 import { Palettes, Rect, ViewRef } from '../types';
 import { takeSendOrigin } from '../sendOrigin';
 import { takeFromDots } from '../typingHandoff';
+import { BubbleGradient } from './BubbleGradient';
 import { spring } from '../../../motion';
 import { dragEnd, dragMove } from '../selectionDrag';
 
@@ -115,8 +116,8 @@ function groupCorners(position: GroupPosition, mine: boolean) {
 const shownIds = new Set<string>();
 const POP_MS = 240;
 // Message envoyé : la bulle part du champ de saisie et glisse jusqu'à sa place (courbe douce, sans rebond).
-const FLY_MS = 420;
-const FLY_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+const FLY_MS = 640;
+const FLY_EASING = Easing.bezier(0.4, 0, 0.2, 1);
 // Au-delà (fil défilé loin du bas), la bulle fait l'entrée simple.
 const FLY_MAX = 600;
 const config = (duration: number, easing: WithTimingConfig['easing'] = Easing.out(Easing.cubic)) => ({ duration, easing, reduceMotion: ReduceMotion.System });
@@ -204,7 +205,14 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
         fromX.set(dx);
         fromY.set(dy);
         flying.set(1);
-        pop.set(withTiming(1, config(FLY_MS, FLY_EASING)));
+        // Posée : la bulle grossit à peine puis se calme (planche « Envoyer »).
+        const bump = config(90);
+        pop.set(
+          withTiming(1, config(FLY_MS, FLY_EASING), (finished) => {
+            'worklet';
+            if (finished) scale.set(withSequence(withTiming(1.06, bump), spring(1, 'rebond')));
+          }),
+        );
       } else {
         pop.set(withTiming(1, config(POP_MS)));
       }
@@ -326,6 +334,7 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
           delayLongPress={LONG_PRESS_MS}
           style={bare ? styles.bare : [styles.bubble, groupCorners(place, mine), { backgroundColor: palette.background }, fleeting && styles.fleeting, fleeting && { borderColor: fleeting.border }]}
         >
+          {mine && palettes.gradient && !bare && !fleeting && <BubbleGradient corners={groupCorners(place, mine)} />}
           {message.forwarded === 1 && (
             <View style={[styles.forwarded, bare && styles.forwardedBare]}>
               <Forward size={13} color={bare ? colors.textMuted : palette.muted} strokeWidth={1.75} />

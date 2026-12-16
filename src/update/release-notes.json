@@ -1,6 +1,6 @@
 {
-  "version": "1.1.31",
-  "versionCode": 33,
-  "summary": "- Les menus « ⋮ », « + » et les actions d'un message s'étirent sous le doigt, depuis leur fond, puis reviennent en place.\n- Le bouton d'appel s'ouvre en goutte : appel vocal et appel vidéo en sortent ; le profil sort de l'avatar en fiche.\n- La barre de saisie grandit en douceur, le « + » se replie en flèche sur un long message, un anneau se remplit quand on maintient Envoyer.\n- Les trois points « écrit… » deviennent la réponse ; la date reste en haut pendant le défilement et se réduit en pastille.",
+  "version": "1.1.32",
+  "versionCode": 34,
+  "summary": "- La conversation reprend la planche à l'identique : boutons ronds en verre, Envoyer lilas à grain, champ de saisie de la planche, bulles envoyées en dégradé violet.\n- Appel : le téléphone glisse à gauche et la caméra apparaît à sa place, deux boutons séparés, sans lien entre eux.\n- Envoyer : la barre descend pendant que le message monte, puis revient ; l'anneau de maintien ne reste plus bloqué plein.",
   "pages": {}
 }
