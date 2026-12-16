@@ -1,5 +1,22 @@
 # Journal des versions
 
+## 1.1.29 (versionCode 31)
+
+### Résumé
+
+- Toutes les icônes des menus sont maintenant animées, pas seulement quelques-unes.
+- Le menu « + » de la barre de saisie : Galerie, Fichier, Position, Vue unique et Stickers bougent aussi, comme l'appareil photo.
+- Chaque icône joue un petit geste à l'ouverture du menu.
+
+### Détails
+
+#### Améliorations
+
+- Menu « ⋮ » du chat : Voir le profil (la tête se lève), Éphémères (l'aiguille fait un tour), Médias (la photo glisse sur la pile).
+- Actions d'un message : Répondre et Transférer (la flèche part et revient), Modifier (le crayon griffonne), Enregistrer (la flèche descend), Désépingler (la barre se trace), Envoyer maintenant (l'avion part).
+- Menu « + » : Galerie, Fichier (les lignes s'écrivent), Position (l'épingle saute), Vue unique (l'œil cligne), Stickers (le visage sourit).
+- Accueil, appui long sur une conversation : Désépingler et Marquer comme lu (la deuxième coche arrive) sont animés.
+
 ## 1.1.28 (versionCode 30)
 
 ### Résumé

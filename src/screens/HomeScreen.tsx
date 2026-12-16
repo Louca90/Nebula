@@ -1,6 +1,6 @@
 import { QrCode } from 'lucide-react-native';
 import { BlurTargetView } from 'expo-blur';
-import { PinIcon, TrashIcon } from '../components/AnimatedIcons';
+import { PinIcon, TrashIcon, PinOffIcon, CheckCheckIcon } from '../components/AnimatedIcons';
 import { ComponentRef, memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import Reanimated, { LayoutAnimationConfig, useAnimatedStyle, useSharedValue, Easing, ReduceMotion, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
@@ -429,12 +429,13 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
           row={<ConversationRow item={selected.item} now={now} index={0} arriving={false} />}
           onClose={() => setSelected(null)}
           actions={isSelf(selected.item.contact.publicKey) ? [{ label: t('liste.supprimer'), icon: Trash2, animated: TrashIcon, danger: true, onPress: () => confirmDelete(selected.item) }] : [
-            { label: selected.item.pinned ? t('liste.desepingler') : t('liste.epingler'), icon: selected.item.pinned ? PinOff : Pin, animated: selected.item.pinned ? undefined : PinIcon, onPress: () => togglePin(selected.item) },
+            { label: selected.item.pinned ? t('liste.desepingler') : t('liste.epingler'), icon: selected.item.pinned ? PinOff : Pin, animated: selected.item.pinned ? PinOffIcon : PinIcon, onPress: () => togglePin(selected.item) },
             ...(selected.item.unread > 0
               ? [
                   {
                     label: t('liste.marquerLu'),
                     icon: CheckCheck,
+                    animated: CheckCheckIcon,
                     onPress: () => markRead(selected.item),
                   },
                 ]
