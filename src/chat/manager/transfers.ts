@@ -29,7 +29,7 @@ import { sealedLength } from '../sealedFormat';
 import { encodeMeta, sanitizeMeta } from '../meta';
 
 import { decideOffer } from '../limits';
-import { clearFileProgress, showFilePaused, showFileProgress, startSendingService, stopSendingService } from '../notifications';
+import { clearFileProgress, showFilePaused, showFileProgress, showSendProgress, startSendingService, stopSendingService } from '../notifications';
 
 import { ChatCore } from './core';
 import { replyToOf } from './payloads';
@@ -88,6 +88,7 @@ export async function sendFile(core: ChatCore, contact: string, file: PickedFile
       const compressed = await compressForSend(file.uri, file.keepSource === true, (progress) => {
         core.preparing.set(contact, progress);
         core.fileProgressAt = Date.now();
+        showSendProgress(progress, 'compress');
         core.notify();
       });
       if (compressed) source = compressed.uri;
@@ -178,6 +179,8 @@ export function releaseSendService(core: ChatCore) {
 
 export function setProgress(core: ChatCore, id: string, value: number) {
   core.progress.set(id, value);
+  // Un envoi : son vrai pourcentage dans la notification « Envoi à … » (plus une barre qui tourne).
+  if (core.sendingFiles.has(id) || core.relaying.has(id)) showSendProgress(value);
   core.lastActivity = Date.now();
   core.fileProgressAt = Date.now();
   if (Date.now() - core.lastProgressNotify > PROGRESS_NOTIFY_MS) {

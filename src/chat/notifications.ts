@@ -460,6 +460,44 @@ export async function showMissedCall(contact: string, name: string, video: boole
 const SEND_CHANNEL_ID = 'envoi';
 const SEND_NOTIFICATION_ID = 'sending';
 let sendService = false;
+// La notification d'envoi est la nôtre (pas celle d'un autre service) : on peut y mettre le pourcentage.
+let sendShown = false;
+let sendName = '';
+let sendPercent = -1;
+let sendStep: 'compress' | 'send' = 'send';
+let sendQueue: Promise<void> = Promise.resolve();
+
+function sendNotification(percent: number | null) {
+  return notifee.displayNotification({
+    id: SEND_NOTIFICATION_ID,
+    title: sendStep === 'compress' ? t('notifications.compressionEnCours', { nom: sendName }) : t('notifications.envoiEnCours', { nom: sendName }),
+    body: percent === null ? undefined : `${percent} %`,
+    android: {
+      channelId: SEND_CHANNEL_ID,
+      smallIcon: NOTIFICATION_SMALL_ICON,
+      ongoing: true,
+      onlyAlertOnce: true,
+      asForegroundService: true,
+      foregroundServiceTypes: [AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_DATA_SYNC],
+      progress: percent === null ? { indeterminate: true } : { max: 100, current: percent },
+      pressAction: { id: 'default' },
+    },
+  });
+}
+
+// Le vrai pourcentage d'un envoi de fichier (ou de la compression d'une vidéo) dans sa notification.
+// Seulement quand il change d'au moins 1 %, à la suite (Notifee n'aime pas les mises à jour en rafale).
+export function showSendProgress(progress: number, step: 'compress' | 'send' = 'send') {
+  if (!sendService || !sendShown) return;
+  const percent = Math.max(0, Math.min(100, Math.round(progress * 100)));
+  if (percent === sendPercent && step === sendStep) return;
+  sendPercent = percent;
+  sendStep = step;
+  sendQueue = sendQueue
+    .then(() => (sendService && sendShown ? sendNotification(percent) : undefined))
+    .then(() => undefined)
+    .catch((e) => log.warn('service d\'envoi', e));
+}
 
 // Rend true si le service tourne (le nôtre ou un autre déjà en cours : fichier, carte, appel).
 export async function startSendingService(name: string): Promise<boolean> {
@@ -469,20 +507,12 @@ export async function startSendingService(name: string): Promise<boolean> {
   if (activeFiles.size > 0 || mapService || callService) return true;
   try {
     await notifee.createChannel({ id: SEND_CHANNEL_ID, name: t('notifications.canalEnvoi'), importance: AndroidImportance.LOW, vibration: false });
-    await notifee.displayNotification({
-      id: SEND_NOTIFICATION_ID,
-      title: t('notifications.envoiEnCours', { nom: name }),
-      android: {
-        channelId: SEND_CHANNEL_ID,
-        smallIcon: NOTIFICATION_SMALL_ICON,
-        ongoing: true,
-        onlyAlertOnce: true,
-        asForegroundService: true,
-        foregroundServiceTypes: [AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_DATA_SYNC],
-        progress: { indeterminate: true },
-        pressAction: { id: 'default' },
-      },
-    });
+    sendName = name;
+    sendPercent = -1;
+    sendStep = 'send';
+    // Avant le premier pourcentage connu, la barre attend (un message, pas un fichier, reste ainsi).
+    await sendNotification(null);
+    sendShown = true;
     return true;
   } catch (e) {
     // Android peut refuser (app déjà trop longtemps en arrière-plan) : on envoie quand même, sans garantie.
@@ -495,7 +525,10 @@ export async function startSendingService(name: string): Promise<boolean> {
 export async function stopSendingService() {
   if (!sendService) return;
   sendService = false;
+  sendShown = false;
+  sendPercent = -1;
   try {
+    await sendQueue;
     if (activeFiles.size === 0 && !mapService && !callService) await notifee.stopForegroundService();
     await notifee.cancelNotification(SEND_NOTIFICATION_ID);
   } catch (e) {

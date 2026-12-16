@@ -1,5 +1,26 @@
 # Journal des versions
 
+## 1.1.27 (versionCode 29)
+
+### Résumé
+
+- « Lui dire que tu aimes » : une animation douce, le cœur bat une fois et le bouton se teinte de rose.
+- La page musique prend les couleurs de la pochette sur tout l'écran.
+- La notification d'envoi de fichier montre le vrai pourcentage.
+- L'anneau autour de l'icône de transfert est maintenant violet.
+
+### Détails
+
+#### Améliorations
+
+- Musique : le bouton « Lui dire que tu aimes » ne saute plus. Le cœur bat une fois avec une petite onde, le fond passe au rose en fondu et le texte glisse vers « … le saura ».
+- Musique : le fond flouté de la pochette couvre toute la page, assombri progressivement vers le bas.
+- Transferts : l'anneau de progression et l'onde autour de l'icône prennent le violet de l'app.
+
+#### Corrections
+
+- Notification d'envoi : une vraie barre de progression avec le pourcentage (et « Préparation de la vidéo… » pendant la compression), au lieu d'une barre qui tourne sans fin.
+
 ## 1.1.26 (versionCode 28)
 
 ### Résumé

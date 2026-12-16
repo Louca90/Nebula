@@ -477,6 +477,7 @@ export const fr = {
   notifications: {
     canalTransferts: 'Transferts de fichiers',
     canalEnvoi: 'Envoi des messages',
+    compressionEnCours: 'Préparation de la vidéo pour {nom}…',
     envoiEnCours: 'Envoi à {nom}…',
     canal: 'Messages',
     repondre: 'Répondre',
