@@ -1,6 +1,6 @@
 {
-  "version": "1.1.29",
-  "versionCode": 31,
-  "summary": "- Toutes les icônes des menus sont maintenant animées, pas seulement quelques-unes.\n- Le menu « + » de la barre de saisie : Galerie, Fichier, Position, Vue unique et Stickers bougent aussi, comme l'appareil photo.\n- Chaque icône joue un petit geste à l'ouverture du menu.",
+  "version": "1.1.30",
+  "versionCode": 32,
+  "summary": "- Les boutons réagissent sous le doigt : une lueur naît où l'on appuie et s'évanouit en grandissant.\n- Les boutons lilas gonflent leur halo violet ; un filet de lumière fait le tour des boutons sombres.\n- Les fonds dégradés coulent tout seuls, lentement, et s'éveillent quand on appuie sur un bouton.",
   "pages": {}
 }

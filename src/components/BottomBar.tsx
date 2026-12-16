@@ -11,6 +11,7 @@ import { useNavigationBarHeight } from './ui';
 import { t } from '../i18n';
 import { DURATION, spring, timing } from '../motion';
 import { Lily } from './Lily';
+import { PressGlow, usePressLight } from './pressLight';
 import { emitTabReselect } from '../navigation/tabReselect';
 import { NebulaBlurView } from '../../modules/pear-native/blur';
 
@@ -124,8 +125,11 @@ function TabButton({ tab, label, active, onPress }: { tab: Tab; label: string; a
   };
 
   const color = active ? colors.text : colors.textMuted;
+  // Sous le doigt, une lueur lilas s'allume derrière l'icône de l'onglet.
+  const light = usePressLight();
   return (
-    <Pressable onPress={press} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }} style={styles.slot}>
+    <Pressable onPress={press} onPressIn={() => light.onPressIn()} onPressOut={light.onPressOut} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }} style={styles.slot}>
+      <PressGlow light={light} size={SLOT_HEIGHT * 1.3} color={fixed.pressGlow} strength={0.3} centered={{ width: SLOT_WIDTH, height: SLOT_HEIGHT }} />
       <Reanimated.View style={popStyle}>
         {tab === 'home' ? <Lily size={LILY_SIZE} color={color} open={open} /> : tab === 'map' ? <PinIcon play={play} color={color} /> : <ProfileIcon play={play} color={color} />}
       </Reanimated.View>

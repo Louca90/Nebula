@@ -9,6 +9,7 @@ import { DURATION, EASE, timing } from '../motion';
 import { useMediaUri } from '../chat/media';
 import { createStyles, fixed, motion, radius, spacing, useColors } from '../theme';
 import { GrainButton } from './nebula';
+import { PressGlow, usePressLight, useSize } from './pressLight';
 import { t } from '../i18n';
 
 // Les barres d'Android (en dp), toujours à jour : remesurées au déverrouillage, au retour dans l'app
@@ -63,21 +64,34 @@ export function usePressFeedback(scale: number = motion.pressScale, opacity: num
   return { onPressIn: () => pressed.set(timing(1, DURATION.press)), onPressOut: () => pressed.set(timing(0, DURATION.press)), style };
 }
 
-// Bouton à icône, avec l'effet d'appui commun.
+// Bouton à icône, avec l'effet d'appui commun ; une lueur lilas s'allume derrière l'icône sous le doigt
+// et s'évanouit en grandissant quand on lâche.
 export function IconButton({ onPress, onLongPress, label, disabled, hitSlop = 12, style, children }: IconButtonProps) {
   const feedback = usePressFeedback();
+  const light = usePressLight();
+  const { size, onLayout } = useSize();
+  const glow = size.width ? Math.max(size.width * 1.7, size.height * 1.7, 64) : 0;
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      onPressIn={feedback.onPressIn}
-      onPressOut={feedback.onPressOut}
+      onPressIn={() => {
+        feedback.onPressIn();
+        light.onPressIn();
+      }}
+      onPressOut={() => {
+        feedback.onPressOut();
+        light.onPressOut();
+      }}
       disabled={disabled}
       hitSlop={hitSlop}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Reanimated.View style={[style, feedback.style]}>{children}</Reanimated.View>
+      <Reanimated.View onLayout={onLayout} style={[style, feedback.style]}>
+        {glow > 0 && !disabled && <PressGlow light={light} size={glow} color={fixed.pressGlow} strength={0.32} centered={size} />}
+        {children}
+      </Reanimated.View>
     </Pressable>
   );
 }
@@ -132,7 +146,9 @@ export function Header({ title, subtitle, subtitleColor, onBack, action, avatar,
         {avatar}
         <View style={styles.headerText}>
           <View style={styles.headerTitleRow}>
-            <Text style={[subtitle ? styles.headerTitleSmall : styles.headerTitle, styles.headerTitleText]} numberOfLines={1}>{title}</Text>
+            <Text style={[subtitle ? styles.headerTitleSmall : styles.headerTitle, styles.headerTitleText]} numberOfLines={1}>
+              {title}
+            </Text>
             {titleAccessory}
           </View>
           {!!subtitle && <FadingSubtitle text={subtitle} color={subtitleColor} />}
@@ -160,6 +176,8 @@ export function RowPressable({ onPress, onLongPress, style, label, holdMs, child
   const styles = useStyles();
   // Une ligne se touche souvent : l'effet reste presque imperceptible (0,99), le fond fait le reste.
   const feedback = usePressFeedback(0.99, 1);
+  // Une lueur lilas très douce naît sous le doigt, comme sur les boutons.
+  const light = usePressLight();
   const hold = useSharedValue(0);
   // Le maintien est l'animation de la sélection elle-même : la ligne devient peu à peu la carte (fond qui
   // apparaît, coins qui s'arrondissent, léger rétrécissement), sur exactement la durée du maintien.
@@ -171,12 +189,15 @@ export function RowPressable({ onPress, onLongPress, style, label, holdMs, child
         onPress={onPress}
         onLongPress={onLongPress}
         delayLongPress={holdMs}
-        onPressIn={() => {
+        ref={light.ref}
+        onPressIn={(event) => {
           feedback.onPressIn();
+          light.onPressIn(event);
           if (holdMs) hold.set(withTiming(1, { duration: holdMs, easing: Easing.linear }));
         }}
         onPressOut={() => {
           feedback.onPressOut();
+          light.onPressOut();
           if (holdMs) hold.set(withTiming(0, { duration: 160, easing: Easing.out(Easing.quad) }));
         }}
         accessibilityRole="button"
@@ -184,6 +205,7 @@ export function RowPressable({ onPress, onLongPress, style, label, holdMs, child
         style={({ pressed }) => [styles.rowPressable, style, pressed && !holdMs && styles.rowPressed]}
       >
         {holdMs ? <Reanimated.View pointerEvents="none" style={[styles.holdFill, fillStyle]} /> : null}
+        <PressGlow light={light} size={260} color={fixed.pressGlow} strength={0.16} />
         {children}
       </Pressable>
     </Reanimated.View>
@@ -201,14 +223,7 @@ type ButtonProps = {
 // grain en incrustation, filet de lumière) pour l'action principale, Fumé (sombre translucide) à côté.
 export function Button({ label, icon: Icon, onPress, variant = 'primary' }: ButtonProps) {
   const primary = variant === 'primary';
-  return (
-    <GrainButton
-      label={label}
-      variant={primary ? 'grain' : 'smoke'}
-      onPress={onPress}
-      icon={<Icon size={20} color={primary ? fixed.onGrainButton : fixed.white} strokeWidth={1.75} />}
-    />
-  );
+  return <GrainButton label={label} variant={primary ? 'grain' : 'smoke'} onPress={onPress} icon={<Icon size={20} color={primary ? fixed.onGrainButton : fixed.white} strokeWidth={1.75} />} />;
 }
 
 const useStyles = createStyles((colors) => ({
