@@ -1,5 +1,27 @@
 # Journal des versions
 
+## 1.1.30 (versionCode 32)
+
+### Résumé
+
+- Les boutons réagissent sous le doigt : une lueur naît où l'on appuie et s'évanouit en grandissant.
+- Les boutons lilas gonflent leur halo violet ; un filet de lumière fait le tour des boutons sombres.
+- Les fonds dégradés coulent tout seuls, lentement, et s'éveillent quand on appuie sur un bouton.
+
+### Détails
+
+#### Nouveautés
+
+- Fonds des pages et de la conversation : le dégradé dérive et ondule doucement en continu ; pendant un appui sur un bouton, il s'éclaire de lilas et grossit à peine. Immobile si Android a « supprimer les animations ».
+
+#### Améliorations
+
+- Boutons Grain (lilas) : lueur blanche sous le doigt et halo violet qui gonfle pendant l'appui.
+- Boutons Fumé (sombres) : lueur lilas sous le doigt et filet de lumière qui fait une fois le tour du bord.
+- Boutons à icône (retour, appel, menu, envoyer, émojis…) : une lueur lilas s'allume derrière l'icône.
+- Lignes de listes et de menus, conversations de l'accueil, onglets du bas : lueur lilas douce sous le doigt.
+- Tout est dessiné avec les outils déjà présents : la taille de l'application ne change pas.
+
 ## 1.1.29 (versionCode 31)
 
 ### Résumé

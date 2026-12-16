@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
-import Reanimated, { ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Reanimated, { makeMutable, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { EASE } from '../motion';
@@ -22,6 +22,10 @@ function config(duration: number) {
 const PRESS_IN_MS = 220;
 const LIFT_MS = 520;
 const SWEEP_MS = 780;
+
+// Le fond de la page s'éveille pendant qu'on appuie sur un bouton (planche « Le dégradé s'éveille ») :
+// 0 au repos, 1 sous le doigt. Lu par Backdrop.
+export const backdropWake = makeMutable(0);
 
 // La lumière d'un bouton : où l'on a appuyé, son avancée (0 repos, 1 appuyé, 2 relâché et éteint) et le tour du bord.
 export function usePressLight() {
@@ -50,10 +54,12 @@ export function usePressLight() {
       glow.set(withTiming(1, config(PRESS_IN_MS)));
       sweep.set(0);
       sweep.set(withTiming(1, config(SWEEP_MS)));
+      backdropWake.set(withTiming(1, config(260)));
     },
     onPressOut: () => {
       // Relâcher : la lueur grandit en s'effaçant, puis revient à zéro pour le prochain appui.
       glow.set(withSequence(withTiming(2, config(LIFT_MS)), withTiming(0, { duration: 0 })));
+      backdropWake.set(withTiming(0, config(1100)));
     },
   };
 }
@@ -116,8 +122,34 @@ export function EdgeSweep({ light, width, height, radius }: { light: PressLight;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg width={width} height={height}>
-        <AnimatedRect x={0.75} y={0.75} width={w} height={h} rx={r} ry={r} fill="none" stroke={fixed.lilac} strokeWidth={1.6} strokeLinecap="round" strokeDasharray={[tail, length]} animatedProps={tailProps} />
-        <AnimatedRect x={0.75} y={0.75} width={w} height={h} rx={r} ry={r} fill="none" stroke={fixed.white} strokeWidth={1.8} strokeLinecap="round" strokeDasharray={[head, length]} animatedProps={headProps} />
+        <AnimatedRect
+          x={0.75}
+          y={0.75}
+          width={w}
+          height={h}
+          rx={r}
+          ry={r}
+          fill="none"
+          stroke={fixed.lilac}
+          strokeWidth={1.6}
+          strokeLinecap="round"
+          strokeDasharray={[tail, length]}
+          animatedProps={tailProps}
+        />
+        <AnimatedRect
+          x={0.75}
+          y={0.75}
+          width={w}
+          height={h}
+          rx={r}
+          ry={r}
+          fill="none"
+          stroke={fixed.white}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeDasharray={[head, length]}
+          animatedProps={headProps}
+        />
       </Svg>
     </View>
   );
