@@ -4,17 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Interactions vivantes Nébula</title>
-<meta name="claude:search" content="Planche interactive d'une app de messagerie sombre au violet à grain : une vraie conversation où les boutons gardent le style de l'app (lilas à grain, fumé) mais suivent le doigt, les menus s'ouvrent et se choisissent en un seul geste et se déforment, la barre de saisie devient la bulle envoyée, l'appel et la vidéo se séparent d'une seule goutte et le profil sort de l'avatar. Proche de la gestuelle iOS 26 et d'iMessage, catalogue d'idées.">
+<meta name="claude:search" content="Planche interactive d'une app de messagerie sombre au violet à grain : une vraie conversation où les boutons ronds se transforment en menus qu'on peut étirer, la barre de saisie devient la bulle en dégradé, la barre grandit avec un long message et le + se replie en flèche, la date du jour colle en haut en pastille, l'appel et la vidéo sortent d'une seule goutte, le profil sort de l'avatar, et la photo envoyée se remplit en dégradé liquide. Accueil avec cartes et boutons en dégradés qui coulent.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b0b0c;--ink:#f1ecff;--muted:#9c95ad;--edge:rgba(255,255,255,.1);
---grainBtn:#d9ccf7;--onGrain:#140b26;--smoke:rgba(10,6,20,.42);--smokeEdge:rgba(255,255,255,.14);--elev:#16121e;--elevOn:#2a2a2e;--lilac:#b9a3e3;--track:#26262a;--surface:#161618;--mine:#f2f2f0;--theirs:#232029;
+:root{color-scheme:dark;--bg:#09070f;--ink:#f1ecff;--muted:#a39cb8;--edge:rgba(255,255,255,.1);--pale:#d9ccf7;--surf:rgba(26,20,44,.78);--glass:rgba(255,255,255,.08);--menu:rgba(30,23,52,.97);--press:rgba(255,255,255,.09);
 --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/></svg>")}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
-a{color:var(--grainBtn)}
+a{color:var(--pale)}
 h1{font-size:clamp(34px,5.4vw,54px);line-height:1.04;margin:0 0 14px;font-weight:800;letter-spacing:-.025em;max-width:17ch}
 h2{font-size:clamp(26px,3.4vw,34px);line-height:1.1;margin:0 0 8px;font-weight:800}
 h3{font-size:18px;margin:0 0 4px}
@@ -22,9 +21,9 @@ p{margin:0 0 12px;max-width:62ch}
 .band{padding:clamp(28px,4vw,60px) max(5vw,16px);position:relative}
 .wrap{max-width:1180px;margin:0 auto;position:relative}
 .muted{color:var(--muted)}
-svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible;flex:none}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible;flex:none}
 svg.i g{transform-box:view-box}
-.hero{min-height:360px;display:flex;align-items:flex-end;overflow:hidden}
+.hero{min-height:380px;display:flex;align-items:flex-end;overflow:hidden}
 .hero canvas{position:absolute;inset:0;width:100%;height:100%}
 .hero .wrap{width:100%}
 .lead{font-size:18px;color:#ded6f3}
@@ -32,97 +31,99 @@ svg.i g{transform-box:view-box}
 .col{flex:1 1 340px;max-width:410px;display:flex;flex-direction:column;gap:14px}
 .try{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 .try li{padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--edge);font-size:15px}
-.try b{color:var(--grainBtn)}
-
-/* Téléphone : fond Horizon à grain */
-.phone{position:relative;width:min(370px,100%);height:760px;border-radius:44px;overflow:hidden;border:1px solid var(--edge);box-shadow:0 40px 90px rgba(40,10,90,.45);
-background:radial-gradient(120% 55% at 75% 108%,#7a45ff 0,#3a1890 30%,transparent 62%),radial-gradient(40% 25% at 100% 90%,rgba(200,90,245,.5),transparent 70%),linear-gradient(#0d0a22,#07050f 60%,#1a0b45);display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:none}
-.phone::after{content:"";position:absolute;inset:0;background:var(--grain);opacity:.32;mix-blend-mode:overlay;pointer-events:none;z-index:60}
+.try b{color:var(--pale)}
+.demo{align-self:flex-start;border:1px solid var(--edge);background:var(--glass);color:var(--ink);border-radius:99px;padding:9px 16px;font:600 14px Manrope,system-ui;cursor:pointer}
+.demo:focus-visible{outline:2px solid var(--pale);outline-offset:3px}
+.phone{position:relative;width:min(370px,100%);height:760px;border-radius:44px;overflow:hidden;border:1px solid var(--edge);box-shadow:0 40px 90px rgba(40,10,90,.5);
+background:radial-gradient(120% 55% at 80% 105%,#5b2ad6 0,#2a1170 35%,transparent 65%),radial-gradient(70% 40% at 0% 0%,rgba(122,69,255,.28),transparent 70%),linear-gradient(#0d0a22,#07050f 60%,#140838);display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:none}
+.phone::after{content:"";position:absolute;inset:0;background:var(--grain);opacity:.35;mix-blend-mode:overlay;pointer-events:none;z-index:60}
 .status{height:34px;display:flex;justify-content:space-between;padding:12px 26px 0;font-size:13px;font-weight:700;flex:none}
 .top{display:flex;align-items:center;gap:10px;padding:8px 14px 10px;flex:none;position:relative;z-index:20}
+.top.split{z-index:46}
 .who{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer;transition:padding .45s cubic-bezier(.3,1.2,.4,1)}
 .top.split .who{padding-right:52px}
-.top.split{z-index:46}
 .av{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ffc2a0,#c85af5 55%,#4a22a8);flex:none}
-.who b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who small{color:var(--muted);font-size:12px}
-/* Boutons : la DNA de l'app */
-.rb{width:42px;height:42px;border-radius:50%;background:var(--smoke);border:1px solid var(--smokeEdge);display:grid;place-items:center;color:var(--ink);cursor:pointer;position:relative;flex:none;padding:0}
-.send{width:46px;height:46px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:var(--onGrain);position:relative;flex:none;padding:0;
-background:var(--grain),var(--grainBtn);background-blend-mode:soft-light,normal;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 30px rgba(40,10,90,.45)}
-.gb{height:52px;border-radius:26px;padding:0 22px;border:0;display:flex;align-items:center;justify-content:center;gap:8px;font:600 15px Manrope,system-ui;cursor:pointer;flex:1}
-.gb.grain{color:var(--onGrain);background:var(--grain),var(--grainBtn);background-blend-mode:soft-light,normal;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 30px rgba(40,10,90,.45)}
-.gb.smoke{color:var(--ink);background:var(--smoke);border:1px solid var(--smokeEdge)}
-.rb:focus-visible,.send:focus-visible,.gb:focus-visible,.who:focus-visible{outline:2px solid var(--grainBtn);outline-offset:3px}
+.who b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who small{color:#8fe3b0;font-size:12px}
+.rb{width:42px;height:42px;border-radius:50%;background:var(--glass);border:1px solid var(--edge);display:grid;place-items:center;color:var(--ink);cursor:pointer;position:relative;flex:none;padding:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:opacity .2s}
+.rb:focus-visible,.send:focus-visible,.gp:focus-visible,.who:focus-visible,.goo:focus-visible{outline:2px solid var(--pale);outline-offset:3px}
 .hid{opacity:0!important}
-.list{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 14px 18px;display:flex;flex-direction:column;gap:5px;scrollbar-width:none;position:relative}
+.list{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 14px 18px;display:flex;flex-direction:column;gap:6px;scrollbar-width:none;position:relative;touch-action:pan-y}
 .list::-webkit-scrollbar{display:none}
-.day{align-self:center;font-size:12px;color:var(--muted);margin:6px 0}
-.b{max-width:76%;padding:9px 14px;border-radius:20px;font-size:15px;line-height:1.35;position:relative;flex:none;transition:transform .3s cubic-bezier(.3,1.4,.5,1),box-shadow .3s}
-.b.in{align-self:flex-start;background:var(--theirs);border-bottom-left-radius:6px}
-.b.out{align-self:flex-end;background:var(--mine);color:#141216;border-bottom-right-radius:6px}
-.b.lift{transform:scale(1.03);box-shadow:0 18px 40px rgba(0,0,0,.5);z-index:48}
-.b .rx{position:absolute;bottom:-12px;right:8px;background:var(--theirs);border:2px solid #0d0a1c;border-radius:99px;padding:0 6px;font-size:13px;line-height:20px;color:var(--ink)}
+.day{align-self:center;font-size:12px;color:var(--muted);margin:8px 0 4px;flex:none}
+.stick{position:absolute;left:50%;z-index:30;padding:4px 13px;border-radius:99px;font-size:12px;font-weight:700;color:var(--ink);background:rgba(30,23,52,.92);border:1px solid var(--edge);box-shadow:0 8px 22px rgba(0,0,0,.4);pointer-events:none;white-space:nowrap;
+opacity:0;transform:translateX(-50%) scale(1.25);transition:transform .4s cubic-bezier(.3,1.4,.5,1),opacity .2s}
+.stick.on{opacity:1;transform:translateX(-50%) scale(1)}
+.stick.mini{transform:translateX(-50%) scale(.84);opacity:.85}
+.b{max-width:76%;padding:9px 14px;border-radius:20px;font-size:15px;line-height:1.35;position:relative;flex:none;transition:transform .35s cubic-bezier(.3,1.5,.5,1),box-shadow .3s}
+.b.in{align-self:flex-start;background:rgba(36,28,60,.85);border-bottom-left-radius:6px}
+.b.out,.ghost{color:#fff;background:var(--grain),linear-gradient(135deg,#6b3cf0,#9c5cf5 55%,#c85af5);background-blend-mode:soft-light,normal}
+.b.out{align-self:flex-end;border-bottom-right-radius:6px}
+.b.lift{transform:scale(1.04) translateY(-4px);box-shadow:0 18px 40px rgba(0,0,0,.5);z-index:48}
+.b .rx{position:absolute;bottom:-12px;right:8px;background:#241c3c;border:2px solid #120c24;border-radius:99px;padding:0 6px;font-size:13px;line-height:20px}
 .b.in .rx{right:auto;left:8px}
 .typing{display:flex;gap:4px;align-items:center;height:20px}
 .typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:td 1s infinite}
 .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
-@keyframes td{30%{transform:translateY(-4px);background:var(--lilac)}}
-.reacts{position:absolute;display:flex;gap:2px;padding:5px;border-radius:99px;background:var(--elev);box-shadow:0 18px 48px rgba(0,0,0,.55);z-index:49}
-.reacts button{width:40px;height:40px;border:0;border-radius:50%;background:none;font-size:22px;cursor:pointer;opacity:0;transform:translateY(10px) scale(.4);transition:background .15s}
-.reacts button.hot{background:var(--elevOn);transform:scale(1.25)!important}
-.reacts.on button{animation:pop .34s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes td{30%{transform:translateY(-4px);background:var(--pale)}}
+.reacts{position:absolute;display:flex;gap:2px;padding:5px;border-radius:99px;background:rgba(36,28,60,.96);border:1px solid var(--edge);box-shadow:0 16px 36px rgba(0,0,0,.45);z-index:49;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+.reacts.drag{transition:none}
+.reacts button{width:40px;height:40px;border:0;border-radius:50%;background:none;font-size:22px;cursor:pointer;opacity:0;transform:translateY(10px) scale(.4);transition:background .12s}
+.reacts button.press{background:var(--press)}
+.reacts.on button{animation:pop .35s cubic-bezier(.3,1.7,.5,1) forwards}
 @keyframes pop{to{opacity:1;transform:none}}
-.photo{align-self:flex-end;width:200px;height:250px;border-radius:22px 22px 6px 22px;position:relative;overflow:hidden;flex:none;background:#141020}
-.photo .pic{position:absolute;inset:-14px;background:linear-gradient(170deg,#ffc79a 0,#ff7fb0 32%,#7a45ff 68%,#1d0f45);filter:blur(12px)}
-.photo .sharp{position:absolute;inset:0;background:linear-gradient(170deg,#ffc79a 0,#ff7fb0 32%,#7a45ff 68%,#1d0f45);opacity:0;transition:opacity .5s}
-.photo .veil{position:absolute;inset:0;background:rgba(11,11,12,.55)}
-.photo .ring{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;transition:transform .35s cubic-bezier(.5,0,.3,1),opacity .3s}
-.photo .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.photo .ring circle{fill:rgba(11,11,12,.5);stroke-width:3.5}
-.photo .ring .t{stroke:var(--track)}.photo .ring .p{fill:none;stroke:var(--lilac);stroke-linecap:round;stroke-dasharray:163;stroke-dashoffset:163}
-.photo .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-variant-numeric:tabular-nums}
-.photo.done .sharp{opacity:1}.photo.done .ring{transform:scale(.4);opacity:0}
-.bar{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 12px 18px;position:relative;z-index:20;transition:transform .5s cubic-bezier(.3,1.25,.45,1),opacity .3s}
-.bar.away{transform:translateY(90px);opacity:0;transition:transform .22s ease-in,opacity .18s}
-.field{flex:1;min-height:46px;border-radius:23px;background:var(--surface);border:1px solid var(--smokeEdge);display:flex;align-items:center;padding:0 16px;font-size:16px;color:var(--ink);outline:none;user-select:text;-webkit-user-select:text}
-.field:empty::before{content:attr(data-ph);color:var(--muted)}
+.photo{align-self:flex-end;width:200px;height:250px;border-radius:22px 22px 6px 22px;position:relative;overflow:hidden;background:#141020;flex:none}
+.photo canvas{position:absolute;inset:0;width:100%;height:100%}
+.photo .pic{position:absolute;inset:0;background:linear-gradient(170deg,#ffc79a 0,#ff7fb0 32%,#7a45ff 68%,#1d0f45);opacity:0;transition:opacity .7s}
+.photo.done .pic{opacity:1}
+.photo .pct{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:15px;text-shadow:0 1px 10px rgba(0,0,0,.5);transition:opacity .3s}
+.photo.done .pct{opacity:0}
+.bar{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 12px 18px;position:relative;z-index:20;transition:transform .55s cubic-bezier(.3,1.35,.45,1),opacity .3s}
+.bar.away{transform:translateY(90px);opacity:0;transition:transform .25s ease-in,opacity .2s}
+/* Barre qui grandit ; le + se replie en flèche */
+#plusBtn{transition:width .4s cubic-bezier(.3,1.3,.4,1),height .4s cubic-bezier(.3,1.3,.4,1),margin .4s cubic-bezier(.3,1.3,.4,1),opacity .2s}
+#plusBtn svg{grid-area:1/1;transition:transform .4s cubic-bezier(.3,1.4,.5,1),opacity .2s}
+#plusBtn .chev{opacity:0;transform:rotate(-90deg) scale(.4);width:18px;height:18px}
+.bar.long #plusBtn{width:32px;height:32px;margin-bottom:7px}
+.bar.long #plusBtn .a-plus{opacity:0;transform:rotate(90deg) scale(.4)}
+.bar.long #plusBtn .chev{opacity:1;transform:none}
+.field{flex:1;height:46px;border-radius:24px;background:var(--surf);border:1px solid var(--edge);display:flex;box-shadow:inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden;transition:height .32s cubic-bezier(.3,1.25,.45,1)}
+.fin{flex:1;height:100%;padding:11px 16px;font-size:16px;line-height:22px;color:var(--ink);outline:none;overflow-y:auto;scrollbar-width:none;user-select:text;-webkit-user-select:text;white-space:pre-wrap;overflow-wrap:anywhere}
+.fin:empty::before{content:attr(data-ph);color:var(--muted)}
+.send{width:46px;height:46px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:#140b26;background:var(--pale);position:relative;flex:none;padding:0;box-shadow:inset 0 1px 0 #fff,0 8px 24px rgba(90,40,200,.45)}
 .send svg.ring{position:absolute;inset:-5px;width:56px;height:56px;transform:rotate(-90deg);pointer-events:none}
-.send svg.ring circle{fill:none;stroke:var(--lilac);stroke-width:3;stroke-dasharray:163;stroke-dashoffset:163;stroke-linecap:round}
+.send svg.ring circle{fill:none;stroke:var(--pale);stroke-width:3;stroke-dasharray:163;stroke-dashoffset:163;stroke-linecap:round}
 .ghost{position:absolute;z-index:40;pointer-events:none;font-size:15px;line-height:1.35;display:flex;align-items:center;overflow:hidden;white-space:pre-wrap}
-/* Menus : DNA du menu de l'app (elevated, 22, items 14) */
-.morph{position:absolute;z-index:45;overflow:hidden;background:var(--elev);box-shadow:0 18px 48px rgba(0,0,0,.6);
-transition:left .42s cubic-bezier(.3,1.15,.4,1),top .42s cubic-bezier(.3,1.15,.4,1),width .42s cubic-bezier(.3,1.15,.4,1),height .42s cubic-bezier(.3,1.15,.4,1),border-radius .38s ease,transform .45s cubic-bezier(.3,1.5,.5,1)}
-.morph.closing{transition-timing-function:cubic-bezier(.5,0,.2,1);transition-duration:.28s}
-.morph.drag{transition-property:left,top,width,height,border-radius;}
-.morph .in{padding:6px}
-.morph .it{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:14px;font-size:15px;cursor:pointer;opacity:0;transform:translateY(-6px);white-space:nowrap;transition:background .12s}
-.morph.on .it{animation:itin .26s ease forwards}
-.morph .it.hot{background:var(--elevOn)}
+/* Le bouton devient le menu ; on peut l'étirer en le tirant */
+.morph{position:absolute;z-index:45;overflow:hidden;background:var(--menu);border:1px solid var(--edge);box-shadow:0 24px 60px rgba(0,0,0,.55);touch-action:none;
+transition:left .5s cubic-bezier(.3,1.25,.4,1),top .5s cubic-bezier(.3,1.25,.4,1),width .5s cubic-bezier(.3,1.25,.4,1),height .5s cubic-bezier(.3,1.25,.4,1),border-radius .45s ease,transform .55s cubic-bezier(.3,1.7,.5,1)}
+.morph.closing{transition-timing-function:cubic-bezier(.5,0,.2,1);transition-duration:.32s}
+.morph.drag{transition-property:left,top,width,height,border-radius}
+.morph .it{display:flex;align-items:center;gap:12px;height:48px;padding:0 16px;font-size:15px;font-weight:600;cursor:pointer;opacity:0;transform:translateY(-6px);white-space:nowrap;transition:background .12s}
+.morph .it.press{background:var(--press)}
+.morph.on .it{animation:itin .3s ease forwards}
 .morph .it.red{color:#ff8a9a}
-.morph .sep{height:1px;background:rgba(255,255,255,.08);margin:5px 10px}
-.morph .it small{margin-left:auto;color:var(--muted);font-size:12px}
+.morph .sep{height:1px;background:var(--edge);margin:4px 12px}
+.morph .it small{margin-left:auto;color:var(--muted);font-weight:500;font-size:14px}
 @keyframes itin{to{opacity:1;transform:none}}
-.morph .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px}
-.morph .tile{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;cursor:pointer;opacity:0;transform:translateY(8px) scale(.92);border-radius:16px;padding:6px 0;transition:background .12s}
-.morph.on .tile{animation:itin .3s cubic-bezier(.3,1.4,.5,1) forwards}
-.morph .tile.hot{background:var(--elevOn)}
-.morph .tile span{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--smoke);border:1px solid var(--smokeEdge)}
-.morph .tile.prime span{background:var(--grain),var(--grainBtn);background-blend-mode:soft-light,normal;color:var(--onGrain);border:0}
-.scrim{position:absolute;inset:0;z-index:44;display:none;background:rgba(0,0,0,.25)}
+.morph .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px}
+.morph .tile{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;opacity:0;transform:translateY(8px) scale(.9);border-radius:18px;padding:4px 0;transition:background .12s}
+.morph .tile.press{background:var(--press)}
+.morph.on .tile{animation:itin .34s cubic-bezier(.3,1.5,.5,1) forwards}
+.morph .tile span{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;background:var(--glass);border:1px solid var(--edge)}
+.morph .tile.prime span{background:var(--pale);color:#140b26}
+.scrim{position:absolute;inset:0;z-index:44;display:none}
 .scrim.on{display:block}
-.toast{position:absolute;left:50%;top:92px;z-index:58;transform:translateX(-50%);padding:9px 16px;border-radius:99px;background:var(--elev);font-size:14px;box-shadow:0 12px 30px rgba(0,0,0,.5);white-space:nowrap}
-/* Appel + vidéo : une goutte qui se sépare */
-.goo{position:relative;width:42px;height:42px;flex:none}
-.goo .blobs{position:absolute;inset:-20px -90px -20px -20px;filter:url(#gooF);pointer-events:none}
-.goo .blob{position:absolute;left:20px;top:20px;width:42px;height:42px;border-radius:50%;background:#1b1628;transition:transform .5s cubic-bezier(.3,1.3,.4,1)}
-.goo .ico{position:absolute;inset:0;display:grid;place-items:center;transition:transform .5s cubic-bezier(.3,1.3,.4,1),opacity .25s;cursor:pointer;border-radius:50%}
-.goo .ico.v{opacity:0}
+.toast{position:absolute;left:50%;bottom:96px;z-index:58;transform:translateX(-50%);padding:9px 16px;border-radius:99px;background:var(--menu);border:1px solid var(--edge);font-size:14px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.5);white-space:nowrap}
+/* Appel + vidéo : une goutte du même verre que Retour et ⋮ */
+.goo{position:relative;width:42px;height:42px;flex:none;color:var(--ink);cursor:pointer;border-radius:50%}
+.goo .blobs{position:absolute;inset:-22px -22px -22px -92px;filter:url(#gooF);pointer-events:none}
+.goo .blob{position:absolute;left:91px;top:21px;width:44px;height:44px;border-radius:50%;background:#fff;transition:transform .55s cubic-bezier(.3,1.35,.4,1)}
+.goo .ico{position:absolute;inset:0;display:grid;place-items:center;transition:transform .55s cubic-bezier(.3,1.35,.4,1),opacity .25s;border-radius:50%}
+.goo .ico.v{opacity:0;transform:scale(.6)}
 .top.split .goo .b1,.top.split .goo .ico.p{transform:translateX(-50px)}
-.top.split .goo .ico.v{opacity:1}
-.goo .ico.hot{background:rgba(255,255,255,.08)}
-.goo .ico.p .stack{position:relative;width:20px;height:20px}
+.top.split .goo .ico.v{opacity:1;transform:none}
 /* Profil qui sort de l'avatar */
-.sheet{position:absolute;z-index:55;overflow:hidden;background:var(--elev);box-shadow:0 -10px 60px rgba(0,0,0,.6);transition:left .5s cubic-bezier(.3,1.1,.35,1),top .5s cubic-bezier(.3,1.1,.35,1),width .5s cubic-bezier(.3,1.1,.35,1),height .5s cubic-bezier(.3,1.1,.35,1),border-radius .45s ease,transform .45s cubic-bezier(.3,1.3,.4,1)}
+.sheet{position:absolute;z-index:55;overflow:hidden;background:var(--menu);border:1px solid var(--edge);box-shadow:0 -10px 60px rgba(0,0,0,.6);transition:left .5s cubic-bezier(.3,1.1,.35,1),top .5s cubic-bezier(.3,1.1,.35,1),width .5s cubic-bezier(.3,1.1,.35,1),height .5s cubic-bezier(.3,1.1,.35,1),border-radius .45s ease,transform .45s cubic-bezier(.3,1.3,.4,1)}
 .sheet.closing{transition-timing-function:cubic-bezier(.5,0,.2,1);transition-duration:.34s}
 .sheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:10px auto 0}
 .sheet .bigav{position:absolute;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ffc2a0,#c85af5 55%,#4a22a8);transition:all .5s cubic-bezier(.3,1.1,.35,1)}
@@ -131,48 +132,50 @@ transition:left .42s cubic-bezier(.3,1.15,.4,1),top .42s cubic-bezier(.3,1.15,.4
 .sheet .pc b{font-size:22px}
 .sheet .acts{display:flex;gap:10px;justify-content:center}
 .sheet .acts div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
-.sheet .rows{background:rgba(255,255,255,.03);border-radius:18px;text-align:left}
-.sheet .rows div{display:flex;align-items:center;gap:12px;padding:13px 14px;font-size:15px}
-.sheet .rows div+div{border-top:1px solid rgba(255,255,255,.06)}
-.sheet .rows small{margin-left:auto;color:var(--muted)}
-.sheet .rows .ok{color:var(--lilac)}
+.sheet .rows{background:var(--glass);border:1px solid var(--edge);border-radius:20px;text-align:left}
+.sheet .rows div{display:flex;align-items:center;gap:12px;padding:13px 14px;font-size:15px;font-weight:600}
+.sheet .rows div+div{border-top:1px solid var(--edge)}
+.sheet .rows small{margin-left:auto;color:var(--muted);font-weight:500}
+.sheet .rows .ok{color:#8fe3b0}
 /* Icônes animées */
-.play .a-phone g,.play .a-bell g{animation:ring .4s}.play .a-video g{animation:nx .3s}.play .a-search g{animation:sweep .35s}.play .a-user g,.play .a-dots g{animation:nod .3s}.play .a-timer g,.play .a-clock g,.play .a-plus g{animation:spin .38s}
-.play .a-images g{animation:sl .3s}.play .a-trash g{animation:lid .3s}.play .a-camera g{animation:sh .3s}.play .a-file g{animation:wr .35s}.play .a-pin g,.play .a-map g,.play .a-home g{animation:hop .3s}
-.play .a-eye g{animation:bl .3s}.play .a-sticker g,.play .a-chat g{animation:sm .3s}.play .a-back g,.play .a-reply g{animation:nl .3s}.play .a-send g{animation:fly .35s}.play .a-copy g{animation:sl .3s}.play .a-pinmsg g{animation:hop .3s}.play .a-lock g{animation:nod .3s}.play .a-msg g{animation:sm .3s}
-.a-phone g,.a-bell g{transform-origin:12px 4px}.a-timer g{transform-origin:12px 14px}.a-clock g,.a-plus g,.a-eye g{transform-origin:12px 12px}.a-camera g{transform-origin:12px 13px}.a-sticker g,.a-chat g,.a-msg g{transform-origin:12px 13px}.a-trash g{transform-origin:4px 6px}
+.play .a-phone g{animation:ring .4s}.play .a-video g{animation:nx .3s}.play .a-search g{animation:sweep .35s}.play .a-user g{animation:nod .3s}.play .a-timer g{animation:spin .35s}
+.play .a-bell g{animation:ring .4s}.play .a-images g{animation:sl .3s}.play .a-trash g{animation:lid .3s}.play .a-camera g{animation:sh .3s}.play .a-file g{animation:wr .35s}
+.play .a-pin g,.play .a-map g,.play .a-home g,.play .a-pinmsg g{animation:hop .3s}.play .a-eye g{animation:bl .3s}.play .a-sticker g,.play .a-msg g{animation:sm .3s}.play .a-clock g{animation:spin .4s}.play .a-back g,.play .a-reply g{animation:nl .3s}
+.play .a-send g{animation:fly .35s}.play .a-plus g{animation:spin .3s}.play .a-dots g,.play .a-lock g{animation:nod .25s}.play .a-chat g{animation:sm .3s}.play .a-copy g{animation:sl .3s}
+.a-phone g,.a-bell g{transform-origin:12px 4px}.a-timer g{transform-origin:12px 14px}.a-clock g,.a-plus g,.a-eye g{transform-origin:12px 12px}.a-camera g{transform-origin:12px 13px}.a-sticker g,.a-chat g,.a-msg g{transform-origin:12px 15px}.a-trash g{transform-origin:4px 6px}
 @keyframes ring{20%{transform:rotate(-14deg)}45%{transform:rotate(12deg)}70%{transform:rotate(-7deg)}}
 @keyframes nx{50%{transform:translateX(2px)}}@keyframes nl{50%{transform:translateX(-2.5px)}}
 @keyframes sweep{30%{transform:translateX(-2px) rotate(8deg)}70%{transform:translateX(2px) rotate(-8deg)}}
 @keyframes nod{50%{transform:translateY(-2px)}}@keyframes spin{to{transform:rotate(360deg)}}
 @keyframes sl{50%{transform:translate(1.5px,-1.5px)}}@keyframes lid{50%{transform:rotate(-18deg)}}
 @keyframes sh{50%{transform:scale(.45)}}@keyframes wr{from{opacity:0;transform:translateX(-3px)}}
-@keyframes hop{50%{transform:translateY(-3px)}}@keyframes bl{50%{transform:scaleY(.15)}}@keyframes sm{50%{transform:scale(1.2)}}
+@keyframes hop{50%{transform:translateY(-3px)}}@keyframes bl{50%{transform:scaleY(.15)}}@keyframes sm{50%{transform:scale(1.2) translateY(-1px)}}
 @keyframes fly{45%{transform:translate(8px,-8px);opacity:0}46%{transform:translate(-8px,8px);opacity:0}}
-/* Accueil */
 .home{padding:0 16px;display:flex;flex-direction:column;gap:14px;flex:1;overflow:hidden}
 .hhead{display:flex;justify-content:space-between;align-items:center;padding:6px 2px}
 .hhead b{font-size:26px;font-weight:800}
-.card{position:relative;border-radius:22px;overflow:hidden;flex:none}
+.card{position:relative;border-radius:26px;overflow:hidden;flex:none}
 .card canvas{position:absolute;inset:0;width:100%;height:100%}
 .card .ct{position:relative;padding:18px;display:flex;flex-direction:column;height:100%;justify-content:flex-end}
 .card .ct b{font-size:20px}.card .ct small{color:rgba(255,255,255,.8)}
 .call{height:150px;background:#0e0b18}
 .call .ct{justify-content:center;align-items:center;text-align:center;gap:2px}
-.album{height:180px}
-.gps{display:flex;gap:10px}
-.tabs{flex:none;margin:8px 16px 18px;height:64px;border-radius:32px;background:rgba(20,16,28,.78);border:1px solid var(--smokeEdge);display:flex;position:relative}
-.tabs .sel{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/4);border-radius:26px;background:rgba(185,163,227,.14);transition:left .42s cubic-bezier(.3,1.25,.45,1),transform .3s cubic-bezier(.3,1.5,.5,1),background .2s}
-.tabs .sel.held{transform:scale(1.06,1.1);background:rgba(185,163,227,.24)}
+.album{height:190px}
+.gps{display:flex;gap:4px;margin:0 -10px}
+.gp{flex:1;height:84px;position:relative;border:0;background:none;padding:0;cursor:pointer;color:#fff;font:700 15px Manrope,system-ui}
+.gp canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gp span{position:relative;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.25)}
+.tabs{flex:none;margin:8px 16px 18px;height:64px;border-radius:32px;background:rgba(20,15,34,.82);border:1px solid var(--edge);display:flex;position:relative;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.tabs .sel{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/4);border-radius:26px;background:rgba(217,204,247,.14);border:1px solid rgba(217,204,247,.22);transition:left .45s cubic-bezier(.3,1.35,.45,1),transform .3s cubic-bezier(.3,1.6,.5,1),background .2s}
+.tabs .sel.held{transform:scale(1.08,1.14);background:rgba(217,204,247,.24)}
 .tabs button{flex:1;border:0;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;position:relative;font:600 11px Manrope,system-ui}
 .tabs button.on{color:var(--ink)}
 .cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px;margin-top:22px}
 .cat > div{border-radius:22px;padding:18px;border:1px solid var(--edge);background:rgba(255,255,255,.03)}
 .cat .in{background:linear-gradient(160deg,rgba(122,69,255,.2),rgba(122,69,255,.03));border-color:rgba(185,163,227,.3)}
-.cat .nw{border-color:rgba(217,204,247,.4)}
 .cat p{font-size:15px;margin:0}
 .st{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;margin-bottom:8px;background:rgba(255,255,255,.08);color:var(--muted)}
-.cat .in .st{background:rgba(217,204,247,.16);color:var(--grainBtn)}
+.cat .in .st{background:rgba(217,204,247,.16);color:var(--pale)}
 .refs{columns:2 300px;gap:28px;padding-left:18px;margin-top:14px}
 .refs li{break-inside:avoid;margin-bottom:10px}
 footer{padding:24px max(5vw,16px) 40px;color:var(--muted);font-size:14px}
@@ -180,13 +183,23 @@ footer{padding:24px max(5vw,16px) 40px;color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="gooF"><feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"/></filter></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="gooF" x="-20%" y="-40%" width="140%" height="180%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/>
+    <feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" result="g"/>
+    <feMorphology in="g" operator="erode" radius="1" result="e"/>
+    <feComposite in="g" in2="e" operator="out" result="edge"/>
+    <feColorMatrix in="g" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .08 0" result="fill"/>
+    <feColorMatrix in="edge" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .1 0" result="ring"/>
+    <feMerge><feMergeNode in="fill"/><feMergeNode in="ring"/></feMerge>
+  </filter>
+</svg>
 
 <header class="band hero">
   <canvas id="aurora" aria-hidden="true"></canvas>
   <div class="wrap">
-    <h1>La gestuelle d'iOS, avec les boutons de Nébula</h1>
-    <p class="lead">Les boutons gardent leur style (lilas à grain, fumé, menus sombres) ; seul leur comportement change : ils suivent un peu le doigt, et les menus se choisissent en un seul geste.</p>
+    <h1>Des boutons qui se transforment, dans la vraie conversation</h1>
+    <p class="lead">Les dégradés, les boutons et l'envoi de photo d'avant, avec les nouveaux gestes : menus qu'on étire, goutte d'appel, profil qui sort de l'avatar, barre qui grandit, date qui colle.</p>
   </div>
 </header>
 
@@ -197,39 +210,52 @@ footer{padding:24px max(5vw,16px) 40px;color:var(--muted);font-size:14px}
       <div class="top" id="top">
         <button class="rb liq" aria-label="Retour" data-ico="back"></button>
         <div class="who" id="who" tabindex="0" role="button" aria-label="Voir le profil"><div class="av" id="av"></div><div><b>Ma princesse 💜</b><small>en ligne</small></div></div>
-        <div class="goo" id="goo">
+        <div class="goo" id="goo" tabindex="0" role="button" aria-label="Appeler">
           <div class="blobs"><div class="blob b1"></div><div class="blob b2"></div></div>
-          <div class="ico v" data-act="video" role="button" aria-label="Appel vidéo"></div>
-          <div class="ico p" data-act="voice" role="button" aria-label="Appel vocal" tabindex="0"></div>
+          <div class="ico v" data-act="video"></div>
+          <div class="ico p" data-act="voice"></div>
         </div>
         <button class="rb" id="dotsBtn" aria-label="Menu" data-ico="dots"></button>
       </div>
       <div class="list" id="list">
+        <div class="day">Hier</div>
+        <div class="b out">Tu finis à quelle heure demain ?</div>
+        <div class="b in">17 h normalement, pourquoi ?</div>
+        <div class="b out">Surprise 😏</div>
+        <div class="b in">Tu as vu la bande-annonce ?</div>
+        <div class="b out">Oui !! On y va demain ?</div>
+        <div class="b in">Carrément, la séance de 20 h 30</div>
+        <div class="b out">Je prends les places 🎟️</div>
+        <div class="b in">Bonne nuit mon cœur 🌙</div>
+        <div class="b out">Bonne nuit 💜</div>
         <div class="day">Aujourd'hui</div>
         <div class="b in">Tu rentres à quelle heure ce soir ?</div>
         <div class="b out">Vers 20 h, je passe prendre à manger 🍜</div>
         <div class="b in">Parfait, je lance le film en attendant</div>
-        <div class="b in">Maintiens ce message, glisse, lâche 👆</div>
+        <div class="b in">Maintiens ce message 👆</div>
       </div>
+      <div class="stick" id="stick"></div>
       <div class="bar" id="bar">
         <button class="rb" id="plusBtn" aria-label="Joindre" data-ico="plus"></button>
-        <div class="field" id="field" contenteditable="true" role="textbox" aria-label="Message" data-ph="Message">Le film commence sans moi 😤</div>
+        <div class="field" id="field"><div class="fin" id="fin" contenteditable="true" role="textbox" aria-label="Message" data-ph="Message">Le film commence 😤</div></div>
         <button class="send" id="sendBtn" aria-label="Envoyer, maintenir pour programmer"><svg class="ring" viewBox="0 0 56 56"><circle cx="28" cy="28" r="26"/></svg></button>
       </div>
       <div class="scrim" id="scrim"></div>
     </div>
     <div class="col">
-      <h2>À essayer</h2>
+      <h2>À essayer dans la conversation</h2>
       <ul class="try">
-        <li><b>Menus en un geste</b> : appuie sur ⋮ ou +, glisse jusqu'au choix, lâche. Un simple appui l'ouvre aussi. Tire au-delà du menu : il s'étire un peu vers ton doigt.</li>
-        <li><b>Appel</b> : la goutte se sépare en deux, vocal et vidéo. Glisse sur l'un et lâche, ou touche à côté pour la refermer.</li>
+        <li><b>⋮ et +</b> : le bouton rond grandit et devient le menu. Un appui suffit. Tire le menu depuis n'importe où : il s'étire vers ton doigt et revient en rebondissant. Pas de survol : on touche une option pour la choisir.</li>
+        <li><b>Appel</b> : la goutte, du même verre que Retour et ⋮, se sépare en deux, vocal et vidéo.</li>
         <li><b>Avatar ou nom</b> : le profil sort de l'avatar. Tire-le vers le bas, il y retourne.</li>
-        <li><b>Envoyer</b> : la barre devient la bulle, qui monte dans la conversation ; la barre revient. Ensuite, les trois points de saisie deviennent sa réponse.</li>
-        <li><b>Maintenir Envoyer</b> : l'anneau lilas se remplit, le bouton devient « Programmer » ; glisse sur une heure et lâche.</li>
-        <li><b>+ puis Galerie</b> : la photo floue se dévoile au vrai pourcentage avec l'anneau lilas de l'app.</li>
-        <li><b>Maintenir un message</b> : réactions et actions sortent du message ; glisse sur l'une et lâche.</li>
-        <li><b>Maintenir et glisser un bouton</b> : il suit un peu le doigt et revient.</li>
+        <li><b>Envoyer</b> : la barre devient la bulle en dégradé, monte dans la conversation, puis la barre revient. Les trois points deviennent sa réponse.</li>
+        <li><b>Long message</b> : la barre grandit en douceur, le + se replie en petite flèche. Touche la flèche pour le retrouver.</li>
+        <li><b>Fais défiler vers le haut</b> : la date colle en haut et se réduit en pastille.</li>
+        <li><b>Maintenir Envoyer</b> : l'anneau se remplit et le bouton devient « Programmer ».</li>
+        <li><b>+ puis Galerie</b> : la photo s'envoie avec la lueur liquide au vrai pourcentage.</li>
+        <li><b>Maintenir un message</b> : il se soulève, réactions et actions sortent ; tire-les, elles s'étirent aussi.</li>
       </ul>
+      <button class="demo" id="typeDemo">Taper un long message</button>
       <p class="muted" style="font-size:14px">Prénoms, messages et photos : exemples.</p>
     </div>
   </div>
@@ -238,11 +264,12 @@ footer{padding:24px max(5vw,16px) 40px;color:var(--muted);font-size:14px}
 <section class="band" style="padding-top:0">
   <div class="wrap duo">
     <div class="col">
-      <h2>L'accueil</h2>
+      <h2>L'accueil, en dégradés vivants</h2>
       <ul class="try">
-        <li><b>Boutons</b> : Grain lilas et Fumé, ceux de l'app ; même gestuelle.</li>
-        <li><b>Appel en cours</b> : les bords de la carte coulent doucement.</li>
-        <li><b>Barre d'onglets</b> : maintiens l'onglet actif, la bulle gonfle un peu et suit ton doigt.</li>
+        <li><b>Appel en cours</b> : seuls les bords coulent et ondulent.</li>
+        <li><b>Notre album</b> : le dégradé liquide plein, grain par-dessus.</li>
+        <li><b>Boutons lumineux</b> : liquide dedans, halo autour ; maintiens et glisse-les, ils suivent un peu le doigt.</li>
+        <li><b>Barre d'onglets</b> : maintiens l'onglet actif, la bulle gonfle et suit ton doigt d'un onglet à l'autre.</li>
       </ul>
     </div>
     <div class="phone" id="homeP">
@@ -252,8 +279,8 @@ footer{padding:24px max(5vw,16px) 40px;color:var(--muted);font-size:14px}
         <div class="card call"><canvas id="cCall" aria-hidden="true"></canvas><div class="ct"><small>Appel en cours</small><b>Ma princesse 💜</b><small>12:04</small></div></div>
         <div class="card album"><canvas id="cAlbum" aria-hidden="true"></canvas><div class="ct"><b>Notre album</b><small>148 photos · 3 nouvelles</small></div></div>
         <div class="gps">
-          <button class="gb grain liq" data-ico="msg">Lui écrire</button>
-          <button class="gb smoke liq" data-ico="pin">Lui faire signe</button>
+          <button class="gp liq" data-k="0"><canvas aria-hidden="true"></canvas><span>Lui écrire</span></button>
+          <button class="gp liq" data-k="2"><canvas aria-hidden="true"></canvas><span>Lui faire signe</span></button>
         </div>
       </div>
       <div class="tabs" id="tabs"><div class="sel" id="sel"></div>
@@ -266,15 +293,16 @@ footer{padding:24px max(5vw,16px) 40px;color:var(--muted);font-size:14px}
 <section class="band" style="background:#0d0a16">
   <div class="wrap">
     <h2>Interactions pour Nébula</h2>
-    <p class="muted">Violet : dans la planche. Bordé : nouvelles idées.</p>
+    <p class="muted">Les violettes sont dans la planche. Les autres sont des idées dans le même esprit.</p>
     <div class="cat" id="cat"></div>
     <h2 style="margin-top:40px">Références</h2>
     <ul class="refs">
-      <li><a href="https://www.macstories.net/stories/ios-and-ipados-26-the-macstories-review/3">MacStories, iOS 26</a> : les boutons deviennent le menu lui-même.</li>
-      <li><a href="https://developer.apple.com/videos/play/wwdc2025/323/?time=71">Apple WWDC25</a> : feuilles qui sortent du bouton qui les ouvre.</li>
+      <li><a href="https://www.macstories.net/stories/ios-and-ipados-26-the-macstories-review/3">MacStories, iOS 26</a> : les boutons de barre d'outils deviennent le menu lui-même.</li>
+      <li><a href="https://developer.apple.com/videos/play/wwdc2025/323/?time=71">Apple WWDC25</a> : feuilles qui sortent du bouton, contrôles qui réagissent au geste.</li>
       <li><a href="https://github.com/conorluddy/LiquidGlassReference">LiquidGlassReference</a> : réaction à l'appui et au glisser, éléments proches qui fusionnent.</li>
-      <li><a href="https://www.macstories.net/stories/ios-and-ipados-26-the-macstories-review/6">MacStories, iOS 26</a> : la bulle de sélection de la barre d'onglets.</li>
+      <li><a href="https://www.macstories.net/stories/ios-and-ipados-26-the-macstories-review/6">MacStories, iOS 26</a> : la sélection de la barre d'onglets qu'on maintient.</li>
       <li><a href="https://talkjs.com/docs/Features/Conversations/Typing_Indicator/">TalkJS, indicateur de saisie</a> : les trois points dans une bulle.</li>
+      <li><a href="https://shaders.paper.design/grain-gradient">Paper Shaders, Grain Gradient</a> : les dégradés à grain qui coulent.</li>
     </ul>
   </div>
 </section>
@@ -284,6 +312,7 @@ footer{padding:24px max(5vw,16px) 40px;color:var(--muted);font-size:14px}
 {
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (i) => document.getElementById(i);
+
 const IC = {
   back: ['', '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>'],
   phone: ['', '<path d="M13.8 16.6a1 1 0 0 0 1.2-.3l.4-.5A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.5.4a1 1 0 0 0-.3 1.2 14 14 0 0 0 6.4 6.4"/>'],
@@ -311,19 +340,22 @@ const IC = {
   copy: ['<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>', '<rect width="14" height="14" x="8" y="8" rx="2"/>'],
   pinmsg: ['<path d="M12 17v5"/>', '<path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>'],
   lock: ['<rect width="18" height="11" x="3" y="11" rx="2"/>', '<path d="M7 11V7a5 5 0 0 1 10 0v4"/>'],
+  chev: ['', '<path d="m9 18 6-6-6-6"/>'],
 };
-const icon = (n) => `<svg class="i a-${n}" viewBox="0 0 24 24" aria-hidden="true">${IC[n][0]}<g>${IC[n][1]}</g></svg>`;
+const icon = (n, cls = '') => `<svg class="i a-${n} ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n][0]}<g>${IC[n][1]}</g></svg>`;
 document.querySelectorAll('[data-ico]').forEach((b) => b.insertAdjacentHTML('afterbegin', icon(b.dataset.ico)));
 $('sendBtn').insertAdjacentHTML('beforeend', icon('send'));
+$('plusBtn').insertAdjacentHTML('beforeend', icon('chev', 'chev'));
 document.querySelector('.goo .ico.p').innerHTML = icon('phone');
 document.querySelector('.goo .ico.v').innerHTML = icon('video');
 const play = (el) => { if (!el) return; el.classList.remove('play'); void el.getBoundingClientRect(); el.classList.add('play'); };
 
-// Dégradés liquides à grain : fond du haut et cartes (pas sur les boutons)
+// Dégradé liquide + grain (shaders), sans points
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const PAL = ['#1c0d45', '#5b2ad6', '#9c72ff', '#e07bf0', '#ffc2a0'];
+const PILLS = [['#2a0f78', '#6a35f5', '#8f5cff', '#b58cff', '#e3d6ff'], ['#3b2f7a', '#8b78e8', '#b9a3e3', '#d9ccf7', '#ffffff'], ['#5a1240', '#c2337a', '#ff6fa8', '#ff9db8', '#ffd2b0']];
 const FRAG = `precision highp float;
-uniform vec2 R;uniform float T,P,M,RAD;uniform vec3 C[5];
+uniform vec2 R;uniform float T,P,M,RAD,PAD;uniform vec3 C[5];
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float sm(vec2 p){float s=0.,a=.55;for(int i=0;i<3;i++){s+=a*n2(p);p=p*1.9+vec2(3.1,7.7);a*=.4;}return s/.86;}
@@ -333,48 +365,60 @@ vec3 flow(vec2 p,float t){vec2 q=vec2(sm(p+vec2(0.,t*.12)),sm(p+vec2(5.2,1.3)-t*
 float grain(vec2 f,float t){return h(f+fract(t*7.13)*vec2(91.7,37.3))-.5;}
 void main(){
  vec2 f=gl_FragCoord.xy;vec2 p=f-R*.5;float k=R.y/600.;
- if(M>2.5){vec2 u=f/R.y;float y=u.y+(sm(vec2(u.x*1.3,T*.07))-.5)*.9;vec3 g=flow(u*.9,T);
+ if(M>2.5&&M<3.5){vec2 u=f/R.y;float y=u.y+(sm(vec2(u.x*1.3,T*.07))-.5)*.9;vec3 g=flow(u*.9,T);
   float bd=exp(-pow((y-.62)*3.2,2.))+exp(-pow((y-.25)*4.,2.))*.6;vec3 col=mix(vec3(.03,.025,.05),g,clamp(bd,0.,1.))*(.35+.65*u.y);
   gl_FragColor=vec4(col+grain(f,T)*.15,1.);return;}
- vec2 b=R*.5;float d=box(p,b,RAD);float ins=1.-smoothstep(-1.,1.,d);float e=-d;vec3 g=flow(f/R.y*.95,T);float m=1.;
+ vec2 b=R*.5-PAD;
+ if(M>3.5){float d=box(p,b,b.y);float ins=1.-smoothstep(-1.,1.,d);vec3 g=flow(f/R.y*.45+vec2(T*.05,0.),T*1.4);
+  vec3 col=mix(g,mix(C[1],C[2],.5),.35);col=mix(col,vec3(1.),smoothstep(b.y*.1,b.y*.95,p.y)*.35);col+=(1.-smoothstep(0.,5.*k+2.,-d))*.4;col+=grain(f,T)*.12;
+  float og=exp(-max(d,0.)/(5.*k+3.))*(1.-ins)*.8*smoothstep(PAD,PAD*.4,d);gl_FragColor=vec4(col*ins+mix(C[2],C[3],.5)*og,ins+og);return;}
+ float d=box(p,b,RAD);float ins=1.-smoothstep(-1.,1.,d);float e=-d;vec3 g=flow(f/R.y*.95,T);float m=1.;
  if(M<.5){float w=(sm(f/(170.*k)+T*.3)-.5)*110.*k*(.6+P);float reach=mix(16.*k,max(b.x,b.y)*1.2,pow(P,1.4));m=clamp(1.-smoothstep(reach*.1,reach+w,e),0.,1.);}
  vec3 col=mix(vec3(.07,.062,.085),g*1.08,m)+grain(f,T)*.13;
  gl_FragColor=vec4(col*ins,ins);}`;
+const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const views = [];
 function view(canvas, o) {
   const gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
-  const v = { canvas, gl, p: 0, seen: true, rad: 22, seed: 0, ...o };
+  const v = { canvas, gl, p: 0, seen: true, pal: PAL, rad: 26, pad: 0, seed: 0, ...o };
   if (!gl) return v;
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
   const pr = gl.createProgram();
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  v.u = {}; for (const n of ['R', 'T', 'P', 'M', 'RAD', 'C']) v.u[n] = gl.getUniformLocation(pr, n);
+  v.u = {}; for (const n of ['R', 'T', 'P', 'M', 'RAD', 'PAD', 'C']) v.u[n] = gl.getUniformLocation(pr, n);
   new IntersectionObserver(([en]) => { v.seen = en.isIntersecting; }).observe(canvas);
   views.push(v);
   return v;
 }
 function draw(v, t) {
   const { canvas, gl, u } = v;
+  if (!gl) return;
   const dpr = Math.min(devicePixelRatio || 1, 2);
   const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
   if (!w || !h) return;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   gl.viewport(0, 0, w, h);
-  gl.uniform2f(u.R, w, h); gl.uniform1f(u.T, t + v.seed); gl.uniform1f(u.P, v.p); gl.uniform1f(u.M, v.mode); gl.uniform1f(u.RAD, v.rad * dpr);
-  gl.uniform3fv(u.C, new Float32Array(PAL.flatMap(hex)));
+  gl.uniform2f(u.R, w, h); gl.uniform1f(u.T, t + v.seed); gl.uniform1f(u.P, v.p); gl.uniform1f(u.M, v.mode);
+  gl.uniform1f(u.RAD, v.rad * dpr); gl.uniform1f(u.PAD, v.pad * dpr);
+  gl.uniform3fv(u.C, new Float32Array(v.pal.flatMap(hex)));
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 view($('aurora'), { mode: 3 });
-view($('cCall'), { mode: 0, p: 0.12, seed: 9 });
+view($('cCall'), { mode: 0, p: 0.14, seed: 9 });
 view($('cAlbum'), { mode: 2, seed: 20 });
+document.querySelectorAll('.gp').forEach((b) => view(b.querySelector('canvas'), { mode: 4, pad: 16, pal: PILLS[b.dataset.k], seed: +b.dataset.k * 7 }));
 let clock = 0, last = performance.now();
-const tick = (now) => { clock += Math.min(0.05, (now - last) / 1000); last = now; for (const v of views) if (v.seen) draw(v, still ? 3 : clock); requestAnimationFrame(tick); };
+const tick = (now) => {
+  clock += Math.min(0.05, (now - last) / 1000); last = now;
+  for (const v of views) if (v.seen) draw(v, still ? 3 : clock);
+  requestAnimationFrame(tick);
+};
 requestAnimationFrame(tick);
 
-// Gestuelle des boutons : appui 0,97 / opacité 0,85 (comme l'app), puis le bouton suit un peu le doigt
+// Boutons : appui doux, puis ils suivent un peu le doigt et reviennent
 const PRESS = 'scale(.97)';
 function follow(el, dx, dy) {
   const d = Math.hypot(dx, dy), pull = 1 - Math.exp(-d / 120);
@@ -398,124 +442,115 @@ function pressable(el, { tap, hold, holdMs = 600, onDown, onCancel } = {}) {
     if (Math.hypot(dx, dy) > 8 && !moved) { moved = true; clearTimeout(timer); if (onCancel) onCancel(); }
     if (moved) follow(el, dx, dy);
   });
-  const up = () => {
+  const up = (e) => {
     if (!down) return;
     down = false; clearTimeout(timer); release(el);
-    if (!moved && !held) { if (onCancel) onCancel(); if (tap) tap(); }
+    if (!moved && !held && e.type === 'pointerup') { if (onCancel) onCancel(); if (tap) tap(e); }
   };
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
-  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (tap) tap(); } });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (tap) tap(null); } });
 }
 document.querySelectorAll('.liq').forEach((el) => pressable(el, { tap: () => play(el.querySelector('svg.i')) }));
 
-// Menus : le bouton devient le menu ; appuyer, glisser, lâcher = un seul geste
+// Menus étirables : on les tire depuis n'importe où, ils s'étirent vers le doigt et reviennent.
+// Pas de survol : une option se choisit en la touchant.
+function stretchy(el, pick) {
+  let x0 = 0, y0 = 0, on = false, drag = false, pressed = null;
+  el.addEventListener('pointerdown', (e) => {
+    on = true; drag = false; x0 = e.clientX; y0 = e.clientY;
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
+    pressed = e.target.closest('[data-act]');
+    if (pressed) pressed.classList.add('press');
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!on) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (!drag && Math.hypot(dx, dy) > 6) { drag = true; el.classList.add('drag'); if (pressed) pressed.classList.remove('press'); }
+    if (!drag) return;
+    const rub = (o) => Math.sign(o) * 18 * (1 - Math.exp(-Math.abs(o) / 110));
+    const tx = rub(dx), ty = rub(dy);
+    el.style.transform = `translate(${tx}px,${ty}px) scale(${1 + Math.abs(tx) / 200 - Math.abs(ty) / 600},${1 + Math.abs(ty) / 200 - Math.abs(tx) / 600})`;
+  });
+  const up = (e) => {
+    if (!on) return;
+    on = false; el.classList.remove('drag'); el.style.transform = '';
+    const it = pressed; pressed = null;
+    if (it) setTimeout(() => it.classList.remove('press'), 140);
+    if (drag || !it || e.type !== 'pointerup') return;
+    const r = it.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) pick(it);
+  };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('keydown', (e) => { const it = e.target.closest('[data-act]'); if (it && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(it); } });
+}
+
+// Le bouton devient le menu
 const chatP = $('chat'), scrim = $('scrim');
 const W = () => chatP.clientWidth;
 function rel(el) { const a = el.getBoundingClientRect(), b = chatP.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height }; }
-let menu = null, gesture = null;
-function openMorph(btn, html, w, h, place, e) {
+let menu = null;
+function openMorph(btn, html, w, h, place) {
   if (menu) { closeMorph(); return; }
   const r = rel(btn);
   const m = document.createElement('div');
   m.className = 'morph';
-  Object.assign(m.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, borderRadius: `${r.h / 2}px` });
-  m.innerHTML = `<div class="in" style="width:${w}px">${html}</div>`;
+  Object.assign(m.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, borderRadius: `${Math.min(r.h / 2, 22)}px` });
+  m.innerHTML = `<div style="width:${w}px">${html}</div>`;
   chatP.appendChild(m);
   btn.classList.add('hid');
   scrim.classList.add('on');
   const t = place(r);
   void m.getBoundingClientRect();
-  Object.assign(m.style, { left: `${t.x}px`, top: `${t.y}px`, width: `${w}px`, height: `${h}px`, borderRadius: '22px' });
+  Object.assign(m.style, { left: `${t.x}px`, top: `${t.y}px`, width: `${w}px`, height: `${h}px`, borderRadius: '24px' });
   m.classList.add('on');
-  [...m.querySelectorAll('.it,.tile')].forEach((it, i) => { it.style.animationDelay = `${90 + i * 30}ms`; setTimeout(() => play(it.querySelector('svg.i')), 180 + i * 35); });
+  [...m.querySelectorAll('.it,.tile')].forEach((it, i) => { it.tabIndex = 0; it.style.animationDelay = `${120 + i * 35}ms`; setTimeout(() => play(it.querySelector('svg.i')), 220 + i * 40); });
   menu = { m, btn, r, extra: null };
-  m.addEventListener('click', (ev) => { const it = ev.target.closest('[data-act]'); if (it) choose(it); });
-  if (e) gesture = { x0: e.clientX, y0: e.clientY, moved: false };
+  stretchy(m, choose);
 }
 function closeMorph() {
   if (!menu) return;
-  const { m, btn, r, extra } = menu; menu = null; gesture = null;
+  const { m, btn, r, extra } = menu; menu = null;
   m.classList.add('closing'); m.classList.remove('on');
   m.style.transform = '';
-  m.firstChild.style.transition = 'opacity .1s'; m.firstChild.style.opacity = 0;
-  Object.assign(m.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, borderRadius: `${r.h / 2}px` });
-  setTimeout(() => { m.remove(); btn.classList.remove('hid', 'lift'); }, 280);
+  m.firstChild.style.transition = 'opacity .12s'; m.firstChild.style.opacity = 0;
+  Object.assign(m.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, borderRadius: `${Math.min(r.h / 2, 22)}px` });
+  setTimeout(() => { m.remove(); btn.classList.remove('hid'); }, 320);
   if (extra) extra();
   scrim.classList.remove('on');
 }
 function choose(it) {
   const a = it.dataset.act;
-  it.classList.add('hot');
-  setTimeout(() => { closeMorph(); if (actions[a]) actions[a](it); }, 90);
+  play(it.querySelector('svg.i'));
+  setTimeout(() => { closeMorph(); if (actions[a]) actions[a](it); }, 110);
 }
-// Pendant le geste : surligner sous le doigt, et le menu s'étire un peu vers le doigt s'il sort du menu
-const hits = '.morph [data-act], .reacts [data-act], .goo .ico';
-window.addEventListener('pointermove', (e) => {
-  if (!gesture) return;
-  if (Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) > 10) gesture.moved = true;
-  const el = document.elementFromPoint(e.clientX, e.clientY);
-  const hot = el && el.closest(hits);
-  document.querySelectorAll('.hot').forEach((x) => { if (x !== hot) x.classList.remove('hot'); });
-  if (hot && !hot.classList.contains('hot')) { hot.classList.add('hot'); play(hot.querySelector('svg.i')); }
-  if (menu) {
-    const r = menu.m.getBoundingClientRect();
-    const ox = e.clientX < r.left ? e.clientX - r.left : e.clientX > r.right ? e.clientX - r.right : 0;
-    const oy = e.clientY < r.top ? e.clientY - r.top : e.clientY > r.bottom ? e.clientY - r.bottom : 0;
-    const rub = (o) => Math.sign(o) * 10 * (1 - Math.exp(-Math.abs(o) / 70));
-    menu.m.classList.add('drag');
-    menu.m.style.transform = `translate(${rub(ox)}px,${rub(oy)}px) scale(${1 + Math.abs(rub(ox)) / 400},${1 + Math.abs(rub(oy)) / 400})`;
-  }
-});
-window.addEventListener('pointerup', (e) => {
-  if (!gesture) return;
-  const g = gesture; gesture = null;
-  if (menu) { menu.m.classList.remove('drag'); menu.m.style.transform = ''; }
-  const el = document.elementFromPoint(e.clientX, e.clientY);
-  const hot = el && el.closest(hits);
-  if (hot && g.moved) { delete goo.dataset.fresh; hot.click(); return; }
-  if (g.moved && g.onEmpty) g.onEmpty();
-  else if (g.moved && menu) closeMorph();
-});
 const item = (ic, label, act, cls = '', val = '') => `<div class="it ${cls}" data-act="${act}">${icon(ic)}<span>${label}</span>${val ? `<small>${val}</small>` : ''}</div>`;
 const tile = (ic, label, act, cls = '') => `<div class="tile ${cls}" data-act="${act}"><span>${icon(ic)}</span>${label}</div>`;
-function trigger(btn, open) {
-  btn.addEventListener('pointerdown', (e) => {
-    btn.style.transition = 'transform .12s'; btn.style.transform = PRESS;
-    setTimeout(() => { btn.style.transform = ''; }, 120);
-    open(e);
-  });
-  btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(null); } });
-}
-trigger($('dotsBtn'), (e) => openMorph($('dotsBtn'), item('user', 'Voir le profil', 'profile') + item('search', 'Rechercher', 'toast') + item('timer', 'Éphémères', 'toast', '', 'Non') + item('bell', 'Notifications', 'toast', '', 'Toutes') + item('images', 'Médias', 'toast') + '<div class="sep"></div>' + item('trash', 'Vider la conversation', 'toast', 'red'), 240, 6 * 46 + 23, (r) => ({ x: r.x + r.w - 240, y: r.y }), e));
-trigger($('plusBtn'), (e) => openMorph($('plusBtn'), `<div class="grid">${tile('images', 'Galerie', 'photo', 'prime')}${tile('camera', 'Appareil', 'toast')}${tile('file', 'Fichier', 'toast')}${tile('pin', 'Position', 'toast')}${tile('eye', 'Vue unique', 'toast')}${tile('sticker', 'Stickers', 'toast')}</div>`, W() - 24, 206, (r) => ({ x: 12, y: r.y - 216 }), e));
+pressable($('dotsBtn'), { tap: () => openMorph($('dotsBtn'), item('user', 'Voir le profil', 'profile') + item('search', 'Rechercher', 'toast') + item('timer', 'Éphémères', 'toast', '', 'Non') + item('bell', 'Notifications', 'toast', '', 'Toutes') + item('images', 'Médias', 'toast') + '<div class="sep"></div>' + item('trash', 'Vider la conversation', 'toast', 'red'), 250, 6 * 48 + 11, (r) => ({ x: r.x + r.w - 250, y: r.y })) });
 
 function toast(text) {
   const t = document.createElement('div');
   t.className = 'toast'; t.textContent = text;
   chatP.appendChild(t);
-  t.animate([{ opacity: 0, transform: 'translate(-50%,-10px) scale(.9)' }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 260, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+  t.animate([{ opacity: 0, transform: 'translate(-50%,10px) scale(.9)' }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 260, easing: 'cubic-bezier(.3,1.4,.5,1)' });
   setTimeout(() => { t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).onfinish = () => t.remove(); }, 1400);
 }
 
-// Appel + vidéo : une seule goutte qui se sépare en deux
-const top = $('top'), goo = $('goo');
-const splitOpen = () => top.classList.contains('split');
-function split(on) { top.classList.toggle('split', on); scrim.classList.toggle('on', on); if (on) { setTimeout(() => goo.querySelectorAll('svg.i').forEach(play), 150); } }
-goo.addEventListener('pointerdown', (e) => {
-  const ico = e.target.closest('.ico');
-  if (splitOpen()) return;
-  split(true);
-  goo.dataset.fresh = '1';
-  gesture = { x0: e.clientX, y0: e.clientY, moved: false, onEmpty: () => split(false) };
-  e.preventDefault();
+// Appel + vidéo : une seule goutte, du même verre que Retour et ⋮, qui se sépare en deux
+const topBar = $('top'), goo = $('goo');
+const splitOpen = () => topBar.classList.contains('split');
+function split(on) { topBar.classList.toggle('split', on); scrim.classList.toggle('on', on); if (on) setTimeout(() => goo.querySelectorAll('svg.i').forEach(play), 150); }
+pressable(goo, {
+  tap: (e) => {
+    if (!splitOpen()) { split(true); return; }
+    const el = e && document.elementFromPoint(e.clientX, e.clientY);
+    const ic = el && el.closest('.goo .ico');
+    if (!ic) { split(false); return; }
+    play(ic.querySelector('svg.i'));
+    setTimeout(() => { split(false); toast(ic.dataset.act === 'video' ? 'Appel vidéo…' : 'Appel vocal…'); }, 150);
+  },
 });
-goo.querySelectorAll('.ico').forEach((ic) => ic.addEventListener('click', () => {
-  if (!splitOpen()) return;
-  if (goo.dataset.fresh) { delete goo.dataset.fresh; return; }
-  ic.classList.add('hot');
-  setTimeout(() => { ic.classList.remove('hot'); split(false); toast(ic.dataset.act === 'video' ? 'Appel vidéo…' : 'Appel vocal…'); }, 120);
-}));
 
 // Le profil sort de l'avatar
 let sheet = null;
@@ -537,13 +572,11 @@ function openProfile() {
   void s.getBoundingClientRect();
   const top0 = 64;
   Object.assign(s.style, { left: '0px', top: `${top0}px`, width: `${W()}px`, height: `${H - top0}px`, borderRadius: '28px 28px 0 0' });
-  const big = s.querySelector('.bigav');
-  Object.assign(big.style, { left: `${W() / 2 - 48}px`, top: '34px', width: '96px', height: '96px' });
+  Object.assign(s.querySelector('.bigav').style, { left: `${W() / 2 - 48}px`, top: '34px', width: '96px', height: '96px' });
   s.classList.add('on');
   setTimeout(() => s.querySelectorAll('svg.i').forEach(play), 380);
   sheet = { s, a };
   s.querySelectorAll('.acts .rb').forEach((b) => pressable(b, { tap: () => play(b.querySelector('svg.i')) }));
-  // tirer vers le bas pour le renvoyer dans l'avatar
   let y0 = null, dy = 0;
   s.addEventListener('pointerdown', (e) => { if (e.target.closest('.rb')) return; y0 = e.clientY; dy = 0; s.style.transition = 'none'; try { s.setPointerCapture(e.pointerId); } catch (err) { /* rien */ } });
   s.addEventListener('pointermove', (e) => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); s.style.transform = `translateY(${dy * 0.8}px) scale(${1 - Math.min(dy, 300) / 3000})`; });
@@ -562,21 +595,50 @@ function closeProfile() {
 $('who').addEventListener('click', openProfile);
 $('who').addEventListener('keydown', (e) => { if (e.key === 'Enter') openProfile(); });
 
+// Barre de saisie qui grandit ; le + se replie en flèche
+const list = $('list'), bar = $('bar'), field = $('field'), fin = $('fin'), sendBtn = $('sendBtn'), plusBtn = $('plusBtn');
+let unfolded = false;
+function fit() {
+  fin.style.height = 'auto';
+  const h = Math.min(fin.scrollHeight, 136);
+  fin.style.height = '';
+  field.style.height = `${h + 2}px`;
+  const text = fin.textContent.trim();
+  bar.classList.toggle('long', !unfolded && (h > 48 || text.length > 34));
+  if (!text) unfolded = false;
+}
+fin.addEventListener('input', () => { unfolded = false; fit(); });
+fin.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); } });
+pressable(plusBtn, {
+  tap: () => {
+    if (bar.classList.contains('long')) { unfolded = true; bar.classList.remove('long'); play(plusBtn.querySelector('.a-plus')); return; }
+    openMorph(plusBtn, `<div class="grid">${tile('images', 'Galerie', 'photo', 'prime')}${tile('camera', 'Appareil', 'toast')}${tile('file', 'Fichier', 'toast')}${tile('pin', 'Position', 'toast')}${tile('eye', 'Vue unique', 'toast')}${tile('sticker', 'Stickers', 'toast')}</div>`, W() - 24, 204, (r) => ({ x: 12, y: r.y - 214 }));
+  },
+});
+const LONG = 'Ok mais du coup on se retrouve devant le ciné à 20 h 30, et tu prends les places en ligne ? Sinon on rate encore le début comme la dernière fois 😅';
+let typing = 0;
+$('typeDemo').addEventListener('click', () => {
+  clearInterval(typing);
+  chatP.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  fin.textContent = ''; unfolded = false; fit();
+  const chars = [...LONG]; let i = 0;
+  typing = setInterval(() => { fin.textContent += chars[i++]; fit(); fin.scrollTop = fin.scrollHeight; if (i >= chars.length) clearInterval(typing); }, still ? 1 : 32);
+});
+
 // Envoi : la barre devient la bulle
-const list = $('list'), bar = $('bar'), field = $('field'), sendBtn = $('sendBtn');
 const ringC = sendBtn.querySelector('.ring circle');
 let sending = false;
 const actions = {
-  toast: (it) => toast(`${(it.querySelector('span') || it).textContent.trim()}…`),
+  toast: (it) => toast(`${(it.querySelector('span') ? it.querySelector('span').textContent : it.textContent).trim()}…`),
   profile: () => setTimeout(openProfile, 200),
   photo: () => sendPhoto(),
-  later: (it) => sendText(`⏰ Programmé : ${it.textContent.trim()}`),
-  reply: () => toast('Répondre'), copy: () => toast('Copié'), pinmsg: () => toast('Épinglé'), del: () => toast('Supprimé'),
+  later: (it) => sendText(`⏰ Programmé : ${it.querySelector('span').textContent}`),
+  reply: () => toast('Répondre…'), copy: () => toast('Copié'), pinmsg: () => toast('Épinglé'), del: () => toast('Supprimé'),
 };
 function sendText(override) {
-  const text = override || field.textContent.trim();
+  const text = override || fin.innerText.trim();
   if (!text || sending) return;
-  sending = true;
+  sending = true; clearInterval(typing);
   const from = rel(field);
   const b = document.createElement('div');
   b.className = 'b out'; b.textContent = text; b.style.visibility = 'hidden';
@@ -586,20 +648,21 @@ function sendText(override) {
   const g = document.createElement('div');
   g.className = 'ghost'; g.textContent = text;
   chatP.appendChild(g);
-  if (!override) field.textContent = '';
   bar.classList.add('away');
-  g.animate([
-    { left: `${from.x}px`, top: `${from.y}px`, width: `${from.w}px`, height: `${from.h}px`, borderRadius: '23px', padding: '0 16px', backgroundColor: '#161618', color: '#f1ecff' },
-    { left: `${to.x - 6}px`, top: `${from.y - 16}px`, width: `${to.w + 6}px`, height: `${to.h}px`, borderRadius: '22px', padding: '9px 14px', backgroundColor: '#d9ccf7', color: '#140b26', offset: 0.3 },
-    { left: `${to.x}px`, top: `${to.y - 6}px`, width: `${to.w}px`, height: `${to.h}px`, borderRadius: '20px 20px 6px 20px', padding: '9px 14px', backgroundColor: '#ece6f6', color: '#141216', offset: 0.82 },
-    { left: `${to.x}px`, top: `${to.y}px`, width: `${to.w}px`, height: `${to.h}px`, borderRadius: '20px 20px 6px 20px', padding: '9px 14px', backgroundColor: '#f2f2f0', color: '#141216' },
-  ], { duration: still ? 1 : 600, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = () => {
+  if (!override) { fin.textContent = ''; setTimeout(fit, 200); }
+  const frames = [
+    { left: `${from.x}px`, top: `${from.y}px`, width: `${from.w}px`, height: `${from.h}px`, borderRadius: '24px', padding: '0 16px', opacity: 0.85 },
+    { left: `${to.x - 8}px`, top: `${Math.min(from.y, to.y + 60) - 18}px`, width: `${to.w + 8}px`, height: `${to.h}px`, borderRadius: '22px', padding: '9px 14px', opacity: 1, offset: 0.3 },
+    { left: `${to.x}px`, top: `${to.y - 8}px`, width: `${to.w}px`, height: `${to.h}px`, borderRadius: '20px 20px 6px 20px', padding: '9px 14px', opacity: 1, offset: 0.82 },
+    { left: `${to.x}px`, top: `${to.y}px`, width: `${to.w}px`, height: `${to.h}px`, borderRadius: '20px 20px 6px 20px', padding: '9px 14px', opacity: 1 },
+  ];
+  const anim = g.animate(frames, { duration: still ? 1 : 640, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+  anim.onfinish = () => {
     b.style.visibility = ''; g.remove();
-    b.animate([{ transform: 'scale(1.04)' }, { transform: 'scale(1)' }], { duration: 280, easing: 'cubic-bezier(.3,1.5,.5,1)' });
-    setTimeout(() => { bar.classList.remove('away'); sending = false; }, 70);
+    b.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+    setTimeout(() => { bar.classList.remove('away'); sending = false; }, 80);
     if (!override) setTimeout(reply, 700);
   };
-  g.style.backgroundImage = 'var(--grain)'; g.style.backgroundBlendMode = 'soft-light';
 }
 // Les trois points de saisie deviennent la réponse
 const REPLIES = ['Mdrr dépêche-toi alors', 'Je t\'attends pas 😌', 'Ok je mets pause, reviens vite 💜'];
@@ -620,41 +683,40 @@ function reply() {
   }, 1500);
 }
 pressable(sendBtn, {
-  tap: () => { if (!field.textContent.trim()) field.textContent = 'Encore un message 💌'; play(sendBtn.querySelector('svg.i')); sendText(); },
-  hold: (e) => {
+  tap: () => { if (!fin.textContent.trim()) fin.textContent = 'Encore un message 💌'; play(sendBtn.querySelector('svg.a-send')); sendText(); },
+  hold: () => {
     ringC.style.transition = 'stroke-dashoffset .15s'; ringC.style.strokeDashoffset = 163;
-    openMorph(sendBtn, item('clock', 'Dans 1 heure', 'later') + item('clock', 'Ce soir, 21 h', 'later') + item('clock', 'Demain, 8 h', 'later'), 210, 3 * 46 + 12, (r) => ({ x: r.x + r.w - 210, y: r.y + r.h - 150 }), e);
+    openMorph(sendBtn, item('clock', 'Dans 1 heure', 'later') + item('clock', 'Ce soir, 21 h', 'later') + item('clock', 'Demain, 8 h', 'later'), 210, 154, (r) => ({ x: r.x + r.w - 210, y: r.y + r.h - 154 }));
   },
-  holdMs: 600,
-  onDown: () => { ringC.style.transition = 'stroke-dashoffset .6s linear'; ringC.style.strokeDashoffset = 0; },
+  holdMs: 650,
+  onDown: () => { ringC.style.transition = 'stroke-dashoffset .65s linear'; ringC.style.strokeDashoffset = 0; },
   onCancel: () => { ringC.style.transition = 'stroke-dashoffset .2s'; ringC.style.strokeDashoffset = 163; },
 });
-field.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendText(); } });
 
-// Photo : floue, elle se dévoile au vrai pourcentage, anneau lilas de l'app
+// Photo : lueur liquide au vrai pourcentage
 function sendPhoto() {
   const ph = document.createElement('div');
   ph.className = 'photo';
-  ph.innerHTML = '<div class="pic"></div><div class="sharp"></div><div class="veil"></div><div class="ring"><svg viewBox="0 0 60 60"><circle class="t" cx="30" cy="30" r="26"/><circle class="p" cx="30" cy="30" r="26"/></svg><b>0 %</b></div>';
+  ph.innerHTML = '<canvas aria-hidden="true"></canvas><div class="pic"></div><div class="pct">0 %</div>';
   list.appendChild(ph);
   list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
-  ph.animate([{ opacity: 0, transform: 'scale(.85) translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.3,1.3,.5,1)' });
-  const pc = ph.querySelector('.ring .p'), lab = ph.querySelector('.ring b'), veil = ph.querySelector('.veil');
+  ph.animate([{ opacity: 0, transform: 'scale(.6) translateY(40px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+  const v = view(ph.querySelector('canvas'), { mode: 0, rad: 20, seed: Math.random() * 40 });
   let target = 0, shown = 0;
   const step = () => { target = Math.min(1, target + 0.05 + Math.random() * 0.1); if (target < 1) setTimeout(step, 250 + Math.random() * 450); };
   setTimeout(step, 400);
+  const pct = ph.querySelector('.pct');
   const go = () => {
-    shown += (target - shown) * 0.1;
+    shown += (target - shown) * 0.08;
     if (target >= 1 && 1 - shown < 0.004) shown = 1;
-    pc.style.strokeDashoffset = 163 * (1 - shown); lab.textContent = `${Math.round(shown * 100)} %`;
-    veil.style.opacity = 1 - shown * 0.6;
+    v.p = shown; pct.textContent = `${Math.round(shown * 100)} %`;
     if (shown < 1) requestAnimationFrame(go);
-    else setTimeout(() => { ph.classList.add('done'); veil.style.transition = 'opacity .5s'; veil.style.opacity = 0; }, 250);
+    else setTimeout(() => { ph.classList.add('done'); setTimeout(() => { const i = views.indexOf(v); if (i >= 0) views.splice(i, 1); }, 800); }, 500);
   };
   requestAnimationFrame(go);
 }
 
-// Maintenir un message : réactions et actions sortent du message ; glisser, lâcher
+// Maintenir un message : il se soulève, réactions et actions sortent (et s'étirent aussi)
 list.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('.b');
   if (!b || menu) return;
@@ -665,57 +727,87 @@ list.addEventListener('pointerdown', (e) => {
     const mine = b.classList.contains('out');
     const box = document.createElement('div');
     box.className = 'reacts';
-    box.innerHTML = ['💜', '😂', '😍', '😮', '😢', '👍'].map((x, i) => `<button style="animation-delay:${i * 30}ms" data-act="react" aria-label="Réagir ${x}">${x}</button>`).join('');
+    box.innerHTML = ['💜', '😂', '😍', '😮', '😢', '👍'].map((x, i) => `<button style="animation-delay:${i * 35}ms" data-act="react" aria-label="Réagir ${x}">${x}</button>`).join('');
     chatP.appendChild(box);
-    Object.assign(box.style, { left: `${Math.max(10, Math.min(r.x, W() - 262))}px`, top: `${Math.max(70, r.y - 56)}px` });
-    box.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+    Object.assign(box.style, { left: `${Math.max(10, Math.min(r.x, W() - 264))}px`, top: `${Math.max(70, r.y - 58)}px` });
+    box.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.3,1.5,.5,1)' });
     requestAnimationFrame(() => box.classList.add('on'));
-    box.addEventListener('click', (ev) => {
-      const k = ev.target.closest('button'); if (!k) return;
+    stretchy(box, (k) => {
       let rx = b.querySelector('.rx'); if (!rx) { rx = document.createElement('span'); rx.className = 'rx'; b.appendChild(rx); }
       rx.textContent = k.textContent;
-      rx.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'ease-out' });
+      rx.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
       closeMorph();
     });
-    openMorph(b, item('reply', 'Répondre', 'reply') + item('copy', 'Copier', 'copy') + item('pinmsg', 'Épingler', 'pinmsg') + '<div class="sep"></div>' + item('trash', 'Supprimer', 'del', 'red'), 200, 4 * 46 + 23,
-      () => ({ x: mine ? r.x + r.w - 200 : r.x, y: Math.min(r.y + r.h + 8, chatP.clientHeight - 230) }), { clientX: x0, clientY: y0 });
+    openMorph(b, item('reply', 'Répondre', 'reply') + item('copy', 'Copier', 'copy') + item('pinmsg', 'Épingler', 'pinmsg') + '<div class="sep"></div>' + item('trash', 'Supprimer', 'del', 'red'), 200, 4 * 48 + 11,
+      () => ({ x: mine ? r.x + r.w - 200 : r.x, y: Math.min(r.y + r.h + 10, chatP.clientHeight - 230) }));
     b.classList.remove('hid');
     menu.extra = () => { box.remove(); b.classList.remove('lift'); };
   }, 420);
-  const cancel = () => clearTimeout(t);
+  const cancel = () => { clearTimeout(t); list.removeEventListener('pointermove', mv); };
+  const mv = (ev) => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) cancel(); };
+  list.addEventListener('pointermove', mv);
   b.addEventListener('pointerup', cancel, { once: true });
   b.addEventListener('pointerleave', cancel, { once: true });
+  b.addEventListener('pointercancel', cancel, { once: true });
 });
 scrim.addEventListener('click', () => { closeMorph(); closeProfile(); split(false); });
 
-// Barre d'onglets
+// Date qui colle en haut et se réduit en pastille
+const stick = $('stick'), days = [...list.querySelectorAll('.day')];
+let idle = 0;
+function onScroll() {
+  stick.style.top = `${list.offsetTop + 8}px`;
+  let cur = null;
+  for (const d of days) if (d.offsetTop - list.scrollTop < 8) cur = d;
+  days.forEach((d) => { d.style.visibility = d === cur ? 'hidden' : ''; });
+  if (!cur) { stick.classList.remove('on', 'mini'); return; }
+  if (stick.textContent !== cur.textContent) stick.textContent = cur.textContent;
+  stick.classList.add('on'); stick.classList.remove('mini');
+  clearTimeout(idle);
+  idle = setTimeout(() => stick.classList.add('mini'), 1300);
+}
+list.addEventListener('scroll', onScroll, { passive: true });
+fit();
+list.scrollTop = list.scrollHeight;
+onScroll();
+
+// Barre d'onglets : maintenir et glisser la bulle
 const tabs = $('tabs'), sel = $('sel'), tbs = [...tabs.querySelectorAll('button')];
 let cur = 0, held = false, ht = 0;
 const placeSel = (i) => { cur = i; sel.style.left = `calc(6px + ${i} * (100% - 12px) / 4)`; tbs.forEach((b, j) => b.classList.toggle('on', j === i)); play(tbs[i].querySelector('svg.i')); };
 tbs.forEach((b, i) => b.addEventListener('click', () => { if (!held) placeSel(i); }));
-tabs.addEventListener('pointerdown', (e) => { const id = e.pointerId; ht = setTimeout(() => { held = true; sel.classList.add('held'); try { tabs.setPointerCapture(id); } catch (err) { /* rien */ } }, 300); });
-tabs.addEventListener('pointermove', (e) => { if (!held) return; const r = tabs.getBoundingClientRect(); const i = Math.max(0, Math.min(3, Math.floor(((e.clientX - r.left) / r.width) * 4))); if (i !== cur) placeSel(i); });
+tabs.addEventListener('pointerdown', (e) => {
+  const id = e.pointerId;
+  ht = setTimeout(() => { held = true; sel.classList.add('held'); try { tabs.setPointerCapture(id); } catch (err) { /* rien */ } }, 300);
+});
+tabs.addEventListener('pointermove', (e) => {
+  if (!held) return;
+  const r = tabs.getBoundingClientRect();
+  const i = Math.max(0, Math.min(3, Math.floor(((e.clientX - r.left) / r.width) * 4)));
+  if (i !== cur) placeSel(i);
+});
 const endHold = () => { clearTimeout(ht); if (held) { sel.classList.remove('held'); setTimeout(() => { held = false; }, 50); } };
 tabs.addEventListener('pointerup', endHold);
 tabs.addEventListener('pointercancel', endHold);
 
 const CAT = [
-  [1, 'Menus en un seul geste', 'Appuyer sur le bouton, glisser jusqu\'au choix, lâcher. Le menu sort du bouton et s\'étire un peu si le doigt sort.', '⋮, +, programmer, actions d\'un message'],
-  [1, 'Deux boutons qui fusionnent', 'Appel et vidéo dans une seule goutte, qui se sépare en deux à l\'appui et se referme.', 'En-tête du chat'],
-  [1, 'Le profil sort de l\'avatar', 'Le profil grandit depuis l\'avatar ; on le tire vers le bas, il y retourne.', 'Avatar ou nom'],
-  [1, 'La barre devient la bulle', 'Le texte quitte la barre, passe au lilas puis au blanc des bulles, rejoint la conversation ; la barre remonte.', 'Envoi de message'],
-  [1, 'Les points deviennent la réponse', '« En train d\'écrire » s\'élargit et devient directement le message reçu, sans saut.', 'Réception'],
-  [1, 'Photo floue qui se dévoile', 'La photo floue s\'éclaircit au vrai pourcentage, avec l\'anneau lilas de l\'app.', 'Envoi de photos et vidéos'],
-  [1, 'Maintenir pour programmer', 'Un anneau lilas se remplit autour d\'Envoyer, puis il devient les heures d\'envoi.', 'Envoyer'],
-  [1, 'Bouton qui suit le doigt', 'Appui 0,97 comme aujourd\'hui ; si on glisse, il suit un peu et revient. Pas de verre, pas de flou.', 'Tous les boutons'],
-  [2, 'Glisser pour répondre', 'La bulle suit le doigt ; la flèche de réponse grossit et s\'allume en lilas quand c\'est validé.', 'Messages'],
-  [2, 'Nouveaux messages → descendre', 'La pastille « 3 nouveaux » se change en bouton rond « tout en bas » quand on remonte.', 'Conversation'],
-  [2, 'Micro à verrouiller', 'Maintenir pour parler ; glisser vers le cadenas, qui s\'étire comme la goutte d\'appel.', 'Vocaux'],
-  [2, 'Aperçu en maintenant', 'Une photo maintenue flotte en grand, glisser pour réagir, lâcher pour la reposer.', 'Médias, album'],
-  [2, 'Barre de saisie qui grandit', 'En tapant un long message, la barre s\'agrandit en douceur et le bouton + se replie en flèche.', 'Saisie'],
-  [2, 'Date qui colle et rétrécit', 'La date du jour reste en haut pendant le défilement et se réduit en pastille.', 'Conversation'],
+  [1, 'Le bouton devient le menu', 'Le rond grandit en menu au lieu d\'ouvrir une boîte à côté, et redevient rond en se fermant. Un seul appui.', '⋮, +, programmer, actions d\'un message'],
+  [1, 'Menu qu\'on étire', 'On tire le menu depuis n\'importe où : il s\'étire vers le doigt et revient en rebondissant. Pas de survol, on touche l\'option voulue.', 'Tous les menus et les réactions'],
+  [1, 'Deux boutons qui fusionnent', 'Appel et vidéo dans une seule goutte, du même verre que Retour et ⋮, qui se sépare en deux.', 'En-tête du chat'],
+  [1, 'La fiche sort du bouton', 'Le profil s\'ouvre en grandissant depuis l\'avatar, et y retourne quand on le tire vers le bas.', 'Avatar → profil'],
+  [1, 'La barre devient la bulle', 'Le texte quitte la barre, prend le dégradé, rétrécit en bulle et rejoint la conversation ; la barre remonte.', 'Envoi de message'],
+  [1, 'Barre de saisie qui grandit', 'En tapant un long message, la barre s\'agrandit en douceur et le bouton + se replie en flèche.', 'Saisie'],
+  [1, 'Date qui colle et rétrécit', 'La date du jour reste en haut pendant le défilement et se réduit en pastille.', 'Conversation'],
+  [1, 'Les points deviennent la réponse', '« En train d\'écrire » s\'élargit et devient directement le message reçu.', 'Réception'],
+  [1, 'Maintenir pour plus', 'Un anneau se remplit pendant l\'appui, puis le bouton se change en choix.', 'Envoyer → programmer'],
+  [1, 'Lueur liquide au pourcentage', 'Le dégradé coule depuis les bords de la photo et la remplit au vrai pourcentage.', 'Envoi de photos et vidéos'],
+  [1, 'Toutes les icônes bougent', 'Chaque icône d\'un menu joue son petit geste à l\'ouverture.', 'Menus, +, onglets'],
+  [0, 'Glisser pour répondre', 'La bulle suit le doigt ; la flèche de réponse grossit et s\'allume quand c\'est validé.', 'Messages'],
+  [0, 'Nouveaux messages → descendre', 'La pastille « 3 nouveaux » se change en bouton rond « tout en bas » quand on remonte.', 'Conversation'],
+  [0, 'Micro à verrouiller', 'Maintenir pour parler ; glisser vers le cadenas, qui s\'étire comme la goutte d\'appel.', 'Vocaux'],
+  [0, 'Aperçu en maintenant', 'Une photo maintenue flotte en grand, lâcher la repose.', 'Médias, album'],
 ];
-$('cat').innerHTML = CAT.map(([k, t, d, w]) => `<div class="${k === 1 ? 'in' : 'nw'}"><span class="st">${k === 1 ? 'Dans la planche' : 'Nouvelle idée'}</span><h3>${t}</h3><p>${d}</p><p class="muted" style="margin-top:6px">${w}</p></div>`).join('');
+$('cat').innerHTML = CAT.map(([on, t, d, w]) => `<div class="${on ? 'in' : ''}"><span class="st">${on ? 'Dans la planche' : 'Idée'}</span><h3>${t}</h3><p>${d}</p><p class="muted" style="margin-top:6px">${w}</p></div>`).join('');
 }
 </script>
 </body>
