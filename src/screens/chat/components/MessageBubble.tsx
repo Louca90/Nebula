@@ -32,9 +32,6 @@ import { Avatar } from '../../../components/ui';
 import { useChatStyles } from '../styles';
 import { Palettes, Rect, ViewRef } from '../types';
 import { takeSendOrigin } from '../sendOrigin';
-import { takeFromDots } from '../typingHandoff';
-import { BubbleGradient } from './BubbleGradient';
-import { spring } from '../../../motion';
 import { dragEnd, dragMove } from '../selectionDrag';
 
 // Largeur de l'icône de réponse (18) et de son souffle, pour la poser juste avant la ligne qui glisse.
@@ -116,8 +113,8 @@ function groupCorners(position: GroupPosition, mine: boolean) {
 const shownIds = new Set<string>();
 const POP_MS = 240;
 // Message envoyé : la bulle part du champ de saisie et glisse jusqu'à sa place (courbe douce, sans rebond).
-const FLY_MS = 640;
-const FLY_EASING = Easing.bezier(0.4, 0, 0.2, 1);
+const FLY_MS = 420;
+const FLY_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 // Au-delà (fil défilé loin du bas), la bulle fait l'entrée simple.
 const FLY_MAX = 600;
 const config = (duration: number, easing: WithTimingConfig['easing'] = Easing.out(Easing.cubic)) => ({ duration, easing, reduceMotion: ReduceMotion.System });
@@ -178,18 +175,13 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
   const flyer = useRef<ViewRef>(null);
   const origin = useRef<Rect | null | undefined>(undefined);
   if (origin.current === undefined) origin.current = mine && !shownIds.has(message.id) ? takeSendOrigin() : null;
-  // Réponse du contact qui écrivait : elle naît des trois points (voir typingHandoff).
-  const fromDots = useRef<boolean | undefined>(undefined);
-  if (fromDots.current === undefined) fromDots.current = !mine && !shownIds.has(message.id) && takeFromDots();
-  const dots = useSharedValue(fromDots.current ? 1 : 0);
 
   // Arrivée : fondu, légère montée et zoom de 96 % à 100 %, sans rebond. Un message qu'on vient
   // d'envoyer attend d'être placé pour partir du champ de saisie (voir land).
   useEffect(() => {
     if (shownIds.has(message.id)) return;
     shownIds.add(message.id);
-    if (fromDots.current) pop.set(spring(1, 'vif'));
-    else if (!origin.current) pop.set(withTiming(1, config(POP_MS)));
+    if (!origin.current) pop.set(withTiming(1, config(POP_MS)));
   }, [message.id, pop]);
 
   // La bulle est placée : elle saute (invisible) à l'endroit du champ puis glisse jusqu'à sa place.
@@ -205,14 +197,7 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
         fromX.set(dx);
         fromY.set(dy);
         flying.set(1);
-        // Posée : la bulle grossit à peine puis se calme (planche « Envoyer »).
-        const bump = config(90);
-        pop.set(
-          withTiming(1, config(FLY_MS, FLY_EASING), (finished) => {
-            'worklet';
-            if (finished) scale.set(withSequence(withTiming(1.06, bump), spring(1, 'rebond')));
-          }),
-        );
+        pop.set(withTiming(1, config(FLY_MS, FLY_EASING)));
       } else {
         pop.set(withTiming(1, config(POP_MS)));
       }
@@ -243,14 +228,6 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
       return {
         opacity: interpolate(p, [0, 0.15], [0, 1], 'clamp'),
         transform: [{ translateX: swipe.get() + fromX.get() * rest }, { translateY: fromY.get() * rest }, { scale: scale.get() * (0.92 + 0.08 * p) }],
-      };
-    }
-    if (dots.get()) {
-      // Née des points : petite pilule en bas à gauche, qui s'ouvre en bulle (léger rebond).
-      return {
-        opacity: interpolate(p, [0, 0.2], [0, 1], 'clamp'),
-        transformOrigin: 'left bottom',
-        transform: [{ translateX: swipe.get() }, { scaleX: scale.get() * (0.3 + 0.7 * p) }, { scaleY: scale.get() * (0.75 + 0.25 * p) }],
       };
     }
     return {
@@ -334,7 +311,6 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
           delayLongPress={LONG_PRESS_MS}
           style={bare ? styles.bare : [styles.bubble, groupCorners(place, mine), { backgroundColor: palette.background }, fleeting && styles.fleeting, fleeting && { borderColor: fleeting.border }]}
         >
-          {mine && palettes.gradient && !bare && !fleeting && <BubbleGradient corners={groupCorners(place, mine)} />}
           {message.forwarded === 1 && (
             <View style={[styles.forwarded, bare && styles.forwardedBare]}>
               <Forward size={13} color={bare ? colors.textMuted : palette.muted} strokeWidth={1.75} />

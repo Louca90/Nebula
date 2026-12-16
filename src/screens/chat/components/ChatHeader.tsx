@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { DURATION, EASE, timing } from '../../../motion';
@@ -14,7 +14,6 @@ import { createStyles, fixed, motion, radius, spacing, useColors } from '../../.
 import { AttachScrim } from './AttachMenu';
 
 import { ROUTE } from '../constants';
-import type { Rect } from '../types';
 import { ephemeralLabel } from '../format';
 import { t } from '../../../i18n';
 
@@ -22,12 +21,9 @@ type Props = {
   contactKey: string;
   name: string;
   onBack: () => void;
-  // Le profil sort de l'avatar (ProfilePeek) : on donne la place de l'avatar à l'écran.
-  onInfo: (from: Rect) => void;
-  // L'icône d'appel se sépare en deux gouttes, vocal et vidéo (CallDrop) : on donne sa place à l'écran.
-  onCall: (rect: Rect) => void;
-  // La goutte est ouverte : l'icône de l'en-tête s'efface derrière elle.
-  callOpen?: boolean;
+  onInfo: () => void;
+  // L'icône d'appel ouvre son menu (vocal ou vidéo).
+  onCall: () => void;
   // Le bouton « 3 points » ouvre le menu de la conversation (la recherche y est).
   onMenu: () => void;
   // Minuteur des messages éphémères (secondes), null si le mode est coupé. Un appui ouvre son réglage.
@@ -49,14 +45,12 @@ function OnlineDot({ online }: { online: boolean }) {
   return <Reanimated.View pointerEvents="none" style={[styles.dot, style]} />;
 }
 
-export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, callOpen, onMenu, ephemeral, onEphemeral, dimmed, onUndim }: Props) {
+export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, onMenu, ephemeral, onEphemeral, dimmed, onUndim }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const photo = getContactProfile(contactKey).photo_uri;
   const [dots, setDots] = useState(0);
   const [ring, setRing] = useState(0);
-  const callBox = useRef<ComponentRef<typeof View>>(null);
-  const avatarBox = useRef<ComponentRef<typeof View>>(null);
   const { route, status } = chat.getLink(contactKey);
   const notes = isSelf(contactKey);
   // Mode éphémère : un fin liseré sous l'en-tête, qui apparaît et disparaît en fondu.
@@ -90,12 +84,12 @@ export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, callOpen,
         onBack={onBack}
         subtitleColor={!notes && !typingNow && onlineNow ? colors.signatureStrong : undefined}
         avatar={
-          <View ref={avatarBox} collapsable={false}>
+          <View>
             <Avatar uri={photo} size={38} notes={notes} />
             {!notes && <OnlineDot online={onlineNow} />}
           </View>
         }
-        onTitlePress={notes ? undefined : () => avatarBox.current?.measureInWindow((x, y, width, height) => onInfo({ x, y, width, height }))}
+        onTitlePress={notes ? undefined : onInfo}
         titleAccessory={
           notes ? undefined : (
             <>
@@ -116,18 +110,15 @@ export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, callOpen,
         action={
           <View style={styles.headerActions}>
             {!notes && (
-              <View ref={callBox} collapsable={false} style={callOpen && styles.hidden}>
-                <IconButton
-                  onPress={() => {
-                    setRing((count) => count + 1);
-                    callBox.current?.measureInWindow((x, y, width, height) => onCall({ x, y, width, height }));
-                  }}
-                  label={t('nous.appeler')}
-                  variant="glass"
-                >
-                  <PhoneIcon size={22} color={colors.text} play={ring} />
-                </IconButton>
-              </View>
+              <IconButton
+                onPress={() => {
+                  setRing((count) => count + 1);
+                  onCall();
+                }}
+                label={t('nous.appeler')}
+              >
+                <PhoneIcon size={22} color={colors.text} play={ring} />
+              </IconButton>
             )}
             {!notes && (
               <IconButton
@@ -136,7 +127,6 @@ export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, callOpen,
                   onMenu();
                 }}
                 label={t('chat.plusOptions')}
-                variant="glass"
               >
                 <DotsIcon size={24} color={colors.text} play={dots} />
               </IconButton>
@@ -192,9 +182,6 @@ const useStyles = createStyles((colors) => ({
     fontSize: 12,
     fontWeight: '600',
     color: colors.onSignature,
-  },
-  hidden: {
-    opacity: 0,
   },
   headerActions: {
     flexDirection: 'row',

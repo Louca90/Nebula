@@ -1,11 +1,10 @@
-import { ReactNode, useEffect } from 'react';
+import { ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Reanimated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { haptics } from '../haptics';
 import { DURATION, timing } from '../motion';
 import { createStyles, fixed } from '../theme';
-import { backdropWake, EdgeSweep, PressGlow, PressHalo, usePressLight, useSize } from './pressLight';
 
 // Les fonds violets à grain des planches, déjà calculés en images (scripts/make-backgrounds.mjs) :
 // rien n'est dessiné en direct, aucun coût de batterie.
@@ -34,55 +33,16 @@ const GRAIN = require('../../assets/backgrounds/grain.webp');
 // remontait vers le haut.
 const fill = { width: '100%', height: '100%' } as const;
 
-// Le fond coule tout seul, lentement : l'image dérive et tourne à peine, et son reflet en miroir passe
-// par-dessus en fondu, ce qui fait onduler le dégradé. Sous le doigt (backdropWake), il s'éveille : il
-// grossit un peu et s'éclaire de lilas. Seulement des transformations d'image sur le fil natif, sans moteur
-// de dessin en plus ; si Android a « supprimer les animations », le fond reste immobile.
-const FLOW_MS = 26000;
-const SHEEN_MS = 17000;
-const loop = (duration: number) => withRepeat(withTiming(1, { duration, easing: Easing.inOut(Easing.sin), reduceMotion: ReduceMotion.System }), -1, true, undefined, ReduceMotion.System);
-
 export function Backdrop({ kind }: { kind: BackdropKind }) {
-  const flow = useSharedValue(0);
-  const sheen = useSharedValue(0);
-  useEffect(() => {
-    flow.set(loop(FLOW_MS));
-    sheen.set(loop(SHEEN_MS));
-    return () => {
-      cancelAnimation(flow);
-      cancelAnimation(sheen);
-    };
-  }, [flow, sheen]);
-  const baseStyle = useAnimatedStyle(() => {
-    const f = flow.get();
-    const w = backdropWake.get();
-    return {
-      transform: [{ scale: 1.18 + 0.04 * f + 0.04 * w }, { translateX: -10 + 20 * f }, { translateY: 8 - 16 * f }, { rotate: `${-1.5 + 3 * f}deg` }],
-    };
-  });
-  const mirrorStyle = useAnimatedStyle(() => {
-    const s = sheen.get();
-    return {
-      opacity: 0.08 + 0.3 * s,
-      transform: [{ scale: 1.22 - 0.04 * s }, { translateX: 12 - 24 * s }, { translateY: -6 + 12 * s }, { rotate: `${1.5 - 3 * s}deg` }, { scaleX: -1 }],
-    };
-  });
-  const wakeStyle = useAnimatedStyle(() => ({ opacity: 0.16 * backdropWake.get() }));
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop]}>
-      <Reanimated.View style={[StyleSheet.absoluteFill, baseStyle]}>
-        <Image source={BACKDROPS[kind]} style={fill} resizeMode="cover" />
-      </Reanimated.View>
-      <Reanimated.View style={[StyleSheet.absoluteFill, mirrorStyle]}>
-        <Image source={BACKDROPS[kind]} style={fill} resizeMode="cover" />
-      </Reanimated.View>
-      <Reanimated.View style={[StyleSheet.absoluteFill, styles.wake, wakeStyle]} />
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Image source={BACKDROPS[kind]} style={fill} resizeMode="cover" />
     </View>
   );
 }
 
 // Le grain des fonds, en incrustation sur un bouton (Grain : 0,45 ; Fumé : 0,25).
-export function GrainOverlay({ opacity }: { opacity: number }) {
+function GrainOverlay({ opacity }: { opacity: number }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Image source={GRAIN} resizeMode="cover" style={[fill, { opacity, mixBlendMode: 'overlay' }]} />
@@ -100,39 +60,27 @@ type GrainButtonProps = {
   disabled?: boolean;
 };
 
-// Appui : le bouton rétrécit à 0,97, sans rebond (planche « Mouvement »). Sous le doigt, une lueur naît où l'on
-// appuie ; le Grain gonfle son halo violet, le Fumé fait courir un filet de lumière sur son bord.
+// Appui : le bouton rétrécit à 0,97, sans rebond (planche « Mouvement »).
 export function GrainButton({ label, onPress, variant = 'grain', icon, style, disabled }: GrainButtonProps) {
   const styles = useStyles();
   const scale = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   const grain = variant === 'grain';
-  const light = usePressLight();
-  const { size, onLayout } = useSize();
   return (
     <Pressable
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPressIn={(event) => {
-        scale.set(timing(0.97, DURATION.press));
-        light.onPressIn(event);
-      }}
-      onPressOut={() => {
-        scale.set(timing(1, DURATION.press));
-        light.onPressOut();
-      }}
+      onPressIn={() => scale.set(timing(0.97, DURATION.press))}
+      onPressOut={() => scale.set(timing(1, DURATION.press))}
       onPress={() => {
         haptics.action();
         onPress();
       }}
       style={style}
     >
-      {grain && !disabled && <PressHalo light={light} radius={26} />}
-      <Reanimated.View ref={light.ref} onLayout={onLayout} style={[styles.button, grain ? styles.grain : styles.smoke, disabled && styles.disabled, pressStyle]}>
+      <Reanimated.View style={[styles.button, grain ? styles.grain : styles.smoke, disabled && styles.disabled, pressStyle]}>
         <GrainOverlay opacity={grain ? 0.45 : 0.25} />
-        <PressGlow light={light} size={150} color={grain ? fixed.white : fixed.pressGlow} strength={grain ? 0.75 : 0.4} />
-        {!grain && <EdgeSweep light={light} width={size.width} height={size.height} radius={26} />}
         {icon}
         <Text style={[styles.label, grain ? styles.grainLabel : styles.smokeLabel]}>{label}</Text>
       </Reanimated.View>
@@ -145,16 +93,6 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   const styles = useStyles();
   return <View style={[styles.card, style]}>{children}</View>;
 }
-
-const styles = StyleSheet.create({
-  backdrop: {
-    overflow: 'hidden',
-  },
-  wake: {
-    backgroundColor: fixed.lilac,
-    mixBlendMode: 'screen',
-  },
-});
 
 const useStyles = createStyles((colors) => ({
   button: {

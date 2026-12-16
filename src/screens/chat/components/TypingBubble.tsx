@@ -8,7 +8,6 @@ import { Avatar } from '../../../components/ui';
 import { EASE } from '../../../motion';
 import { BubblePalette, createStyles, motion, spacing } from '../../../theme';
 import { t } from '../../../i18n';
-import { markDots } from '../typingHandoff';
 
 const DOT = 7;
 const CYCLE_MS = 1200;
@@ -84,12 +83,6 @@ export function TypingBubble({
   }, [typing, recording]);
   const appear = useSharedValue(typing ? 1 : 0);
   const pulse = useSharedValue(0);
-
-  useEffect(() => {
-    // Seuls les trois points passent la main à la réponse (pas l'onde du vocal).
-    markDots(typing && !recording);
-  }, [typing, recording]);
-  useEffect(() => () => markDots(false), []);
 
   useEffect(() => {
     if (typing) setShown(true);

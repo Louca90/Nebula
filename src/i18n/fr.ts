@@ -983,9 +983,6 @@ export const fr = {
   },
   menu: {
     voirProfil: 'Voir le profil',
-    mediasCourt: 'Médias',
-    chercher: 'Chercher',
-    toutLeProfil: 'Tout le profil',
     non: 'Non',
     toutes: 'Toutes',
     coupees: 'Coupées',

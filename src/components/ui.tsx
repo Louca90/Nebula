@@ -8,8 +8,7 @@ import { getInsets, subscribeInsets } from '../../modules/pear-native';
 import { DURATION, EASE, timing } from '../motion';
 import { useMediaUri } from '../chat/media';
 import { createStyles, fixed, motion, radius, spacing, useColors } from '../theme';
-import { GrainButton, GrainOverlay } from './nebula';
-import { EdgeSweep, PressGlow, PressHalo, usePressLight, useSize } from './pressLight';
+import { GrainButton } from './nebula';
 import { t } from '../i18n';
 
 // Les barres d'Android (en dp), toujours à jour : remesurées au déverrouillage, au retour dans l'app
@@ -45,24 +44,12 @@ type HeaderProps = {
 type IconButtonProps = {
   onPress: () => void;
   onLongPress?: () => void;
-  // Durée du maintien avant onLongPress (500 ms par défaut).
-  delayLongPress?: number;
-  // Début et fin de l'appui (l'anneau de maintien d'Envoyer).
-  onPressIn?: () => void;
-  onPressOut?: () => void;
   label: string;
   disabled?: boolean;
   hitSlop?: number;
   style?: StyleProp<ViewStyle>;
-  // glass : bouton rond en verre de la planche (Retour, Appel, ⋮, +), avec lueur et contour qui fait le tour.
-  // send : bouton lilas à grain (Envoyer, micro), avec en plus le halo violet qui gonfle.
-  variant?: 'plain' | 'glass' | 'send';
   children: ReactNode;
 };
-
-// Taille des boutons ronds de la planche.
-export const ROUND_BUTTON = 42;
-export const SEND_BUTTON = 46;
 
 // L'effet d'appui de tous les boutons, défini une seule fois : sous le doigt, échelle 0,97 et
 // opacité 0,85 en motion.press, retour à l'identique avec la même courbe, sans rebond.
@@ -76,46 +63,21 @@ export function usePressFeedback(scale: number = motion.pressScale, opacity: num
   return { onPressIn: () => pressed.set(timing(1, DURATION.press)), onPressOut: () => pressed.set(timing(0, DURATION.press)), style };
 }
 
-// Bouton à icône, avec l'effet d'appui commun ; une lueur lilas s'allume derrière l'icône sous le doigt
-// et s'évanouit en grandissant quand on lâche.
-export function IconButton({ onPress, onLongPress, delayLongPress, onPressIn, onPressOut, label, disabled, hitSlop = 12, style, variant = 'plain', children }: IconButtonProps) {
-  const styles = useStyles();
+// Bouton à icône, avec l'effet d'appui commun.
+export function IconButton({ onPress, onLongPress, label, disabled, hitSlop = 12, style, children }: IconButtonProps) {
   const feedback = usePressFeedback();
-  const light = usePressLight();
-  const { size, onLayout } = useSize();
-  const shaped = variant !== 'plain';
-  // Boutons ronds : lueur de la planche (70 à 80 points) ; boutons nus : lueur centrée plus large que l'icône.
-  const glow = size.width ? (shaped ? (variant === 'send' ? 80 : 70) : Math.max(size.width * 1.7, size.height * 1.7, 64)) : 0;
-  const round = Math.min(size.width, size.height) / 2;
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      delayLongPress={delayLongPress}
-      onPressIn={() => {
-        feedback.onPressIn();
-        light.onPressIn();
-        onPressIn?.();
-      }}
-      onPressOut={() => {
-        feedback.onPressOut();
-        light.onPressOut();
-        onPressOut?.();
-      }}
+      onPressIn={feedback.onPressIn}
+      onPressOut={feedback.onPressOut}
       disabled={disabled}
       hitSlop={hitSlop}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      {variant === 'send' && !disabled && <PressHalo light={light} radius={SEND_BUTTON / 2} />}
-      <Reanimated.View onLayout={onLayout} style={[variant === 'glass' && styles.glassButton, variant === 'send' && styles.sendButton, style, feedback.style]}>
-        {variant === 'send' && <GrainOverlay opacity={0.45} />}
-        {glow > 0 && !disabled && (
-          <PressGlow light={light} size={glow} color={variant === 'send' ? fixed.white : fixed.pressGlow} strength={variant === 'send' ? 0.8 : shaped ? 0.5 : 0.32} centered={size} />
-        )}
-        {shaped && !disabled && <EdgeSweep light={light} width={size.width} height={size.height} radius={round} />}
-        {children}
-      </Reanimated.View>
+      <Reanimated.View style={[style, feedback.style]}>{children}</Reanimated.View>
     </Pressable>
   );
 }
@@ -162,7 +124,7 @@ export function Header({ title, subtitle, subtitleColor, onBack, action, avatar,
   return (
     <View style={styles.header}>
       {onBack && (
-        <IconButton onPress={onBack} label={t('commun.retour')} style={styles.back} variant="glass">
+        <IconButton onPress={onBack} label={t('commun.retour')} style={styles.back}>
           <ArrowLeft size={24} color={colors.text} strokeWidth={1.75} />
         </IconButton>
       )}
@@ -170,9 +132,7 @@ export function Header({ title, subtitle, subtitleColor, onBack, action, avatar,
         {avatar}
         <View style={styles.headerText}>
           <View style={styles.headerTitleRow}>
-            <Text style={[subtitle ? styles.headerTitleSmall : styles.headerTitle, styles.headerTitleText]} numberOfLines={1}>
-              {title}
-            </Text>
+            <Text style={[subtitle ? styles.headerTitleSmall : styles.headerTitle, styles.headerTitleText]} numberOfLines={1}>{title}</Text>
             {titleAccessory}
           </View>
           {!!subtitle && <FadingSubtitle text={subtitle} color={subtitleColor} />}
@@ -200,8 +160,6 @@ export function RowPressable({ onPress, onLongPress, style, label, holdMs, child
   const styles = useStyles();
   // Une ligne se touche souvent : l'effet reste presque imperceptible (0,99), le fond fait le reste.
   const feedback = usePressFeedback(0.99, 1);
-  // Une lueur lilas très douce naît sous le doigt, comme sur les boutons.
-  const light = usePressLight();
   const hold = useSharedValue(0);
   // Le maintien est l'animation de la sélection elle-même : la ligne devient peu à peu la carte (fond qui
   // apparaît, coins qui s'arrondissent, léger rétrécissement), sur exactement la durée du maintien.
@@ -213,15 +171,12 @@ export function RowPressable({ onPress, onLongPress, style, label, holdMs, child
         onPress={onPress}
         onLongPress={onLongPress}
         delayLongPress={holdMs}
-        ref={light.ref}
-        onPressIn={(event) => {
+        onPressIn={() => {
           feedback.onPressIn();
-          light.onPressIn(event);
           if (holdMs) hold.set(withTiming(1, { duration: holdMs, easing: Easing.linear }));
         }}
         onPressOut={() => {
           feedback.onPressOut();
-          light.onPressOut();
           if (holdMs) hold.set(withTiming(0, { duration: 160, easing: Easing.out(Easing.quad) }));
         }}
         accessibilityRole="button"
@@ -229,7 +184,6 @@ export function RowPressable({ onPress, onLongPress, style, label, holdMs, child
         style={({ pressed }) => [styles.rowPressable, style, pressed && !holdMs && styles.rowPressed]}
       >
         {holdMs ? <Reanimated.View pointerEvents="none" style={[styles.holdFill, fillStyle]} /> : null}
-        <PressGlow light={light} size={260} color={fixed.pressGlow} strength={0.16} />
         {children}
       </Pressable>
     </Reanimated.View>
@@ -247,34 +201,17 @@ type ButtonProps = {
 // grain en incrustation, filet de lumière) pour l'action principale, Fumé (sombre translucide) à côté.
 export function Button({ label, icon: Icon, onPress, variant = 'primary' }: ButtonProps) {
   const primary = variant === 'primary';
-  return <GrainButton label={label} variant={primary ? 'grain' : 'smoke'} onPress={onPress} icon={<Icon size={20} color={primary ? fixed.onGrainButton : fixed.white} strokeWidth={1.75} />} />;
+  return (
+    <GrainButton
+      label={label}
+      variant={primary ? 'grain' : 'smoke'}
+      onPress={onPress}
+      icon={<Icon size={20} color={primary ? fixed.onGrainButton : fixed.white} strokeWidth={1.75} />}
+    />
+  );
 }
 
 const useStyles = createStyles((colors) => ({
-  // Planche « Interactions » : rond en verre, filet clair et reflet en haut.
-  glassButton: {
-    width: ROUND_BUTTON,
-    height: ROUND_BUTTON,
-    borderRadius: ROUND_BUTTON / 2,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: fixed.glass,
-    borderWidth: 1,
-    borderColor: fixed.glassEdge,
-    boxShadow: `inset 0px 1px 0px ${fixed.glassHighlight}`,
-  },
-  // Envoyer : lilas à grain, reflet blanc en haut et ombre violette dessous.
-  sendButton: {
-    width: SEND_BUTTON,
-    height: SEND_BUTTON,
-    borderRadius: SEND_BUTTON / 2,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: fixed.grainButton,
-    boxShadow: `inset 0px 1px 0px ${fixed.white}, 0px 8px 24px ${fixed.sendShadow}`,
-  },
   // L'app s'affiche sous les barres d'Android : on réserve leur place.
   screen: {
     flex: 1,

@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 1.1.33 (versionCode 35)
+
+### Résumé
+
+- Retour à l'apparence et aux gestes de la version 1.1.29.
+- Les ajouts des versions 1.1.30 à 1.1.32 sont retirés : lueur et halo sous le doigt, fonds qui bougent, menus qu'on étire, boutons d'appel séparés, profil qui sort de l'avatar, nouvelle barre de saisie, bulles violettes.
+- Tes conversations, réglages et fichiers ne changent pas.
+
+### Détails
+
+#### Corrections
+
+- Boutons, barre de saisie, en-tête du chat, menus, bulles et fonds redeviennent exactement ceux de la 1.1.29.
+- Les icônes animées des menus et la page musique de la 1.1.29 sont gardées.
+
 ## 1.1.32 (versionCode 34)
 
 ### Résumé
