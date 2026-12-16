@@ -18,7 +18,6 @@ import { createStyles, fixed, useColors } from '../theme';
 import { GrainButton } from '../components/nebula';
 import { IconButton, useInsets } from '../components/ui';
 import { VinylCover } from '../components/gestures/Vinyl';
-import { LikeBurst } from '../components/LikeAnimation';
 import { relativeTime } from './home/listFormat';
 
 type Props = { partner: Contact | null; onBack: () => void };
@@ -59,6 +58,58 @@ function SongCard({ track, width, live, now, name, vinylDelay }: { track: Track;
   );
 }
 
+// « Lui dire que tu aimes » : le bouton ne bouge pas. Le cœur bat une fois (1 → 1,3 → 1, Rebond) et une
+// onde rose part de lui, le fond se teinte de rose et le texte devient « … le saura » en fondu, puis revient.
+function LikeButton({ liked, disabled, name, onPress }: { liked: boolean; disabled: boolean; name: string; onPress: () => void }) {
+  const styles = useStyles();
+  const on = useSharedValue(liked ? 1 : 0);
+  const beat = useSharedValue(1);
+  const wave = useSharedValue(0);
+  const press = useSharedValue(1);
+  useEffect(() => {
+    on.set(withTiming(liked ? 1 : 0, { duration: 260 }));
+    if (liked) {
+      beat.set(withSequence(withTiming(1.3, { duration: 120 }), spring(1, 'rebond')));
+      wave.set(0);
+      wave.set(withTiming(1, { duration: 520 }));
+    }
+  }, [liked, on, beat, wave]);
+  const tint = useAnimatedStyle(() => ({ opacity: on.get() }));
+  const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: beat.get() }] }));
+  const waveStyle = useAnimatedStyle(() => ({ opacity: wave.get() > 0 && wave.get() < 1 ? 0.5 * (1 - wave.get()) : 0, transform: [{ scale: 1 + 1.4 * wave.get() }] }));
+  const ask = useAnimatedStyle(() => ({ opacity: 1 - on.get(), transform: [{ translateY: -6 * on.get() }] }));
+  const done = useAnimatedStyle(() => ({ opacity: on.get(), transform: [{ translateY: 6 * (1 - on.get()) }] }));
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: press.get() }] }));
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      onPressIn={() => press.set(spring(0.97, 'vif'))}
+      onPressOut={() => press.set(spring(1, 'doux'))}
+      accessibilityRole="button"
+      accessibilityLabel={liked ? t('musique.elleLeSaura', { nom: name }) : t('musique.direAime')}
+    >
+      <Reanimated.View style={[styles.likeButton, pressStyle]}>
+        <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.likeTint, tint]} />
+        <View style={styles.likeInner}>
+          <View style={styles.likeHeart}>
+            <Reanimated.View style={[styles.likeWave, waveStyle]} />
+            <Reanimated.View style={heartStyle}>
+              <Heart size={18} color={fixed.heart} fill={fixed.heart} strokeWidth={1.5} />
+            </Reanimated.View>
+          </View>
+          <View>
+            <Reanimated.Text style={[styles.likeLabel, ask]}>{t('musique.direAime')}</Reanimated.Text>
+            <Reanimated.Text style={[styles.likeLabel, styles.likeLabelOn, styles.likeLabelOver, done]} numberOfLines={1}>
+              {t('musique.elleLeSaura', { nom: name })}
+            </Reanimated.Text>
+          </View>
+        </View>
+      </Reanimated.View>
+    </Pressable>
+  );
+}
+
 // « Ce qu'elle écoute » : ses derniers morceaux en pile de cartes. Un revers jette celle du dessus, la
 // suivante monte et le fond prend les couleurs de sa pochette. Appui long : écouter ou lui dire que tu aimes.
 export function MusicScreen({ partner, onBack }: Props) {
@@ -89,7 +140,6 @@ export function MusicScreen({ partner, onBack }: Props) {
     return () => clearTimeout(timer);
   }, [menu]);
   const [liked, setLiked] = useState<string | null>(null);
-  const [heart, setHeart] = useState(0);
   const [sentMine, setSentMine] = useState(false);
   useEffect(() => {
     if (!liked) return;
@@ -111,7 +161,6 @@ export function MusicScreen({ partner, onBack }: Props) {
     setMenu(false);
     if (!track || !partner) return;
     haptics.thud();
-    setHeart(Date.now());
     setLiked(`${track.title}|${track.artist}`);
     chat.send(partner.publicKey, musicText(track, true));
   };
@@ -166,7 +215,7 @@ export function MusicScreen({ partner, onBack }: Props) {
 
   return (
     <View style={[styles.screen, { paddingTop: top }]}>
-      {/* Les couleurs de la pochette : elle-même, très floutée, en haut de la page, puis fondue dans le fond. */}
+      {/* Les couleurs de la pochette : elle-même, très floutée, sur toute la page, assombrie vers le bas. */}
       {shown?.art && (
         <Reanimated.View key={shown.art} entering={FadeIn.duration(400)} exiting={FadeOut.duration(400)} style={styles.glow} pointerEvents="none">
           <Image source={{ uri: shown.art }} blurRadius={60} style={StyleSheet.absoluteFill} resizeMode="cover" />
@@ -175,9 +224,9 @@ export function MusicScreen({ partner, onBack }: Props) {
       <Svg pointerEvents="none" style={styles.glow} width="100%" height="100%">
         <Defs>
           <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={colors.background} stopOpacity={0.25} />
-            <Stop offset="0.7" stopColor={colors.background} stopOpacity={0.85} />
-            <Stop offset="1" stopColor={colors.background} stopOpacity={1} />
+            <Stop offset="0" stopColor={colors.background} stopOpacity={0.2} />
+            <Stop offset="0.6" stopColor={colors.background} stopOpacity={0.45} />
+            <Stop offset="1" stopColor={colors.background} stopOpacity={0.7} />
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#fade)" />
@@ -243,22 +292,7 @@ export function MusicScreen({ partner, onBack }: Props) {
                 icon={<Play size={18} color={fixed.onGrainButton} fill={fixed.onGrainButton} strokeWidth={1.5} />}
                 onPress={() => listen(shown)}
               />
-              <View>
-                <Pressable onPress={() => like(shown)} disabled={!partner} accessibilityRole="button" style={[styles.likeButton, likedShown && styles.likeButtonOn]}>
-                  {likedShown ? (
-                    <Reanimated.View key="ok" entering={ZoomIn.springify().damping(10)} style={styles.likeInner}>
-                      <Check size={18} color={fixed.heart} strokeWidth={2.4} />
-                      <Text style={[styles.likeLabel, styles.likeLabelOn]}>{t('musique.elleLeSaura', { nom: name })}</Text>
-                    </Reanimated.View>
-                  ) : (
-                    <Reanimated.View key="ask" entering={FadeIn.duration(160)} style={styles.likeInner}>
-                      <Heart size={18} color={fixed.heart} fill={fixed.heart} strokeWidth={1.5} />
-                      <Text style={styles.likeLabel}>{t('musique.direAime')}</Text>
-                    </Reanimated.View>
-                  )}
-                </Pressable>
-                <LikeBurst token={heart} size={40} style={styles.burst} />
-              </View>
+              <LikeButton liked={likedShown} disabled={!partner} name={name} onPress={() => like(shown)} />
               {mine && partner && (
                 <Pressable onPress={sendMine} accessibilityRole="button" style={styles.mineRow}>
                   <Image source={mine.art ? { uri: mine.art } : undefined} style={styles.mineArt} />
@@ -287,7 +321,7 @@ export function MusicScreen({ partner, onBack }: Props) {
 const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  glow: { position: 'absolute', top: 0, left: 0, right: 0, height: 560, opacity: 0.9 },
+  glow: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
   title: { flex: 1, fontSize: 17, fontWeight: '600', color: colors.text },
   scroll: { paddingBottom: 48, alignItems: 'center' },
@@ -306,8 +340,11 @@ const useStyles = createStyles((colors) => ({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.border },
   dotOn: { width: 18, backgroundColor: fixed.lilac },
   actions: { alignSelf: 'stretch', marginTop: 24, marginHorizontal: 24, gap: 12 },
-  likeButton: { height: 52, borderRadius: 26, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  likeButtonOn: { backgroundColor: fixed.heartSoft },
+  likeButton: { height: 52, borderRadius: 26, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  likeTint: { borderRadius: 26, backgroundColor: fixed.heartSoft },
+  likeHeart: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
+  likeWave: { position: 'absolute', width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: fixed.heart },
+  likeLabelOver: { position: 'absolute', left: 0, right: 0, top: 0 },
   likeInner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   likeLabel: { fontSize: 16, fontWeight: '600', color: colors.text },
   likeLabelOn: { color: fixed.heart },

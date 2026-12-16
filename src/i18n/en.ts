@@ -478,6 +478,7 @@ export const en: Dictionary = {
   notifications: {
     canalTransferts: 'File transfers',
     canalEnvoi: 'Sending messages',
+    compressionEnCours: 'Preparing the video for {nom}…',
     envoiEnCours: 'Sending to {nom}…',
     canal: 'Messages',
     repondre: 'Reply',

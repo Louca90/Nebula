@@ -41,7 +41,7 @@ export function TransferPear({ transfer, small = false }: { transfer: TransferAn
 
   const pill = useAnimatedStyle(() => ({ opacity: shown.get(), transform: [{ scale: 0.85 + shown.get() * 0.15 }] }));
 
-  // Planche 17 : arrivé, une onde verte part de la pastille (1 → 1,8) et un choc sourd le confirme.
+  // Planche 17 : arrivé, une onde lilas part de la pastille (1 → 1,8) et un choc sourd le confirme.
   const wave = useSharedValue(0);
   const wasConfirmed = useRef(transfer.confirmed);
   useEffect(() => {
@@ -66,7 +66,7 @@ export function TransferPear({ transfer, small = false }: { transfer: TransferAn
       style={[styles.pill, small && styles.small, pill]}
     >
       <Reanimated.View style={[styles.wave, waveStyle]} />
-      {!transfer.confirmed && <ProgressRing size={ringSize} progress={transfer.progress} color={fixed.liveGreen} track={fixed.transparent} />}
+      {!transfer.confirmed && <ProgressRing size={ringSize} progress={transfer.progress} color={fixed.lilac} track={fixed.transparent} />}
       <Pear
         height={small ? PEAR_HEIGHT * 0.65 : PEAR_HEIGHT}
         color={colors.text}
@@ -87,7 +87,7 @@ const useStyles = createStyles((colors) => ({
     bottom: 0,
     borderRadius: radius.full,
     borderWidth: 2,
-    borderColor: fixed.liveGreen,
+    borderColor: fixed.lilac,
   },
   small: {
     width: SIZE * 0.65,

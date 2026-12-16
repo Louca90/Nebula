@@ -1,6 +1,6 @@
 {
-  "version": "1.1.26",
-  "versionCode": 28,
-  "summary": "- Musique : la ligne de l'accueil redevient propre et ouvre une vraie page « Ce qu'elle écoute », avec une pile de cartes et un vinyle.\n- « J'aime » et « mon morceau » arrivent en jolie carte dans la conversation, plus en texte brut.\n- Carte : le fil est tracé sur la carte entre vous deux, et « Lui faire signe » fait vibrer son téléphone.\n- Cycle refait : grand anneau d'un cran par jour, J9 au centre, cycle moyen et durée des règles.\n- Conversation : une seule icône d'appel avec son menu, la recherche dans les 3 points, des menus animés.",
+  "version": "1.1.27",
+  "versionCode": 29,
+  "summary": "- « Lui dire que tu aimes » : une animation douce, le cœur bat une fois et le bouton se teinte de rose.\n- La page musique prend les couleurs de la pochette sur tout l'écran.\n- La notification d'envoi de fichier montre le vrai pourcentage.\n- L'anneau autour de l'icône de transfert est maintenant violet.",
   "pages": {}
 }
