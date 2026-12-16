@@ -1,6 +1,6 @@
 {
-  "version": "1.1.28",
-  "versionCode": 30,
-  "summary": "- La page « Ce que … écoute » est refaite : plus de carte violette sur un fond beige.\n- Le fond est sombre, teinté par les couleurs de la pochette, sur tout l'écran.\n- La pochette est plus grande, avec une ombre, et les boutons sont en verre dépoli.",
+  "version": "1.1.29",
+  "versionCode": 31,
+  "summary": "- Toutes les icônes des menus sont maintenant animées, pas seulement quelques-unes.\n- Le menu « + » de la barre de saisie : Galerie, Fichier, Position, Vue unique et Stickers bougent aussi, comme l'appareil photo.\n- Chaque icône joue un petit geste à l'ouverture du menu.",
   "pages": {}
 }

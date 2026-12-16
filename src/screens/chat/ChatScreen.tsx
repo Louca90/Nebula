@@ -31,7 +31,7 @@ import { ChatHeader } from './components/ChatHeader';
 import { ChatSearch } from './components/ChatSearch';
 import { ChatMenu, ChatMenuItem } from './components/ChatMenu';
 
-import { BellIcon, CopyIcon, PhoneIcon, PinIcon, SearchIcon, TrashIcon, VideoIcon } from '../../components/AnimatedIcons';
+import { BellIcon, CopyIcon, PhoneIcon, PinIcon, SearchIcon, TrashIcon, VideoIcon, SendIcon, ReplyIcon, PencilIcon, DownloadIcon, ForwardIcon, PinOffIcon, UserRoundIcon, TimerIcon, ImagesIcon } from '../../components/AnimatedIcons';
 import { LocationSheet, ShareChoice } from './components/LocationSheet';
 import { DraftPreviewCard } from './components/LinkPreview';
 import { PreparingCard } from './components/PreparingCard';
@@ -443,19 +443,19 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
 
   // Un message programmé n'est pas encore parti : l'envoyer tout de suite, le copier ou l'annuler.
   const scheduledActions = (message: Message): Action[] => [
-    { label: t('programme.envoyerMaintenant'), icon: Send, onPress: () => chat.sendScheduledNow(contactKey, message.id) },
+    { label: t('programme.envoyerMaintenant'), icon: Send, animated: SendIcon, onPress: () => chat.sendScheduledNow(contactKey, message.id) },
     { label: t('chat.copier'), icon: Copy, animated: CopyIcon, onPress: () => Clipboard.setStringAsync(message.text) },
     { label: t('programme.annuler'), icon: Trash2, animated: TrashIcon, danger: true, onPress: () => chat.deleteForMe(contactKey, message.id) },
   ];
 
   // Un média à vue unique ne se copie, ne se transfère, ne s'enregistre ni ne s'épingle.
   const onceActions = (message: Message): Action[] => [
-    { label: t('chat.repondre'), icon: Reply, onPress: () => startReply(message) },
+    { label: t('chat.repondre'), icon: Reply, animated: ReplyIcon, onPress: () => startReply(message) },
     { label: t('commun.supprimer'), icon: Trash2, animated: TrashIcon, danger: true, onPress: () => confirmDelete(message) },
   ];
 
   const actionsFor = (message: Message): Action[] => message.status === 'scheduled' ? scheduledActions(message) : message.view_once ? onceActions(message) : [
-    { label: t('chat.repondre'), icon: Reply, onPress: () => startReply(message) },
+    { label: t('chat.repondre'), icon: Reply, animated: ReplyIcon, onPress: () => startReply(message) },
     ...(message.kind === 'text'
       ? [{ label: t('chat.copier'), icon: Copy, animated: CopyIcon, onPress: () => Clipboard.setStringAsync(message.text) }]
       : []),
@@ -464,6 +464,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
           {
             label: t('chat.modifier'),
             icon: Pencil,
+            animated: PencilIcon,
             onPress: () => {
               setReplyingTo(null);
               setEditing(message);
@@ -474,13 +475,13 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
         ]
       : []),
     ...((message.kind === 'image' || message.kind === 'video') && message.file_uri
-      ? [{ label: t('commun.enregistrer'), icon: Download, onPress: () => saveMedia(message) }]
+      ? [{ label: t('commun.enregistrer'), icon: Download, animated: DownloadIcon, onPress: () => saveMedia(message) }]
       : []),
     ...(message.kind !== 'text' && (!message.file_uri || message.status === 'offered' || message.status === 'receiving')
       ? []
-      : [{ label: t('transfert.transferer'), icon: Forward, onPress: () => setForwarding(message) }]),
+      : [{ label: t('transfert.transferer'), icon: Forward, animated: ForwardIcon, onPress: () => setForwarding(message) }]),
     message.pinned
-      ? { label: t('chat.desepingler'), icon: PinOff, onPress: () => chat.pin(contactKey, message.id, false) }
+      ? { label: t('chat.desepingler'), icon: PinOff, animated: PinOffIcon, onPress: () => chat.pin(contactKey, message.id, false) }
       : { label: t('chat.epingler'), icon: Pin, animated: PinIcon, onPress: () => chat.pin(contactKey, message.id, true) },
     { label: t('commun.supprimer'), icon: Trash2, animated: TrashIcon, danger: true, onPress: () => confirmDelete(message) },
   ];
@@ -648,11 +649,11 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     { icon: Video, animated: VideoIcon, label: t('appel.appelerVideo'), onPress: () => chat.startCall(contactKey, true) },
   ];
   const menuItems: ChatMenuItem[] = [
-    { icon: UserRound, label: t('menu.voirProfil'), onPress: onInfo },
+    { icon: UserRound, animated: UserRoundIcon, label: t('menu.voirProfil'), onPress: onInfo },
     { icon: Search, animated: SearchIcon, label: t('recherche.dansConversation'), onPress: () => setSearching(true) },
-    { icon: Timer, label: t('contact.ephemeres'), value: ephemeral ? ephemeralLabel(ephemeral, true) : t('menu.non'), onPress: chooseEphemeral },
+    { icon: Timer, animated: TimerIcon, label: t('contact.ephemeres'), value: ephemeral ? ephemeralLabel(ephemeral, true) : t('menu.non'), onPress: chooseEphemeral },
     { icon: Bell, animated: BellIcon, label: t('contact.notifications'), value: mutedKinds === 0 ? t('menu.toutes') : mutedKinds >= 5 ? t('menu.coupees') : t('menu.certaines'), onPress: onNotifications },
-    { icon: Images, label: t('menu.medias'), onPress: onMedia },
+    { icon: Images, animated: ImagesIcon, label: t('menu.medias'), onPress: onMedia },
     {
       icon: Trash2,
       animated: TrashIcon,

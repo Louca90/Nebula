@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View, StyleProp, ViewStyle } from 'react-n
 import * as MediaLibrary from 'expo-media-library/legacy';
 import Reanimated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import { Camera, Eye, FileText, Images, LucideIcon, MapPin, Plus, Sticker } from 'lucide-react-native';
-import { CameraIcon, type AnimatedIconProps } from '../../../components/AnimatedIcons';
+import { CameraIcon, type AnimatedIconProps, ImagesIcon, FileTextIcon, MapPinIcon, EyeIcon, StickerIcon } from '../../../components/AnimatedIcons';
 
 import { PickedFile } from '../../../chat/manager';
 import { Thumbnail, toPickedFile } from '../../../components/MediaPicker';
@@ -213,12 +213,12 @@ export function AttachSheet({ onPhotos, onFile, onLocation, onStickers, onCamera
     }
   };
   const tiles = [
-    { icon: Images, label: t('chat.galerie'), primary: true, onPress: onPhotos },
+    { icon: Images, animated: ImagesIcon, label: t('chat.galerie'), primary: true, onPress: onPhotos },
     ...(onCamera ? [{ icon: Camera, animated: CameraIcon, label: t('chat.appareil'), onPress: onCamera }] : []),
-    { icon: FileText, label: t('chat.fichier'), onPress: onFile },
-    ...(onLocation ? [{ icon: MapPin, label: t('position.court'), onPress: onLocation }] : []),
-    ...(onOnce ? [{ icon: Eye, label: t('chat.uneFois'), onPress: onOnce }] : []),
-    ...(onStickers ? [{ icon: Sticker, label: t('stickers.titre'), onPress: onStickers }] : []),
+    { icon: FileText, animated: FileTextIcon, label: t('chat.fichier'), onPress: onFile },
+    ...(onLocation ? [{ icon: MapPin, animated: MapPinIcon, label: t('position.court'), onPress: onLocation }] : []),
+    ...(onOnce ? [{ icon: Eye, animated: EyeIcon, label: t('chat.uneFois'), onPress: onOnce }] : []),
+    ...(onStickers ? [{ icon: Sticker, animated: StickerIcon, label: t('stickers.titre'), onPress: onStickers }] : []),
   ];
 
   return (

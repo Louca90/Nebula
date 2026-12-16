@@ -118,7 +118,8 @@ export function TrashIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay
   );
 }
 
-const PIN_HEAD = 'M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z';
+const PIN_HEAD =
+  'M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z';
 
 // Épingler : la tête de l'épingle s'enfonce de 3 points.
 export function PinIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
@@ -260,7 +261,10 @@ export function PhoneIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay
   return (
     <View style={{ width: size, height: size }}>
       <Layer size={size} style={style}>
-        <Path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" {...line} />
+        <Path
+          d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"
+          {...line}
+        />
       </Layer>
     </View>
   );
@@ -302,4 +306,280 @@ export function SearchIcon({ size = 24, color, strokeWidth = 1.75, play, autoPla
       </Layer>
     </View>
   );
+}
+
+// Un dessin fixe et un calque qui bouge : la forme commune des icônes qui suivent.
+function TwoLayers({ size, still, moving, style }: { size: number; still?: ReactNode; moving: ReactNode; style: object }) {
+  return (
+    <View style={{ width: size, height: size }}>
+      {still ? <Layer size={size}>{still}</Layer> : null}
+      <Layer size={size} style={style}>
+        {moving}
+      </Layer>
+    </View>
+  );
+}
+
+// Voir le profil : la tête se lève un instant.
+export function UserRoundIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const nod = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => bounceBack(nod, 120, 160, wait));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: -2 * unit * nod.get() }] }));
+  return <TwoLayers size={size} still={<Path d="M20 21a8 8 0 0 0-16 0" {...line} />} moving={<Circle cx={12} cy={8} r={5} {...line} />} style={style} />;
+}
+
+// Éphémères : l'aiguille fait un tour.
+export function TimerIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const turn = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => turn.set(withDelay(wait, withSequence(timing(1, 280), timing(0, 0)))));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 360}deg` }], transformOrigin: `${12 * unit}px ${14 * unit}px` }));
+  return (
+    <TwoLayers
+      size={size}
+      still={
+        <>
+          <Path d="M10 2h4" {...line} />
+          <Circle cx={12} cy={14} r={8} {...line} />
+        </>
+      }
+      moving={<Path d="M12 14l3-3" {...line} />}
+      style={style}
+    />
+  );
+}
+
+// Médias, galerie : la photo du dessus glisse et revient sur la pile.
+export function ImagesIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const slide = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => bounceBack(slide, 130, 170, wait));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: 1.5 * unit * slide.get() }, { translateY: -1.5 * unit * slide.get() }] }));
+  return (
+    <TwoLayers
+      size={size}
+      still={<Path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" {...line} />}
+      moving={
+        <>
+          <Rect x={8} y={2} width={14} height={14} rx={2} {...line} />
+          <Path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" {...line} />
+          <Circle cx={13} cy={7} r={1} fill={line.stroke} />
+        </>
+      }
+      style={style}
+    />
+  );
+}
+
+// Répondre / transférer : la flèche part d'un pas dans son sens, puis revient.
+function ArrowNudge({
+  size,
+  line,
+  still,
+  head,
+  dir,
+  play,
+  autoPlay,
+  delay,
+}: {
+  size: number;
+  line: ReturnType<typeof useStroke>;
+  still: string;
+  head: string;
+  dir: number;
+  play?: number;
+  autoPlay?: boolean;
+  delay: number;
+}) {
+  const push = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => bounceBack(push, 110, 160, wait));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: dir * 2.5 * unit * push.get() }] }));
+  return <TwoLayers size={size} still={<Path d={still} {...line} />} moving={<Path d={head} {...line} />} style={style} />;
+}
+export function ReplyIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  return <ArrowNudge size={size} line={line} still="M20 18v-2a4 4 0 0 0-4-4H4" head="m9 17-5-5 5-5" dir={-1} play={play} autoPlay={autoPlay} delay={delay} />;
+}
+export function ForwardIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  return <ArrowNudge size={size} line={line} still="M4 18v-2a4 4 0 0 1 4-4h12" head="m15 17 5-5-5-5" dir={1} play={play} autoPlay={autoPlay} delay={delay} />;
+}
+
+// Modifier : le crayon griffonne (penche et revient).
+export function PencilIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const scribble = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => scribble.set(withDelay(wait, withSequence(timing(1, 70), timing(-1, 90), timing(0, 80)))));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${scribble.get() * 10}deg` }], transformOrigin: `${3 * unit}px ${21 * unit}px` }));
+  return (
+    <TwoLayers
+      size={size}
+      moving={
+        <>
+          <Path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" {...line} />
+          <Path d="m15 5 4 4" {...line} />
+        </>
+      }
+      style={style}
+    />
+  );
+}
+
+// Enregistrer : la flèche descend dans le bac.
+export function DownloadIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const drop = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => bounceBack(drop, 120, 170, wait));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: 2.5 * unit * drop.get() }] }));
+  return (
+    <TwoLayers
+      size={size}
+      still={<Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" {...line} />}
+      moving={
+        <>
+          <Path d="M12 15V3" {...line} />
+          <Path d="m7 10 5 5 5-5" {...line} />
+        </>
+      }
+      style={style}
+    />
+  );
+}
+
+// Désépingler : la barre se trace en travers de l'épingle.
+export function PinOffIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const cut = useSharedValue(1);
+  useTrigger(play, autoPlay, delay, (wait) => cut.set(withDelay(wait, withSequence(timing(0, 0), timing(1, 240)))));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ opacity: cut.get(), transform: [{ scale: cut.get() }], transformOrigin: `${2 * unit}px ${2 * unit}px` }));
+  return (
+    <TwoLayers
+      size={size}
+      still={
+        <>
+          <Path d="M12 17v5" {...line} />
+          <Path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89" {...line} />
+          <Path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11" {...line} />
+        </>
+      }
+      moving={<Path d="m2 2 20 20" {...line} />}
+      style={style}
+    />
+  );
+}
+
+// Fichier : les lignes de texte s'écrivent (glissent de la gauche).
+export function FileTextIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const write = useSharedValue(1);
+  useTrigger(play, autoPlay, delay, (wait) => write.set(withDelay(wait, withSequence(timing(0, 0), timing(1, 260)))));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ opacity: write.get(), transform: [{ translateX: -3 * unit * (1 - write.get()) }] }));
+  return (
+    <TwoLayers
+      size={size}
+      still={
+        <>
+          <Path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" {...line} />
+          <Path d="M14 2v5a1 1 0 0 0 1 1h5" {...line} />
+        </>
+      }
+      moving={
+        <>
+          <Path d="M10 9H8" {...line} />
+          <Path d="M16 13H8" {...line} />
+          <Path d="M16 17H8" {...line} />
+        </>
+      }
+      style={style}
+    />
+  );
+}
+
+// Position : l'épingle de carte saute et se repose.
+export function MapPinIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const hop = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => bounceBack(hop, 120, 170, wait));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: -3 * unit * hop.get() }] }));
+  return (
+    <TwoLayers
+      size={size}
+      moving={
+        <>
+          <Path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" {...line} />
+          <Circle cx={12} cy={10} r={3} {...line} />
+        </>
+      }
+      style={style}
+    />
+  );
+}
+
+// Vue unique : l'œil cligne.
+export function EyeIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const blink = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => bounceBack(blink, 90, 140, wait));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ transform: [{ scaleY: 1 - 0.85 * blink.get() }], transformOrigin: `${12 * unit}px ${12 * unit}px` }));
+  return (
+    <TwoLayers
+      size={size}
+      moving={
+        <>
+          <Path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" {...line} />
+          <Circle cx={12} cy={12} r={3} {...line} />
+        </>
+      }
+      style={style}
+    />
+  );
+}
+
+// Stickers : le petit visage sourit plus grand.
+export function StickerIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const smile = useSharedValue(0);
+  useTrigger(play, autoPlay, delay, (wait) => bounceBack(smile, 120, 180, wait));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.25 * smile.get() }, { translateY: -1 * unit * smile.get() }], transformOrigin: `${12 * unit}px ${15 * unit}px` }));
+  return (
+    <TwoLayers
+      size={size}
+      still={
+        <>
+          <Path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z" {...line} />
+          <Path d="M15 3v5a1 1 0 0 0 1 1h5" {...line} />
+        </>
+      }
+      moving={
+        <>
+          <Path d="M8 13h.01" {...line} />
+          <Path d="M16 13h.01" {...line} />
+          <Path d="M10 16s.8 1 2 1c1.3 0 2-1 2-1" {...line} />
+        </>
+      }
+      style={style}
+    />
+  );
+}
+
+// Marquer comme lu : la deuxième coche arrive à côté de la première.
+export function CheckCheckIcon({ size = 24, color, strokeWidth = 1.75, play, autoPlay, delay = 0 }: AnimatedIconProps) {
+  const line = useStroke(color, strokeWidth);
+  const second = useSharedValue(1);
+  useTrigger(play, autoPlay, delay, (wait) => second.set(withDelay(wait, withSequence(timing(0, 0), timing(1, 220)))));
+  const unit = size / 24;
+  const style = useAnimatedStyle(() => ({ opacity: second.get(), transform: [{ translateX: -4 * unit * (1 - second.get()) }] }));
+  return <TwoLayers size={size} still={<Path d="M18 6 7 17l-5-5" {...line} />} moving={<Path d="m22 10-7.5 7.5L13 16" {...line} />} style={style} />;
 }
