@@ -214,10 +214,11 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
         </View>
       )}
       {liquid && (
-        // Planche « Dégradés vivants » : ma photo ou ma vidéo part sous le dégradé liquide, qui remplit
-        // son intérieur ; la poire « Envoi » garde la progression dans le coin. À la fin, la photo apparaît.
+        // Planche « Dégradés vivants » : sur la couverture de ma photo ou vidéo, le liquide naît sur les bords
+        // et gagne vers le centre au vrai pourcentage, avec la poire « Envoi » dans le coin ; à la fin il
+        // remplit tout, s'efface, et la photo apparaît.
         <View pointerEvents="none" style={styles.liquid}>
-          <LiquidVeil done={transfer.confirmed} />
+          <LiquidVeil progress={transfer.progress} done={transfer.confirmed} />
         </View>
       )}
       {onMedia && <TransferPear transfer={transfer} />}
