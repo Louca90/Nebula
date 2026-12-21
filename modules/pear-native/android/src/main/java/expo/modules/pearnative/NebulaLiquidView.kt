@@ -385,7 +385,7 @@ float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(
 float sm(vec2 p){float s=0.,a=.55;for(int i=0;i<3;i++){s+=a*n2(p);p=p*1.9+vec2(3.1,7.7);a*=.4;}return s/.86;}
 float fl(vec2 p,float t){vec2 q=vec2(sm(p+vec2(0.,t*.12)),sm(p+vec2(5.2,1.3)-t*.1));vec2 r=vec2(sm(p+1.7*q+vec2(1.7,9.2)+t*.15),sm(p+1.7*q+vec2(8.3,2.8)-t*.12));return smoothstep(.22,.8,sm(p+1.8*r));}
 vec3 flow(vec2 p,float t){return pal(fl(p,t));}
-float grain(vec2 f,float t){return h(f+fract(t*7.13)*vec2(91.7,37.3))-.5;}
+float grain(vec2 f,float t){vec3 q=fract(vec3(f.xyx+fract(t*7.13)*61.)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z)-.5;}
 void main(){
  vec2 f=gl_FragCoord.xy;vec2 c=R*.5;vec2 p=f-c;float k=R.y/600.;
  vec3 base=vec3(.07,.062,.085);
@@ -395,7 +395,7 @@ void main(){
   q+=grain(f,T)*.13;gl_FragColor=vec4(clamp(q,0.,1.),1.);return;}
  if(M>3.5){ // les dégradés de la planche « Boutons vivants »
   float t=T*1.3;vec2 u=f/U;vec2 s=u*.3+vec2(T*.03,0.);vec2 a=(f-R*.5)/U;vec3 q;float v;
-  if(M<4.5){v=fl(s*1.4,t*1.1);q=mix(vec3(.05,.045,.065),pal(.25+v*.7),smoothstep(.38,.95,v)*.95);}
+  if(M<4.5){v=fl(s*1.6,t*1.1);q=mix(C[0]*.55,pal(.18+v*.46),smoothstep(.05,.75,v));}
   else if(M<5.5){v=1.-f.y/R.y*.95+(sm(vec2(u.x*.7+t*.08,t*.12))-.5)*.75+(fl(s,t)-.5)*.2;q=pal(v*.92);}
   else if(M<6.5){vec2 z=u*.55+vec2(t*.04,0.);v=abs(sm(z+1.6*vec2(sm(z*1.4+t*.05),sm(z*1.3+4.-t*.04)))-.52);q=pal(.2+.28*sm(z*1.2+7.))+(pal(.86)-pal(.3))*exp(-v*26.)*.85;}
   else if(M<7.5){a.x*=.55;float l=length(a);float w=l<.001?0.:atan(a.y,a.x);v=.5+.5*sin(w*2.-l*4.5+t*.7+sm(a*1.5+t*.1)*3.);q=pal(.12+v*.66+(1.-smoothstep(0.,.7,l))*.18);}

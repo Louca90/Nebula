@@ -171,8 +171,7 @@ export const fixed = {
   liquidText: 'rgba(30, 10, 70, 0.45)',
   // Planche « Boutons vivants » : la fenêtre en pleine couleur (voile sombre vers le bas pour lire le texte,
   // texte secondaire, bouton discret), et la piste d'un anneau posé sur un dégradé.
-  windowVeilTop: 'rgba(10, 4, 20, 0.06)',
-  windowVeilLow: 'rgba(10, 4, 20, 0.66)',
+  windowVeil: '#0A0414',
   windowText: 'rgba(255, 255, 255, 0.86)',
   onLiquidSoft: 'rgba(255, 255, 255, 0.2)',
   onLiquidPressed: 'rgba(255, 255, 255, 0.34)',

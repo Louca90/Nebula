@@ -28,6 +28,7 @@ import { haptics } from "../haptics";
 import { EASE, morph } from "../motion";
 import { createStyles, fixed, spacing } from "../theme";
 import { toneSolid, type Tone } from "../tones";
+import { Draggable } from "./Draggable";
 import { LiquidWindow } from "./LiquidWindow";
 import { recentTouch } from "./touchPoint";
 import { useNavigationBarHeight } from "./ui";
@@ -184,6 +185,7 @@ function DialogBox({ dialog }: { dialog: Dialog }) {
             onLayout={place}
             style={[styles.place, { bottom: bottom + 34 }, pop]}
           >
+            <Draggable>
             <LiquidWindow
               tone={tone}
               icon={Icon}
@@ -234,6 +236,7 @@ function DialogBox({ dialog }: { dialog: Dialog }) {
                 </Pressable>
               )}
             </LiquidWindow>
+            </Draggable>
           </Reanimated.View>
         </Reanimated.View>
       </GestureHandlerRootView>

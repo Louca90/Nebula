@@ -44,7 +44,9 @@ function SongCard({ track, width, live, now, name, vinylDelay, bare }: { track: 
     <View style={[styles.card, { width }]}>
       {/* La pochette et son disque, centrés ensemble : le disque sort à droite sans décaler la pochette. */}
       <View style={[styles.coverRow, { paddingLeft: peek }]}>
-        <View style={styles.coverShadow}>
+        <View>
+          {/* L'ombre a la taille de la pochette, sans la place du disque : autour des deux, elle dessinait un cadre. */}
+          <View style={[styles.coverShadow, { width: cover, height: cover }]} />
           <VinylCover art={track.art} size={cover} live={live} peek={peek} radius={20} delay={vinylDelay} />
         </View>
       </View>
@@ -322,7 +324,7 @@ const useStyles = createStyles((colors) => ({
   under: { position: 'absolute', top: 0, zIndex: 0 },
   card: { alignItems: 'center', paddingTop: 12, paddingHorizontal: 8 },
   coverRow: { alignItems: 'center', marginBottom: 26 },
-  coverShadow: { borderRadius: 20, boxShadow: `0px 24px 48px ${fixed.scrim}` },
+  coverShadow: { position: 'absolute', left: 0, top: 0, borderRadius: 20, boxShadow: `0px 24px 48px ${fixed.scrim}` },
   cardTexts: { alignSelf: 'stretch', alignItems: 'center' },
   cardTitle: { fontSize: 24, fontWeight: '800', color: fixed.white, textAlign: 'center', letterSpacing: -0.4, lineHeight: 29 },
   cardArtist: { marginTop: 4, fontSize: 15, color: fixed.mutedLight, textAlign: 'center' },

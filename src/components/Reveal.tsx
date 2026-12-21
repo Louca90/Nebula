@@ -3,6 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { morph } from '../motion';
+import { Draggable } from './Draggable';
 
 // Un menu qui sort de son bouton (planche « Boutons vivants ») : le bouton grandit jusqu'à la taille du menu
 // et ses coins s'adoucissent. Le contenu, lui, ne bouge pas et ne s'étire pas : il est seulement découvert.
@@ -51,6 +52,8 @@ export function Reveal({ side, edge, from = 44, radius, style, contentStyle, bac
   });
   const corner = { [side]: 0, [edge]: 0 };
   return (
+    // Ouvert, le menu se tire du doigt et revient (Draggable).
+    <Draggable>
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ height }} accessibilityLabel={label}>
       {width > 0 && (
         <Reanimated.View style={[styles.clip, corner, style, clip]}>
@@ -61,6 +64,7 @@ export function Reveal({ side, edge, from = 44, radius, style, contentStyle, bac
         </Reanimated.View>
       )}
     </View>
+    </Draggable>
   );
 }
 
