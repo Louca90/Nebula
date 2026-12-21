@@ -12,6 +12,7 @@ import { chat } from '../chat/manager';
 import { clearThoughtNotification } from '../chat/notifications';
 import { useThoughtStats } from '../couple/thoughts';
 import { haptics } from '../haptics';
+import { LiquidFill } from '../components/liquid';
 import { Lily } from '../components/Lily';
 import { IconButton, useInsets } from '../components/ui';
 import { t } from '../i18n';
@@ -217,9 +218,9 @@ export function PenseScreen({ contact, onBack }: Props) {
   const linkStyle = useAnimatedStyle(() => ({ width: `${link.get() * 100}%` }));
   const bloom = useSharedValue(0);
   useEffect(() => {
-    bloom.set(together ? spring(1, 'rebond') : timing(0, DURATION.mascot));
+    bloom.set(together ? spring(1, 'souple') : timing(0, DURATION.mascot));
   }, [together, bloom]);
-  // Ensemble : la fleur se forme avec un rebond, puis bat en double toutes les 900 ms.
+  // Ensemble : la fleur se forme, puis bat en double toutes les 900 ms.
   const pulse = useSharedValue(1);
   useEffect(() => {
     if (!together) {
@@ -283,10 +284,11 @@ export function PenseScreen({ contact, onBack }: Props) {
               accessibilityLabel={t('pense.envoyer')}
               style={({ pressed }) => [styles.button, pressed && styles.pressed]}
             >
+              <LiquidFill look="tourbillon" />
               {/* Sous le doigt, une lueur douce s'allume derrière le lys (planche « Interactions »). */}
               <PressGlow light={lilyLight} size={BUTTON * 1.2} color={fixed.lanternCore} strength={0.35} centered={{ width: BUTTON, height: BUTTON }} />
               <Reanimated.View style={beatStyle}>
-                <Lily size={104} color={colors.text} open={open} />
+                <Lily size={104} color={fixed.white} open={open} />
               </Reanimated.View>
             </Pressable>
           </GestureDetector>
@@ -322,6 +324,7 @@ export function PenseScreen({ contact, onBack }: Props) {
           accessibilityLabel={t('pense.poser')}
           style={[styles.hold, mine && styles.holdOn]}
         >
+          {mine && <LiquidFill look="tourbillon" tone="rose" />}
           <Text style={[styles.holdLabel, mine && styles.holdLabelOn]}>{t('pense.poser')}</Text>
         </Pressable>
       </View>
@@ -503,6 +506,7 @@ const useStyles = createStyles((colors) => ({
     minHeight: 20,
   },
   hold: {
+    overflow: 'hidden',
     height: 48,
     borderRadius: 24,
     backgroundColor: colors.accent,
@@ -518,6 +522,6 @@ const useStyles = createStyles((colors) => ({
     color: colors.onAccent,
   },
   holdLabelOn: {
-    color: colors.onSignature,
+    color: fixed.white,
   },
 }));

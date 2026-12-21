@@ -1,6 +1,6 @@
 import { ComponentType, useEffect, useState, useSyncExternalStore } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import Reanimated, { interpolateColor, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { Bell, Check, ChevronRight, MessageCircle, Search, ShieldCheck, Timer, Trash2, Volume2, VolumeX } from 'lucide-react-native';
 
 import { ContactProfile, deleteMessages, getMediaMessages, getMutedKinds, MessageKind, setMutedKinds } from '../chat/database';
@@ -19,6 +19,7 @@ import { ROUTE } from './chat/constants';
 import { ephemeralLabel } from './chat/format';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
 import { t, TextKey } from '../i18n';
+import { CropTabs } from '../components/CropTabs';
 import { PageBackdrop } from '../components/PageBackdrop';
 
 type Props = {
@@ -79,34 +80,6 @@ function ActionCard({ icon: Icon, label, on, onPress }: { icon: ComponentType<{ 
         </Text>
       </Reanimated.View>
     </WakePressable>
-  );
-}
-
-// Les deux onglets, soulignés en couleur signature : le trait glisse d'un onglet à l'autre.
-function Tabs({ tab, mediaCount, onChange }: { tab: Tab; mediaCount: number; onChange: (tab: Tab) => void }) {
-  const colors = useColors();
-  const styles = useStyles();
-  const [width, setWidth] = useState(0);
-  const progress = useSharedValue(tab === 'media' ? 1 : 0);
-  useEffect(() => {
-    progress.set(timing(tab === 'media' ? 1 : 0, TAB_MS));
-  }, [tab, progress]);
-  const text = colors.text;
-  const muted = colors.textMuted;
-  const underline = useAnimatedStyle(() => ({ transform: [{ translateX: (progress.get() * width) / 2 }] }));
-  const profileLabel = useAnimatedStyle(() => ({ color: interpolateColor(progress.get(), [0, 1], [text, muted]) }));
-  const mediaLabel = useAnimatedStyle(() => ({ color: interpolateColor(progress.get(), [0, 1], [muted, text]) }));
-
-  return (
-    <View style={styles.tabs} accessibilityRole="tablist" onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
-      <Pressable style={styles.tab} onPress={() => onChange('profile')} accessibilityRole="tab" accessibilityState={{ selected: tab === 'profile' }}>
-        <Reanimated.Text style={[styles.tabLabel, profileLabel]}>{t('contact.ongletProfil')}</Reanimated.Text>
-      </Pressable>
-      <Pressable style={styles.tab} onPress={() => onChange('media')} accessibilityRole="tab" accessibilityState={{ selected: tab === 'media' }}>
-        <Reanimated.Text style={[styles.tabLabel, mediaLabel]}>{t('contact.ongletMediasNombre', { n: mediaCount })}</Reanimated.Text>
-      </Pressable>
-      {width > 0 && <Reanimated.View style={[styles.underline, { width: width / 2 }, underline]} />}
-    </View>
   );
 }
 
@@ -233,7 +206,15 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
             ))}
           </View>
 
-          <Tabs tab={tab} mediaCount={messages.length} onChange={setTab} />
+          <CropTabs
+            options={[
+              { value: 'profile', label: t('contact.ongletProfil') },
+              { value: 'media', label: t('contact.ongletMediasNombre', { n: messages.length }) },
+            ]}
+            value={tab}
+            onChange={setTab}
+            style={styles.tabs}
+          />
 
           <Reanimated.View key={tab} entering={enterUp(10, TAB_MS)} style={styles.tabContent}>
             {tab === 'media' ? (
@@ -338,27 +319,7 @@ const useStyles = createStyles((colors) => ({
     color: colors.text,
   },
   tabs: {
-    flexDirection: 'row',
     marginTop: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  tab: {
-    flex: 1,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  underline: {
-    position: 'absolute',
-    left: 0,
-    bottom: -1,
-    height: 2,
-    backgroundColor: colors.signatureStrong,
   },
   tabContent: {
     paddingTop: spacing.md,
@@ -418,30 +379,5 @@ const useStyles = createStyles((colors) => ({
   save: {
     paddingHorizontal: 14,
     paddingBottom: 12,
-  },
-  block: {
-    height: 52,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  blockLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  remove: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-    padding: spacing.sm,
-  },
-  removeLabel: {
-    fontSize: 14,
-    color: colors.textMuted,
   },
 }));

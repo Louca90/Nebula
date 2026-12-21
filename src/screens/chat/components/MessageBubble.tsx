@@ -5,7 +5,9 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { Forward, Reply } from 'lucide-react-native';
 
 import { Message } from '../../../chat/database';
-import { createStyles, ephemeralBubble, radius, spacing, useColors } from '../../../theme';
+import { type BubblePalette, createStyles, ephemeralBubble, fixed, radius, spacing, useColors } from '../../../theme';
+import { toneSolid } from '../../../tones';
+import { SpecialFill } from './SpecialFill';
 
 import { AlbumGrid, albumHeight } from './AlbumGrid';
 import { FileContent } from './FileContent';
@@ -114,6 +116,9 @@ function groupCorners(position: GroupPosition, mine: boolean) {
 // (envoyés ou reçus) font leur entrée, pas ceux qu'on retrouve en défilant.
 const shownIds = new Set<string>();
 const POP_MS = 240;
+const SPECIAL_MS = 460;
+const SPECIAL_LINE = 28;
+const SPECIAL_PALETTE: BubblePalette = { background: toneSolid('rose'), text: fixed.white, muted: fixed.windowText, track: fixed.onLiquidSoft, accent: fixed.white };
 // Message envoyé : la bulle part du champ de saisie et glisse jusqu'à sa place (courbe douce, sans rebond).
 const FLY_MS = 640;
 const FLY_EASING = Easing.bezier(0.4, 0, 0.2, 1);
@@ -163,7 +168,9 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
   const bare = !!album || isBareMedia(message) || isArrivingCover(message) || emojis > 0;
   // Message éphémère : bulle vide cernée de pointillés, pour le distinguer de ceux qui restent.
   const fleeting = message.expires_at ? ephemeralBubble(mine ? palettes.mine : palettes.theirs, colors) : null;
-  const palette = fleeting ?? (mine ? palettes.mine : palettes.theirs);
+  // Message spécial : bulle plus grande, texte en grand sur le dégradé rose. Un emoji seul reste sans bulle.
+  const special = message.kind === 'text' && !bare && message.forwarded !== 1 && !!message.meta && parseMeta(message.meta).special === true && !parseMusicText(message.text);
+  const palette: BubblePalette = special ? SPECIAL_PALETTE : fleeting ?? (mine ? palettes.mine : palettes.theirs);
   // Un album montre les réactions de tous ses médias.
   const reactions = (album ? album.members : [message]).flatMap((member) => [member.their_reaction, member.my_reaction]).filter(Boolean);
   const linkPreview = message.kind === 'text' && message.meta ? parseMeta(message.meta).preview : undefined;
@@ -188,8 +195,8 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
     if (shownIds.has(message.id)) return;
     shownIds.add(message.id);
     if (fromDots.current) pop.set(spring(1, 'vif'));
-    else if (!origin.current) pop.set(withTiming(1, config(POP_MS)));
-  }, [message.id, pop]);
+    else if (!origin.current) pop.set(withTiming(1, config(special ? SPECIAL_MS : POP_MS)));
+  }, [message.id, pop, special]);
 
   // La bulle est placée : elle saute (invisible) à l'endroit du champ puis glisse jusqu'à sa place.
   const land = () => {
@@ -204,14 +211,7 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
         fromX.set(dx);
         fromY.set(dy);
         flying.set(1);
-        // Posée : la bulle grossit à peine puis se calme (planche « Envoyer »).
-        const bump = config(90);
-        pop.set(
-          withTiming(1, config(FLY_MS, FLY_EASING), (finished) => {
-            'worklet';
-            if (finished) scale.set(withSequence(withTiming(1.06, bump), spring(1, 'rebond')));
-          }),
-        );
+        pop.set(withTiming(1, config(FLY_MS, FLY_EASING)));
       } else {
         pop.set(withTiming(1, config(POP_MS)));
       }
@@ -245,7 +245,7 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
       };
     }
     if (dots.get()) {
-      // Née des points : petite pilule en bas à gauche, qui s'ouvre en bulle (léger rebond).
+      // Née des points : petite pilule en bas à gauche, qui s'ouvre en bulle.
       return {
         opacity: interpolate(p, [0, 0.2], [0, 1], 'clamp'),
         transformOrigin: 'left bottom',
@@ -257,6 +257,9 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
       transform: [{ translateX: swipe.get() }, { translateY: 10 * rest }, { scale: scale.get() * (0.96 + 0.04 * p) }],
     };
   });
+
+  // Un message spécial se met au point pendant qu'il arrive.
+  const focus = useAnimatedStyle(() => ({ filter: [{ blur: 10 * (1 - pop.get()) }] }));
 
   const select = () => {
     onSelect?.(message, (done) => container.current?.measureInWindow((x, y, width, height) => done({ x, y, width, height })));
@@ -331,8 +334,9 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
           onPress={press}
           onLongPress={select}
           delayLongPress={LONG_PRESS_MS}
-          style={bare ? styles.bare : [styles.bubble, groupCorners(place, mine), { backgroundColor: palette.background }, fleeting && styles.fleeting, fleeting && { borderColor: fleeting.border }]}
+          style={bare ? styles.bare : [styles.bubble, groupCorners(place, mine), { backgroundColor: palette.background }, special && styles.special, fleeting && styles.fleeting, fleeting && { borderColor: special ? fixed.windowText : fleeting.border }]}
         >
+          {special && <SpecialFill seed={message.text.length} />}
           {message.forwarded === 1 && (
             <View style={[styles.forwarded, bare && styles.forwardedBare]}>
               <Forward size={13} color={bare ? colors.textMuted : palette.muted} strokeWidth={1.75} />
@@ -348,7 +352,13 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
             <MusicContent message={message} share={musicShare} name={name} palette={palette} onLongPress={select} />
           ) : message.kind === 'text' ? (
             <>
-              <FittedText text={message.text} style={[styles.text, { color: palette.text }]} background={palette.background} fit={fit} />
+              {special ? (
+                <Reanimated.View style={focus}>
+                  <FittedText text={message.text} style={styles.specialText} background={palette.background} fit={fit} lineHeight={SPECIAL_LINE} />
+                </Reanimated.View>
+              ) : (
+                <FittedText text={message.text} style={[styles.text, { color: palette.text }]} background={palette.background} fit={fit} />
+              )}
               {/* Pas dans la sélection d'un message replié : la carte n'y aurait pas sa place. */}
               {linkPreview && !fit && <LinkPreviewCard preview={linkPreview} palette={palette} />}
             </>
@@ -426,6 +436,20 @@ const useLocalStyles = createStyles((colors) => ({
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     borderRadius: radius.lg,
+  },
+  special: {
+    overflow: 'hidden',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  specialText: {
+    fontSize: 21,
+    lineHeight: SPECIAL_LINE,
+    fontWeight: '700',
+    color: fixed.white,
+    textShadowColor: fixed.liquidText,
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 8,
   },
   // Le contour prend sa place sur la marge intérieure : la bulle garde exactement sa taille.
   fleeting: {

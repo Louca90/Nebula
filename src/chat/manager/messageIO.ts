@@ -296,8 +296,8 @@ function receiveText(core: ChatCore, contact: string, data: Payload): string | n
     reply_to: typeof data.reply_to === 'string' ? data.reply_to : null,
     forwarded: data.forwarded === true ? 1 : 0,
     conn_session: core.sessionFor(contact),
-    // Un texte ne transporte que l'aperçu de son lien, préparé par l'expéditeur.
-    meta: encodeMeta({ preview: sanitizeMeta(data.meta)?.preview }),
+    // Un texte ne transporte que l'aperçu de son lien, préparé par l'expéditeur, et la marque d'un message spécial.
+    meta: encodeMeta({ preview: sanitizeMeta(data.meta)?.preview, special: sanitizeMeta(data.meta)?.special }),
   });
   core.typingUntil.delete(contact);
   core.recordingUntil.delete(contact);

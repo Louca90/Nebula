@@ -3,6 +3,7 @@ import type { GestureResponderEvent, View } from 'react-native';
 
 import { ChatMenu, type ChatMenuItem } from '../screens/chat/components/ChatMenu';
 import { CallDrop } from '../screens/chat/components/CallDrop';
+import { SendMenu } from '../screens/chat/components/SendMenu';
 import { ProfilePeek } from '../screens/chat/components/ProfilePeek';
 import { haptics } from '../haptics';
 import type { Rect } from '../screens/chat/types';
@@ -16,7 +17,7 @@ export type PopItem = ChatMenuItem;
 // La fiche de l'autre qui sort de sa photo (accueil, carte), les mêmes actions que dans la conversation.
 export type PeekProps = Omit<Parameters<typeof ProfilePeek>[0], 'from' | 'onClose'>;
 
-type Current = { kind: 'profile'; from: Rect; props: PeekProps } | { kind: 'menu'; from: Rect; items: PopItem[]; width?: number } | { kind: 'call'; from: Rect; above: boolean; onVoice: () => void; onVideo: () => void } | null;
+type Current = { kind: 'profile'; from: Rect; props: PeekProps } | { kind: 'menu'; from: Rect; items: PopItem[]; width?: number } | { kind: 'call'; from: Rect; above: boolean; onVoice: () => void; onVideo: () => void } | { kind: 'send'; from: Rect; onSpecial: () => void; onSchedule: () => void } | null;
 
 let current: Current = null;
 const listeners = new Set<() => void>();
@@ -38,6 +39,13 @@ export function showPopMenu(from: Rect, items: PopItem[], width?: number) {
 export function showCallDrop(from: Rect, onVoice: () => void, onVideo: () => void, above = false) {
   haptics.select();
   current = { kind: 'call', from, above, onVoice, onVideo };
+  emit();
+}
+
+// Maintenir Envoyer : « Message spécial » ou « Programmer », depuis le bouton.
+export function showSendMenu(from: Rect, onSpecial: () => void, onSchedule: () => void) {
+  haptics.select();
+  current = { kind: 'send', from, onSpecial, onSchedule };
   emit();
 }
 
@@ -74,5 +82,6 @@ export function PopMenuHost() {
   if (!shown) return null;
   if (shown.kind === 'profile') return <ProfilePeek {...shown.props} from={shown.from} onClose={closePopMenu} />;
   if (shown.kind === 'call') return <CallDrop rect={shown.from} above={shown.above} onVoice={shown.onVoice} onVideo={shown.onVideo} onClose={closePopMenu} />;
+  if (shown.kind === 'send') return <SendMenu from={shown.from} onSpecial={shown.onSpecial} onSchedule={shown.onSchedule} onClose={closePopMenu} />;
   return <ChatMenu items={shown.items} from={shown.from} width={shown.width} onClose={closePopMenu} />;
 }

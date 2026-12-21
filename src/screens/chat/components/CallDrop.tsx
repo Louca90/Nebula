@@ -3,11 +3,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { PhoneIcon, VideoIcon } from '../../../components/AnimatedIcons';
+import { LiquidFill } from '../../../components/liquid';
 import { haptics } from '../../../haptics';
 import { t } from '../../../i18n';
 import { spring, timing } from '../../../motion';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
-import { createStyles, fixed, useColors } from '../../../theme';
+import { createStyles, fixed } from '../../../theme';
+import { toneSolid } from '../../../tones';
 import type { Rect } from '../types';
 
 // Taille des deux ronds, et l'écart entre eux.
@@ -16,15 +18,14 @@ const GAP = 10;
 const CLOSE_MS = 180;
 
 // Appel et vidéo (planche « Interactions ») : à l'appui sur le téléphone, deux ronds séparés sortent du
-// bouton, l'un sous l'autre, sur le fond élevé des menus, chacun avec son nom. Aucune liaison entre eux.
+// bouton, l'un sous l'autre, verts comme tout ce qui appelle, chacun avec son nom. Aucune liaison entre eux.
 // Un appui à côté ou le retour d'Android referme. above : les ronds montent au lieu de descendre.
 export function CallDrop({ rect, onVoice, onVideo, onClose, above = false }: { rect: Rect; onVoice: () => void; onVideo: () => void; onClose: () => void; above?: boolean }) {
-  const colors = useColors();
   const styles = useStyles();
   const open = useSharedValue(0);
   const [closing, setClosing] = useState(false);
   useEffect(() => {
-    open.set(spring(1, 'rebond'));
+    open.set(spring(1, 'souple'));
   }, [open]);
   const close = (then?: () => void) => {
     if (closing) return;
@@ -73,7 +74,8 @@ export function CallDrop({ rect, onVoice, onVideo, onClose, above = false }: { r
               {short}
             </Text>
             <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
-              <Icon size={22} color={colors.text} autoPlay delay={120 + index * 60} />
+              <LiquidFill look="liquide" tone="vert" seed={index} />
+              <Icon size={22} color={fixed.white} autoPlay delay={120 + index * 60} />
             </Pressable>
           </Reanimated.View>
         ))}
@@ -102,11 +104,12 @@ const useStyles = createStyles((colors) => ({
     borderRadius: SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.elevated,
+    overflow: 'hidden',
+    backgroundColor: toneSolid('vert'),
     boxShadow: `0px 10px 26px ${fixed.dropShadow}`,
   },
   pressed: {
-    backgroundColor: colors.elevatedActive,
+    opacity: 0.8,
   },
   label: {
     fontSize: 13,

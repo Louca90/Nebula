@@ -1,13 +1,13 @@
 import { ComponentType, Fragment } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Check } from 'lucide-react-native';
-import Reanimated, { ReduceMotion, withDelay, withSpring, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
+import Reanimated, { ReduceMotion, withDelay, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 
+import { Reveal } from '../../../components/Reveal';
 import { useInsets } from '../../../components/ui';
-import { Stretchy } from '../../../components/Stretchy';
 import type { AnimatedIconProps } from '../../../components/AnimatedIcons';
 import { t } from '../../../i18n';
-import { DURATION, EASE, exitFade, SPRING } from '../../../motion';
+import { DURATION, EASE, exitFade } from '../../../motion';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
 import { createStyles, spacing, useColors } from '../../../theme';
 import type { Rect } from '../types';
@@ -38,20 +38,6 @@ function config(duration: number) {
   return { duration, easing: EASE, reduceMotion: ReduceMotion.System };
 }
 
-// Le menu sort du bouton comme une goutte : petit et rond sous l'icône, il s'étire vers le bas puis en
-// largeur (ressort doux), et ses lignes tombent l'une après l'autre.
-const menuIn: EntryExitAnimationFunction = () => {
-  'worklet';
-  const soft = { ...SPRING.doux, mass: 1, reduceMotion: ReduceMotion.System };
-  return {
-    initialValues: { opacity: 0, transform: [{ scaleX: 0.18 }, { scaleY: 0.08 }] },
-    animations: {
-      opacity: withTiming(1, config(120)),
-      transform: [{ scaleX: withDelay(40, withSpring(1, soft)) }, { scaleY: withSpring(1, soft) }],
-    },
-  };
-};
-
 // Les lignes tombent de 10 points, un peu plus petites, l'une après l'autre.
 function itemIn(index: number): EntryExitAnimationFunction {
   return () => {
@@ -78,23 +64,25 @@ export function ChatMenu({ items, onClose, right = spacing.md, width = MENU_WIDT
   const screen = useWindowDimensions();
   useBackInterceptor(true, onClose);
   let place: object = { top: top + HEADER_HEIGHT, right, width };
-  let origin = `${width - 22}px 0px`;
+  let side: 'left' | 'right' = 'right';
+  let edge: 'top' | 'bottom' = 'top';
   if (from) {
     const below = from.y + from.height / 2 < screen.height * 0.55;
     const onRight = from.x + from.width / 2 > screen.width / 2;
     const vertical = below ? { top: from.y + from.height + 6 } : { bottom: screen.height - from.y + 6 };
-    const side = onRight ? { right: Math.max(spacing.sm, screen.width - from.x - from.width) } : { left: Math.max(spacing.sm, from.x) };
-    place = { ...vertical, ...side, width };
-    origin = `${onRight ? width - 22 : 22}px ${below ? '0px' : '100%'}`;
+    const beside = onRight ? { right: Math.max(spacing.sm, screen.width - from.x - from.width) } : { left: Math.max(spacing.sm, from.x) };
+    place = { ...vertical, ...beside, width };
+    side = onRight ? 'right' : 'left';
+    edge = below ? 'top' : 'bottom';
   }
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Reanimated.View entering={scrimIn} exiting={exitFade(DURATION.small)} style={[StyleSheet.absoluteFill, styles.scrim]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('commun.fermer')} />
       </Reanimated.View>
-      {/* On peut tirer le menu : il s'étire vers le doigt et revient (Stretchy). */}
-      <Stretchy style={[styles.place, place]}>
-      <Reanimated.View entering={menuIn} exiting={exitFade(DURATION.small)} style={[styles.menu, { width, transformOrigin: origin }]} accessibilityRole="menu">
+      {/* Le bouton grandit jusqu'à la taille du menu ; les lignes, elles, ne s'étirent pas. */}
+      <Reanimated.View exiting={exitFade(DURATION.small)} style={[styles.place, place]} accessibilityRole="menu">
+      <Reveal side={side} edge={edge} radius={22} style={styles.menu} contentStyle={styles.content}>
         {items.map((item, index) => {
           const color = item.danger ? colors.danger : colors.text;
           const Icon = item.icon;
@@ -123,8 +111,8 @@ export function ChatMenu({ items, onClose, right = spacing.md, width = MENU_WIDT
             </Fragment>
           );
         })}
+      </Reveal>
       </Reanimated.View>
-      </Stretchy>
     </View>
   );
 }
@@ -136,9 +124,10 @@ const useStyles = createStyles((colors) => ({
   place: {
     position: 'absolute',
   },
-  menu: {
+  content: {
     padding: 6,
-    borderRadius: 22,
+  },
+  menu: {
     backgroundColor: colors.elevated,
     boxShadow: `0px 18px 48px ${colors.shadow}`,
   },

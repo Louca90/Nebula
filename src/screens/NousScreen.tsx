@@ -40,7 +40,7 @@ import { OnlineRing, useRingArrival } from '../components/OnlineRing';
 import { Avatar, useInsets } from '../components/ui';
 import { PressGlow, PressWake, usePressLight } from '../components/pressLight';
 import { callFrom, peekFrom } from '../components/popMenu';
-import { useFollow } from '../components/follow';
+import { LiquidFill } from '../components/liquid';
 import { HoldRing } from './chat/components/HoldRing';
 import { ephemeralLabel } from './chat/format';
 import { dateLocale, t } from '../i18n';
@@ -707,7 +707,9 @@ function MoodSheet({ current, onClose, onPick }: { current: MoodId | null; onClo
   return (
     <Sheet title={t('humeur.question')} onClose={onClose}>
       {(close) => (
+        // Nébula : l'horizon de la question du matin, derrière les humeurs.
         <View style={styles.moodGrid}>
+          <LiquidFill look="horizon" />
           {MOODS.map((mood) => (
             <Pressable
               key={mood}
@@ -716,7 +718,7 @@ function MoodSheet({ current, onClose, onPick }: { current: MoodId | null; onClo
               accessibilityState={{ checked: current === mood }}
               style={({ pressed }) => [styles.moodChoice, current === mood && styles.moodChoiceOn, pressed && styles.pressed]}
             >
-              <MoodIcon mood={mood} size={24} color={current === mood ? fixed.onSignatureSoft : fixed.lilac} />
+              <MoodIcon mood={mood} size={24} color={fixed.white} />
               <Text style={styles.moodChoiceLabel}>{t(`humeur.${mood}`)}</Text>
             </Pressable>
           ))}
@@ -731,7 +733,7 @@ function MoodSheet({ current, onClose, onPick }: { current: MoodId | null; onClo
 // autour du rond pendant le maintien, puis l'action se fait (Pense à toi : une pensée forte).
 function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { label: string; badge?: number; onPress: () => void; onLongPress?: (ref: { current: ViewRef | null }) => void; hold?: () => void; children: ReactNode }) {
   const styles = useStyles();
-  const press = usePressScale(0.9, 'rebond');
+  const press = usePressScale(0.9, 'souple');
   const self = useRef<ViewRef>(null);
   const circle = useRef<ViewRef>(null);
   const ring = useSharedValue(0);
@@ -742,7 +744,6 @@ function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { l
     cancelAnimation(ring);
     ring.set(withTiming(0, { duration: 150 }));
   };
-  const follow = useFollow();
   return (
     <Pressable
       ref={self}
@@ -761,16 +762,14 @@ function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { l
       accessibilityLabel={label}
       style={styles.action}
     >
-      <Reanimated.View {...follow.handlers} style={follow.style}>
-        <Reanimated.View ref={circle} collapsable={false} style={[styles.actionCircle, press.style]}>
-          {hold && <HoldRing size={56} progress={ring} />}
-          {children}
-          {!!badge && (
-            <View style={styles.actionBadge}>
-              <Text style={styles.actionBadgeText}>{badge}</Text>
-            </View>
-          )}
-        </Reanimated.View>
+      <Reanimated.View ref={circle} collapsable={false} style={[styles.actionCircle, press.style]}>
+        {hold && <HoldRing size={56} progress={ring} />}
+        {children}
+        {!!badge && (
+          <View style={styles.actionBadge}>
+            <Text style={styles.actionBadgeText}>{badge}</Text>
+          </View>
+        )}
       </Reanimated.View>
       <Text style={styles.actionLabel} numberOfLines={1}>
         {label}
@@ -1217,7 +1216,10 @@ const useStyles = createStyles((colors) => ({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     rowGap: 10,
-    paddingBottom: 8,
+    padding: 12,
+    marginBottom: 8,
+    borderRadius: 26,
+    overflow: 'hidden',
   },
   moodChoice: {
     width: '31%',
@@ -1225,15 +1227,17 @@ const useStyles = createStyles((colors) => ({
     gap: 6,
     paddingVertical: 14,
     borderRadius: 18,
-    backgroundColor: colors.signature,
+    backgroundColor: fixed.scrim,
   },
   moodChoiceOn: {
-    backgroundColor: fixed.lilacDeep,
+    borderWidth: 2,
+    paddingVertical: 12,
+    borderColor: fixed.white,
   },
   moodChoiceLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.text,
+    color: fixed.white,
   },
   mediaHead: {
     flexDirection: 'row',

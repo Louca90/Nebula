@@ -16,11 +16,11 @@ import { connectSpotify, isListeningNow, type Track, useMusic, useSpotifyConnect
 import { musicText } from '../music/share';
 import { Contact } from '../storage';
 import { createStyles, fixed } from '../theme';
-import { GrainButton, GrainOverlay } from '../components/nebula';
+import { GrainButton } from '../components/nebula';
 import { IconButton, useInsets } from '../components/ui';
 import { VinylCover } from '../components/gestures/Vinyl';
 import { relativeTime } from './home/listFormat';
-import { LiquidFill } from '../components/liquid';
+import { Morph, MorphLabel } from '../components/morph';
 
 type Props = { partner: Contact | null; onBack: () => void };
 
@@ -65,58 +65,14 @@ function SongCard({ track, width, live, now, name, vinylDelay, bare }: { track: 
   );
 }
 
-// « Lui dire que tu aimes » : le bouton ne bouge pas. Le cœur bat une fois (1 → 1,3 → 1, Rebond) et une
-// onde rose part de lui, le fond se teinte de rose et le texte devient « … le saura » en fondu, puis revient.
+// « Lui dire que tu aimes » : discret au repos ; touché, il devient rose, sa taille suit le texte et il
+// annonce « … le saura ».
 function LikeButton({ liked, disabled, name, onPress }: { liked: boolean; disabled: boolean; name: string; onPress: () => void }) {
-  const styles = useStyles();
-  const on = useSharedValue(liked ? 1 : 0);
-  const beat = useSharedValue(1);
-  const wave = useSharedValue(0);
-  const press = useSharedValue(1);
-  useEffect(() => {
-    on.set(withTiming(liked ? 1 : 0, { duration: 260 }));
-    if (liked) {
-      beat.set(withSequence(withTiming(1.3, { duration: 120 }), spring(1, 'rebond')));
-      wave.set(0);
-      wave.set(withTiming(1, { duration: 520 }));
-    }
-  }, [liked, on, beat, wave]);
-  const tint = useAnimatedStyle(() => ({ opacity: on.get() }));
-  const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: beat.get() }] }));
-  const waveStyle = useAnimatedStyle(() => ({ opacity: wave.get() > 0 && wave.get() < 1 ? 0.5 * (1 - wave.get()) : 0, transform: [{ scale: 1 + 1.4 * wave.get() }] }));
-  const ask = useAnimatedStyle(() => ({ opacity: 1 - on.get(), transform: [{ translateY: -6 * on.get() }] }));
-  const done = useAnimatedStyle(() => ({ opacity: on.get(), transform: [{ translateY: 6 * (1 - on.get()) }] }));
-  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: press.get() }] }));
+  const label = liked ? t('musique.elleLeSaura', { nom: name }) : t('musique.direAime');
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      onPressIn={() => press.set(spring(0.97, 'vif'))}
-      onPressOut={() => press.set(spring(1, 'doux'))}
-      accessibilityRole="button"
-      accessibilityLabel={liked ? t('musique.elleLeSaura', { nom: name }) : t('musique.direAime')}
-    >
-      <Reanimated.View style={[styles.likeButton, pressStyle]}>
-        <GrainOverlay opacity={0.25} />
-        <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.likeTint, tint]}>
-          {liked && <LiquidFill sheen seed={11} />}
-        </Reanimated.View>
-        <View style={styles.likeInner}>
-          <View style={styles.likeHeart}>
-            <Reanimated.View style={[styles.likeWave, waveStyle]} />
-            <Reanimated.View style={heartStyle}>
-              <Heart size={18} color={fixed.heart} fill={fixed.heart} strokeWidth={1.5} />
-            </Reanimated.View>
-          </View>
-          <View>
-            <Reanimated.Text style={[styles.likeLabel, ask]}>{t('musique.direAime')}</Reanimated.Text>
-            <Reanimated.Text style={[styles.likeLabel, styles.likeLabelOn, styles.likeLabelOver, done]} numberOfLines={1}>
-              {t('musique.elleLeSaura', { nom: name })}
-            </Reanimated.Text>
-          </View>
-        </View>
-      </Reanimated.View>
-    </Pressable>
+    <Morph step={liked ? 'on' : 'off'} tone="rose" surface={liked ? 'liquid' : 'smoke'} disabled={disabled} onPress={onPress} label={label}>
+      <MorphLabel icon={<Heart size={18} color={liked ? fixed.white : fixed.heart} fill={liked ? fixed.white : fixed.heart} strokeWidth={1.5} />} text={label} />
+    </Morph>
   );
 }
 
@@ -168,7 +124,7 @@ function PileCard({ card, top, first, swipe, lift, width, away, track, live, now
       <Reanimated.View entering={first ? enterUp(12, 320) : undefined} collapsable={false} pointerEvents={top ? 'auto' : 'none'} style={[top ? styles.over : styles.under, style]}>
         <Pressable
           onLongPress={(event) => {
-            pressed.set(withSequence(withTiming(0.96, { duration: 120 }), spring(1, 'rebond')));
+            pressed.set(withSequence(withTiming(0.96, { duration: 120 }), spring(1, 'souple')));
             onMenu(event);
           }}
           delayLongPress={350}
@@ -322,6 +278,7 @@ export function MusicScreen({ partner, onBack }: Props) {
             <View style={styles.actions}>
               <GrainButton
                 variant="liquid"
+                look="encre"
                 label={connected ? t('musique.ecouterSpotify') : t('musique.connecterCourt')}
                 icon={<Play size={18} color={fixed.white} fill={fixed.white} strokeWidth={1.5} />}
                 onPress={() => listen(shown)}
@@ -344,7 +301,7 @@ export function MusicScreen({ partner, onBack }: Props) {
         ) : (
           <Reanimated.View entering={enterUp(12, 300)} style={styles.empty}>
             <Text style={styles.emptyText}>{connected ? t('musique.rien', { nom: name }) : t('musique.connecter')}</Text>
-            {!connected && <GrainButton variant="liquid" label={t('musique.connecterCourt')} onPress={() => listen(null)} />}
+            {!connected && <GrainButton variant="liquid" look="encre" label={t('musique.connecterCourt')} onPress={() => listen(null)} />}
           </Reanimated.View>
         )}
       </ScrollView>
@@ -374,23 +331,6 @@ const useStyles = createStyles((colors) => ({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: fixed.frostEdge },
   dotOn: { width: 18, backgroundColor: fixed.lilac },
   actions: { alignSelf: 'stretch', marginTop: 28, marginHorizontal: 24, gap: 12 },
-  likeButton: {
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: fixed.frost,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: fixed.frostEdge,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  likeTint: { borderRadius: 26, overflow: 'hidden', backgroundColor: fixed.heartSoft },
-  likeHeart: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
-  likeWave: { position: 'absolute', width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: fixed.heart },
-  likeLabelOver: { position: 'absolute', left: 0, right: 0, top: 0 },
-  likeInner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  likeLabel: { fontSize: 16, fontWeight: '600', color: fixed.white },
-  likeLabelOn: { color: fixed.white, textShadowColor: fixed.liquidText, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
   mineRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: fixed.frost, borderWidth: StyleSheet.hairlineWidth, borderColor: fixed.frostEdge },
   mineArt: { width: 44, height: 44, borderRadius: 8, backgroundColor: fixed.cardSolid },
   mineLabel: { fontSize: 12, color: fixed.mutedLight },

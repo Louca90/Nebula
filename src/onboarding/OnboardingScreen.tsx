@@ -281,7 +281,7 @@ export function OnboardingScreen({ mode, initialStep, onDone }: Props) {
                 <IconButton onPress={() => setGalleryOpen(true)} label={t('profil.choisirPhoto')} hitSlop={0} style={styles.photo}>
                   <Avatar uri={photo} size={104} />
                   <View style={styles.photoBadge}>
-                    <Camera size={18} color={fixed.onGrainButton} strokeWidth={1.75} />
+                    <Camera size={18} color={fixed.white} strokeWidth={1.75} />
                   </View>
                 </IconButton>
                 <TextInput

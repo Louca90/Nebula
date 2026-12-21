@@ -14,6 +14,7 @@ import { Sheet } from '../components/Sheet';
 import { EmptyState } from '../components/EmptyState';
 import { Toggle } from '../components/Toggle';
 import { IconButton, useInsets } from '../components/ui';
+import { HoldButton } from '../components/morph';
 import { GrainButton } from '../components/nebula';
 import { dateLocale, t } from '../i18n';
 import { enterUp, timing } from '../motion';
@@ -128,7 +129,8 @@ function DateSheet({ initial, initialAt, mode, onClose, onSave }: { initial: Cou
             </View>
           )}
           <GrainButton
-            sheen
+            variant={ready ? 'liquid' : 'smoke'}
+            look="marbre"
             label={t('dates.enregistrer')}
             disabled={!ready}
             onPress={() => close(() => onSave({ id: initial?.id ?? to_base64(randombytes_buf(9)), title: title.trim(), at, yearly }))}
@@ -188,9 +190,7 @@ function DateRow({ date, open, now, first, onToggle, onEdit, onDelete }: { date:
         <Pressable onPress={onEdit} style={styles.chip}>
           <Text style={styles.chipText}>{t('dates.changer')}</Text>
         </Pressable>
-        <Pressable onPress={onDelete} style={[styles.chip, styles.chipDanger]}>
-          <Text style={[styles.chipText, styles.chipDangerText]}>{t('dates.supprimer')}</Text>
-        </Pressable>
+        <HoldButton height={32} label={t('boutons.tenir')} onDone={onDelete} />
       </Reanimated.View>
     </View>
   );
@@ -361,8 +361,6 @@ const useStyles = createStyles((colors) => ({
   panel: { overflow: 'hidden', flexDirection: 'row', gap: 8, paddingLeft: 70, paddingRight: 16 },
   chip: { height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.signature, justifyContent: 'center' },
   chipText: { fontSize: 12, fontWeight: '600', color: colors.onSignature },
-  chipDanger: { backgroundColor: colors.dangerSoft },
-  chipDangerText: { color: colors.danger },
   add: { marginTop: 14, marginHorizontal: 12 },
   split: { flexDirection: 'row', gap: 8, marginTop: 10, marginHorizontal: 12 },
   splitBox: { flex: 1, paddingVertical: 12, borderRadius: 18, backgroundColor: colors.surface, alignItems: 'center' },

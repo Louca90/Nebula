@@ -438,6 +438,20 @@ export const de: Dictionary = {
     titre: 'Mein Code',
     aide: 'Dein Kontakt scannt ihn mit Pear, um dich hinzuzufügen.',
   },
+  // Boutons qui changent de forme : ce qu'ils disent une fois l'action faite, et le menu d'Envoyer.
+  boutons: {
+    envoye: 'Gesendet',
+    copie: 'Kopiert',
+    garder: 'Abbrechen',
+    accepte: 'Angenommen',
+    refuse: 'Abgelehnt',
+    recevoir: 'Los geht’s',
+    refuseFichier: 'Abgelehnt',
+    tenir: 'Zum Löschen halten',
+    special: 'Besondere Nachricht',
+    programmer: 'Planen',
+    bloquerQuestion: 'Diese Person blockieren?',
+  },
   demandes: {
     titre: 'Anfragen',
     cloche: '{n} offene Anfragen',

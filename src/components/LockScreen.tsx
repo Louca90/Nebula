@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { Lily } from './Lily';
 import { createStyles, fixed, useColors } from '../theme';
 import { PageBackdrop } from './PageBackdrop';
+import { LiquidFill } from './liquid';
 import { PressGlow, usePressLight } from './pressLight';
 
 // Planche « Nébula · Verrou » : le lys fermé, et la nouvelle empreinte (des arcs réguliers et
@@ -113,7 +114,7 @@ export function LockScreen({ onUnlock, waiting = false }: { onUnlock: () => void
 
   // En attente, l'écran couvre l'app d'un fond plein (rien ne doit transparaître).
   if (waiting) return <View style={[StyleSheet.absoluteFill, styles.root, styles.cover]} />;
-  const ridgeColor = state === 'ok' ? fixed.lilac : state === 'bad' ? colors.danger : colors.text;
+  const ridgeColor = state === 'ok' ? fixed.white : state === 'bad' ? colors.danger : colors.text;
   const title = state === 'ok' ? t('verrou.bonRetour') : t('verrou.titre');
   const hint = state === 'scan' ? t('verrou.garde') : state === 'bad' ? t('verrou.echec') : state === 'ok' ? '' : t('verrou.poser');
   return (
@@ -147,6 +148,7 @@ export function LockScreen({ onUnlock, waiting = false }: { onUnlock: () => void
           accessibilityLabel={t('reglages.deverrouiller')}
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}
         >
+          <LiquidFill look="eclipse" tone={state === 'bad' ? 'rouge' : state === 'ok' ? 'vert' : 'violet'} />
           {/* Le capteur s'allume doucement sous le doigt (lueur centrée). */}
           <PressGlow light={light} size={150} color={fixed.lilac} strength={0.4} centered={{ width: 112, height: 112 }} />
           <Svg width={68} height={68} viewBox="0 0 24 24">

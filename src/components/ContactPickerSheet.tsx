@@ -9,7 +9,7 @@ import { SearchField } from './SearchField';
 import { Avatar, useNavigationBarHeight } from './ui';
 import { dateLocale, t } from '../i18n';
 import { Contact } from '../storage';
-import { GrainButton } from './nebula';
+import { SendButton } from './morph';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
 
 const OPEN_MS = 260;
@@ -79,13 +79,15 @@ export function ContactPickerSheet({ title, contacts, onSend, onClose }: Props) 
     progress.set(withTiming(1, { duration: OPEN_MS, easing: EASING }));
   }, [progress]);
 
-  const close = (then?: () => void) => {
+  // Envoyer est déjà choisi : fermer la feuille, même avant la fin du bouton, envoie quand même.
+  const sending = useRef<string[] | null>(null);
+  const close = () => {
     if (closing.current) return;
     closing.current = true;
     progress.set(withTiming(0, { duration: CLOSE_MS, easing: EASING }));
     setTimeout(() => {
       onClose();
-      then?.();
+      if (sending.current) onSend(sending.current);
     }, CLOSE_MS);
   };
   const latestClose = useRef(close);
@@ -146,12 +148,15 @@ export function ContactPickerSheet({ title, contacts, onSend, onClose }: Props) 
             </Pressable>
           )}
         />
-        <GrainButton
-          variant={selected.length > 0 ? 'liquid' : 'smoke'}
+        <SendButton
           disabled={selected.length === 0}
           label={selected.length > 0 ? t('transfert.envoyerN', { n: selected.length }) : t('transfert.choisir')}
+          done={t('boutons.envoye')}
           icon={selected.length > 0 ? <ArrowUp size={18} color={fixed.white} strokeWidth={2} /> : undefined}
-          onPress={() => close(() => onSend(selected))}
+          onPress={() => {
+            sending.current = selected;
+          }}
+          onDone={() => close()}
           style={styles.sendSlot}
         />
       </Reanimated.View>

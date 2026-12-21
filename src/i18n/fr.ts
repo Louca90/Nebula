@@ -549,6 +549,20 @@ export const fr = {
     scanner: 'Scanner',
     aide: 'Ton contact le scanne avec Nébula pour t\'ajouter.',
   },
+  // Boutons qui changent de forme : ce qu'ils disent une fois l'action faite, et le menu d'Envoyer.
+  boutons: {
+    envoye: 'Envoyé',
+    copie: 'Copié',
+    garder: 'Annuler',
+    accepte: 'Acceptée',
+    refuse: 'Refusée',
+    recevoir: 'C’est parti',
+    refuseFichier: 'Refusé',
+    tenir: 'Tenir pour supprimer',
+    special: 'Message spécial',
+    programmer: 'Programmer',
+    bloquerQuestion: 'Bloquer cette personne ?',
+  },
   demandes: {
     titre: 'Demandes',
     cloche: '{n} demandes en attente',

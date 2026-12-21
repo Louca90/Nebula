@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { WakePressable } from '../components/pressLight';
 import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ban, Check, ShieldQuestion, X } from 'lucide-react-native';
@@ -13,7 +12,7 @@ import { deriveSharedSecret, getVerificationCode, Identity } from '../crypto/pai
 import { t } from '../i18n';
 import { createStyles, radius, spacing, useColors, fixed } from '../theme';
 import { PageBackdrop } from '../components/PageBackdrop';
-import { GrainOverlay } from '../components/nebula';
+import { AskButton, ChoicePair } from '../components/morph';
 
 const ENTER_MS = 260;
 const LEAVE_MS = 200;
@@ -109,28 +108,27 @@ function RequestCard({ request, onAccept, identity }: { request: PairingRequest;
         placeholderTextColor={colors.textMuted}
         maxLength={MAX_PROFILE_NAME_LENGTH}
       />
+      {/* Le choix fait, un bouton avale l'autre et dit le résultat ; Bloquer grandit et pose la question. */}
       <View style={styles.actions}>
-        {/* Accepter : un reflet traverse le bouton au lâcher (planche « Interactions »). */}
-        <WakePressable
-          effect="sheen"
-          radius={22}
-          onPress={() => leave(() => onAccept(request.from_key, name.trim() || request.name || t('app.contact')))}
-          style={({ pressed }) => [styles.action, styles.accept, pressed && styles.pressed]}
-        >
-          <GrainOverlay opacity={0.45} />
-          <Check size={18} color={colors.onAccent} strokeWidth={2} />
-          <Text style={[styles.actionLabel, styles.acceptLabel]}>{t('demandes.accepter')}</Text>
-        </WakePressable>
-        <Pressable onPress={() => leave(() => chat.declineRequest(request.from_key))} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <GrainOverlay opacity={0.25} />
-          <X size={18} color={colors.text} strokeWidth={2} />
-          <Text style={styles.actionLabel}>{t('demandes.refuser')}</Text>
-        </Pressable>
-        <Pressable onPress={() => leave(() => chat.blockRequest(request.from_key))} style={({ pressed }) => [styles.action, styles.block, pressed && styles.pressed]}>
-          <GrainOverlay opacity={0.25} />
-          <Ban size={18} color={colors.danger} strokeWidth={2} />
-          <Text style={[styles.actionLabel, styles.danger]}>{t('demandes.bloquer')}</Text>
-        </Pressable>
+        <ChoicePair
+          yes={t('demandes.accepter')}
+          no={t('demandes.refuser')}
+          yesDone={t('boutons.accepte')}
+          noDone={t('boutons.refuse')}
+          yesIcon={<Check size={18} color={fixed.white} strokeWidth={2.4} />}
+          noIcon={<X size={18} color={fixed.white} strokeWidth={2.2} />}
+          onYes={() => leave(() => onAccept(request.from_key, name.trim() || request.name || t('app.contact')))}
+          onNo={() => leave(() => chat.declineRequest(request.from_key))}
+        />
+        <AskButton
+          surface="smoke"
+          label={t('demandes.bloquer')}
+          question={t('boutons.bloquerQuestion')}
+          keep={t('boutons.garder')}
+          confirm={t('demandes.bloquer')}
+          icon={<Ban size={18} color={fixed.white} strokeWidth={2} />}
+          onConfirm={() => leave(() => chat.blockRequest(request.from_key))}
+        />
       </View>
     </Reanimated.View>
   );
@@ -251,43 +249,7 @@ const useStyles = createStyles((colors) => ({
     marginBottom: spacing.md,
   },
   actions: {
-    flexDirection: 'row',
     gap: spacing.sm,
-  },
-  action: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    height: 44,
-    borderRadius: radius.full,
-    overflow: 'hidden',
-    backgroundColor: fixed.smokeButton,
-    borderWidth: 1,
-    borderColor: fixed.smokeEdge,
-  },
-  accept: {
-    backgroundColor: fixed.grainButton,
-    borderColor: fixed.grainHighlight,
-  },
-  block: {
-    backgroundColor: colors.dangerSoft,
-    borderColor: colors.danger + '40',
-  },
-  actionLabel: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: colors.text,
-  },
-  acceptLabel: {
-    color: fixed.onGrainButton,
-  },
-  danger: {
-    color: colors.danger,
-  },
-  pressed: {
-    opacity: 0.6,
   },
   empty: {
     flex: 1,

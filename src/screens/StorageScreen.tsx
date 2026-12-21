@@ -15,6 +15,7 @@ import { appStorage } from '../../modules/pear-native';
 import { showDialog } from '../components/dialog';
 import { fingerRect, showPopMenu } from '../components/popMenu';
 import { WakePressable } from '../components/pressLight';
+import { LiquidText } from '../components/liquid';
 import { EmptyState } from '../components/EmptyState';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Avatar, Header, Screen } from '../components/ui';
@@ -175,7 +176,7 @@ export function StorageScreen({ contacts, onBack }: { contacts: Contact[]; onBac
       <ScrollView contentContainerStyle={styles.content}>
         <Reanimated.View entering={enterUp(10, 260)} style={styles.hero}>
           <View style={styles.totalRow}>
-            <Text style={styles.total}>{formatSize(total)}</Text>
+            <LiquidText text={formatSize(total)} width={150} height={44} />
             <Text style={styles.totalLabel}>{t('stockage.utilise')}</Text>
           </View>
           <View style={styles.bar} accessibilityRole="image" accessibilityLabel={t('stockage.repartition')}>
@@ -268,7 +269,6 @@ const useStyles = createStyles((colors) => ({
   content: { padding: spacing.lg, paddingTop: spacing.sm, gap: 20 },
   hero: { gap: 14, padding: 18, borderRadius: 22, backgroundColor: colors.surface },
   totalRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, flexWrap: 'wrap' },
-  total: { fontSize: 30, fontWeight: '700', letterSpacing: -0.5, color: colors.text },
   totalLabel: { fontSize: 13, color: colors.textMuted },
   bar: { flexDirection: 'row', height: 12, gap: 2, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.elevated },
   legend: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, columnGap: 14 },

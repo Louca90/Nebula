@@ -42,7 +42,7 @@ import { StickyPill } from '../components/StickyPill';
 import { usePullRefresh } from './home/usePullRefresh';
 import { PullPear, PullView } from '../components/pull';
 import { matchesSearch, previewFor, relativeTime, ringDelay } from './home/listFormat';
-import { popIn, popOut, reflow, spring, timing } from '../motion';
+import { popIn, popOut, reflow, timing } from '../motion';
 import { PageBackdrop } from '../components/PageBackdrop';
 
 type Props = {
@@ -185,8 +185,7 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
   const listIn = useSharedValue(1);
   const listFrom = useSharedValue(0);
   // Doigt posé sur une catégorie : la pastille gonfle un peu (planche « Onglet maintenu »), puis glisse.
-  const pillHeld = useSharedValue(0);
-  const pillStyle = useAnimatedStyle(() => ({ width: pillWidth.get(), transform: [{ translateX: pillX.get() }, { scaleX: 1 + 0.06 * pillHeld.get() }, { scaleY: 1 + 0.14 * pillHeld.get() }] }));
+  const pillStyle = useAnimatedStyle(() => ({ width: pillWidth.get(), transform: [{ translateX: pillX.get() }] }));
   const listStyle = useAnimatedStyle(() => ({ opacity: listIn.get(), transform: [{ translateX: listFrom.get() }] }));
 
   const choose = (next: Filter) => {
@@ -362,10 +361,6 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
               <Pressable
                 key={option.value}
                 onPress={() => choose(option.value)}
-                onPressIn={() => {
-                  if (active) pillHeld.set(spring(1, 'vif'));
-                }}
-                onPressOut={() => pillHeld.set(spring(0, 'rebond'))}
                 onLayout={({ nativeEvent: { layout } }) => {
                   chipLayouts.set(option.value, { x: layout.x, width: layout.width });
                   if (active) {

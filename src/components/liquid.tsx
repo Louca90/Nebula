@@ -3,15 +3,33 @@ import { StyleSheet, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { NebulaLiquidView } from '../../modules/pear-native/liquid';
+import { toneRgb, type Tone } from '../tones';
 
-// Le dégradé liquide à grain de la planche « Dégradés vivants », calculé en direct (NebulaLiquidView), qui
-// remplit son parent. sheen : la version des boutons, avec son reflet clair en haut. Tout est dans une seule
-// image : plus de vidéo (rectangle noir en quittant un écran) ni de reflet posé dessus (carreau à droite).
-export function LiquidFill({ sheen = false, radius = 0, seed = 0 }: { sheen?: boolean; radius?: number; seed?: number }) {
+// Les dégradés vivants des planches, calculés en direct (NebulaLiquidView), qui remplissent leur parent.
+// sheen : la version des boutons, avec son reflet clair en haut. tone : la couleur de l'action. look : le
+// dessin (encre pour la musique, horizon pour la question du matin, marbre pour les dates, tourbillon pour
+// Pense à toi, éclipse pour le verrou). unit : la taille du motif en points, pour un bouton qui grandit.
+const LOOKS = { liquide: 9, encre: 4, horizon: 5, marbre: 6, tourbillon: 7, eclipse: 8 } as const;
+export type Look = keyof typeof LOOKS;
+
+type LiquidProps = { sheen?: boolean; radius?: number; seed?: number; tone?: Tone; look?: Look; unit?: number };
+
+export function LiquidFill({ sheen = false, radius = 0, seed = 0, tone = 'violet', look, unit = 0 }: LiquidProps) {
   const still = useReducedMotion();
+  const mode = look ? LOOKS[look] : sheen ? 3 : 2;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <NebulaLiquidView style={StyleSheet.absoluteFill} mode={sheen ? 3 : 2} radius={radius} seed={seed} still={still} />
+      <NebulaLiquidView style={StyleSheet.absoluteFill} mode={mode} radius={radius} seed={seed} still={still} palette={toneRgb[tone]} unit={unit} />
+    </View>
+  );
+}
+
+// Un grand chiffre rempli par le dégradé (planche « Grand chiffre »). Lu comme un texte par TalkBack.
+export function LiquidText({ text, width, height, tone = 'violet', look = 'liquide' }: { text: string; width: number; height: number; tone?: Tone; look?: Look }) {
+  const still = useReducedMotion();
+  return (
+    <View accessible accessibilityRole="text" accessibilityLabel={text} style={{ width, height }}>
+      <NebulaLiquidView style={StyleSheet.absoluteFill} mode={LOOKS[look]} text={text} lift={0.18} still={still} palette={toneRgb[tone]} unit={height} />
     </View>
   );
 }

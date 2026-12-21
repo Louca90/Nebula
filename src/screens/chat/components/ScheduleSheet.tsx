@@ -6,8 +6,10 @@ import { Minus, Plus } from 'lucide-react-native';
 import { Sheet } from '../../../components/Sheet';
 import { EASE } from '../../../motion';
 import { dateLocale, t } from '../../../i18n';
+import { LiquidFill } from '../../../components/liquid';
 import { GrainButton } from '../../../components/nebula';
-import { createStyles, radius, spacing, useColors } from '../../../theme';
+import { createStyles, fixed, radius, spacing, useColors } from '../../../theme';
+import { toneSolid } from '../../../tones';
 import { parisNow } from '../../../time';
 import { formatTime } from '../format';
 
@@ -105,6 +107,7 @@ export function ScheduleSheet({ onSchedule, onClose }: { onSchedule: (time: numb
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days}>
             {Array.from({ length: DAYS }, (_, offset) => (
               <Pressable key={offset} onPress={() => setDay(offset)} accessibilityState={{ selected: day === offset }} style={[styles.day, day === offset && styles.dayOn]}>
+                {day === offset && <LiquidFill look="liquide" />}
                 <Text style={[styles.dayLabel, day === offset && styles.dayLabelOn]}>{dayLabel(offset)}</Text>
               </Pressable>
             ))}
@@ -136,10 +139,10 @@ const useStyles = createStyles((colors) => ({
   tileTime: { fontSize: 12, color: colors.textMuted },
   section: { marginTop: 4, marginHorizontal: 4, fontSize: 12, fontWeight: '600', letterSpacing: 0.7, textTransform: 'uppercase', color: colors.textMuted },
   days: { gap: 6 },
-  day: { height: 36, paddingHorizontal: 14, borderRadius: radius.full, justifyContent: 'center', backgroundColor: colors.surface },
-  dayOn: { backgroundColor: colors.text },
+  day: { height: 36, paddingHorizontal: 14, borderRadius: radius.full, justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.surface },
+  dayOn: { backgroundColor: toneSolid('violet') },
   dayLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
-  dayLabelOn: { color: colors.background },
+  dayLabelOn: { color: fixed.white },
   time: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 4, borderRadius: 18, backgroundColor: colors.surface },
   stepButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.elevated },

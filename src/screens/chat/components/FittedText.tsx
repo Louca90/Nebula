@@ -17,6 +17,8 @@ type Props = {
   // Couleur de la bulle : le texte coupé s'y fond en bas.
   background: string;
   fit?: TextFit;
+  // Hauteur d'une ligne, si le texte n'a pas la taille habituelle (message spécial).
+  lineHeight?: number;
 };
 
 // Les liens du message, soulignés et ouverts dans le navigateur au toucher. Le reste du texte garde
@@ -35,14 +37,14 @@ function LinkedText({ text }: { text: string }) {
 
 // Sélection d'un message trop long : le texte se replie pendant que la bulle monte, et se déplie quand
 // elle redescend, au même rythme puisque c'est la même valeur qui anime les deux.
-export function FittedText({ text, style, background, fit }: Props) {
+export function FittedText({ text, style, background, fit, lineHeight = TEXT_LINE_HEIGHT }: Props) {
   const [range, setRange] = useState<{ from: number; to: number } | null>(null);
 
   const measure = (textHeight: number) => {
     if (!fit || range) return;
     // Ce qui entoure le texte (marges, citation, heure) garde sa taille : seul le texte se replie.
     const room = fit.maxHeight - (fit.fullHeight - textHeight);
-    const to = Math.max(TEXT_LINE_HEIGHT * 2, Math.floor(room / TEXT_LINE_HEIGHT) * TEXT_LINE_HEIGHT);
+    const to = Math.max(lineHeight * 2, Math.floor(room / lineHeight) * lineHeight);
     if (to < textHeight) setRange({ from: textHeight, to });
   };
 

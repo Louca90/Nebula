@@ -12,7 +12,7 @@ function Stop({ label, index, on }: { label: string; index: number; on: boolean 
   const out = useSharedValue(0);
   const grow = useSharedValue(1);
   useEffect(() => {
-    out.set(withDelay(index * STOP_STAGGER_MS, spring(1, 'rebond')));
+    out.set(withDelay(index * STOP_STAGGER_MS, spring(1, 'souple')));
   }, [index, out]);
   useEffect(() => {
     grow.set(spring(on ? 1.15 : 1, 'vif'));

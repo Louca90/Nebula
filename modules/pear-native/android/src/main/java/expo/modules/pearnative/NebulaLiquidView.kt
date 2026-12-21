@@ -2,14 +2,20 @@ package expo.modules.pearnative
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Outline
+import android.graphics.Paint
 import android.graphics.SurfaceTexture
+import android.graphics.Typeface
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
 import android.opengl.EGLSurface
 import android.opengl.GLES20
+import android.opengl.GLUtils
 import android.util.Log
 import android.view.TextureView
 import android.view.View
@@ -28,7 +34,12 @@ import kotlin.math.min
 //   (lissé comme sur la planche) ; à 100 % elle remplit tout ;
 // - 1, coin irisé : une nappe de couleur tourne dans un coin (attente, compression) ;
 // - 2, fond liquide : le dégradé plein ;
-// - 3, bouton : le dégradé plus étalé, avec le reflet clair du haut.
+// - 3, bouton : le dégradé plus étalé, avec le reflet clair du haut ;
+// - 4 à 8, les autres dégradés de la planche « Boutons vivants » : encre, horizon, marbre, tourbillon,
+//   éclipse ; 9, liquide sans reflet (fenêtres, onglets, boutons qui changent de forme).
+// palette : les cinq couleurs (une par type d'action) ; un changement de couleur fond doucement.
+// unit : la taille du motif, en points (sinon la hauteur de la vue) : un bouton qui grandit ne le grossit pas.
+// text : le dégradé ne se voit plus que dans ce texte (grand chiffre) ; lift l'éclaircit sur fond sombre.
 // Dessiné dans une TextureView (pas une SurfaceView) : elle se rogne avec des coins arrondis et se
 // dessine dans l'ordre des vues de la bulle.
 @SuppressLint("ViewConstructor")
@@ -43,6 +54,12 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
   @Volatile private var seed = 0f
   @Volatile private var still = false
   @Volatile private var windowShown = true
+  @Volatile private var palette = PALETTE
+  @Volatile private var unitPx = 0f
+  @Volatile private var text = ""
+  @Volatile private var lift = 0f
+  // Un réglage a changé : une vue figée se redessine une fois.
+  @Volatile private var stale = false
 
   init {
     texture.isOpaque = false
@@ -71,12 +88,34 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
     clipToOutline = true
   }
 
+  // Quinze nombres de 0 à 1 (cinq couleurs) ; une liste incomplète garde la palette violette.
+  fun setPalette(value: List<Double>) {
+    palette = if (value.size == 15) FloatArray(15) { value[it].toFloat() } else PALETTE
+    stale = true
+  }
+
+  fun setUnit(dp: Double) {
+    unitPx = dp.toFloat() * density
+    stale = true
+  }
+
+  fun setText(value: String) {
+    text = value
+    stale = true
+  }
+
+  fun setLift(value: Double) {
+    lift = value.toFloat()
+    stale = true
+  }
+
   fun setProgress(value: Double) {
     target = value.toFloat().coerceIn(0f, 1f)
   }
 
   fun setMode(value: Int) {
     mode = value.toFloat()
+    stale = true
   }
 
   fun setRadius(dp: Double) {
@@ -177,7 +216,15 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
       val uRad = GLES20.glGetUniformLocation(program, "RAD")
       val uPad = GLES20.glGetUniformLocation(program, "PAD")
       val uC = GLES20.glGetUniformLocation(program, "C")
-      GLES20.glUniform3fv(uC, 5, PALETTE, 0)
+      val uU = GLES20.glGetUniformLocation(program, "U")
+      val uX = GLES20.glGetUniformLocation(program, "X")
+      val uL = GLES20.glGetUniformLocation(program, "L")
+      val colors = palette.copyOf()
+      // Le texte découpé dans le dégradé, refait seulement quand il change (ou que la vue change de taille).
+      val textures = IntArray(1)
+      var written = ""
+      var writtenW = 0
+      var writtenH = 0
 
       val size = IntArray(1)
       var shown = target
@@ -193,6 +240,10 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
           Thread.sleep(120)
           continue
         }
+        if (stale) {
+          stale = false
+          drewStill = false
+        }
         if (frozen && drewStill) {
           Thread.sleep(120)
           if (!still) drewStill = false
@@ -203,6 +254,9 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
         // La progression affichée rattrape la vraie en douceur (comme la planche).
         shown += (target - shown) * (if (frozen) 1f else min(1f, dt * 4f))
         if (target >= 1f && 1f - shown < 0.004f) shown = 1f
+        val wanted = palette
+        val step = if (frozen) 1f else min(1f, dt * 7f)
+        for (i in colors.indices) colors[i] += (wanted[i] - colors[i]) * step
 
         EGL14.eglQuerySurface(display, eglSurface, EGL14.EGL_WIDTH, size, 0)
         val w = size[0]
@@ -217,6 +271,18 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
           GLES20.glUniform1f(uRad, radiusPx)
           // Pas de lueur au-delà du cadre : la bulle est rognée à ses bords.
           GLES20.glUniform1f(uPad, 1f)
+          GLES20.glUniform3fv(uC, 5, colors, 0)
+          val content = text
+          if (content.isNotEmpty() && (content != written || w != writtenW || h != writtenH)) {
+            if (textures[0] == 0) GLES20.glGenTextures(1, textures, 0)
+            writeText(textures[0], content, w, h)
+            written = content
+            writtenW = w
+            writtenH = h
+          }
+          GLES20.glUniform1f(uX, if (content.isEmpty()) 0f else 1f)
+          GLES20.glUniform1f(uL, lift)
+          GLES20.glUniform1f(uU, if (unitPx > 0f) unitPx else h.toFloat())
           GLES20.glClearColor(0f, 0f, 0f, 0f)
           GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
           GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
@@ -226,7 +292,34 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
         val spent = (System.nanoTime() - now) / 1_000_000L
         if (spent < FRAME_MS) Thread.sleep(FRAME_MS - spent)
       }
+      if (textures[0] != 0) GLES20.glDeleteTextures(1, textures, 0)
       GLES20.glDeleteProgram(program)
+    }
+
+    // Le texte, gras et centré, aussi grand que la vue le permet, en texture (l'image est retournée par le
+    // shader : OpenGL compte de bas en haut).
+    private fun writeText(id: Int, content: String, w: Int, h: Int) {
+      val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+      val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+      paint.color = Color.WHITE
+      paint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+      paint.textAlign = Paint.Align.CENTER
+      paint.letterSpacing = -0.03f
+      paint.textSize = h * 0.86f
+      val wide = paint.measureText(content)
+      if (wide > w * 0.98f) paint.textSize = paint.textSize * w * 0.98f / wide
+      val metrics = paint.fontMetrics
+      // Centré sur la hauteur des chiffres (sans les jambages).
+      val middle = h / 2f - (metrics.ascent * 0.78f) / 2f
+      Canvas(bitmap).drawText(content, w / 2f, middle, paint)
+      GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id)
+      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+      GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+      bitmap.recycle()
     }
 
     private fun buildProgram(): Int? {
@@ -284,21 +377,33 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
     // faisait apparaître des taches nettes au milieu ; la borne haute reste maintenant au-dessus de la basse.
     // Les poussières scintillantes de la planche sont retirées (jugées moches sur le téléphone).
     const val FRAGMENT = """precision highp float;
-uniform vec2 R;uniform float T,P,M,RAD,PAD;uniform vec3 C[5];
+uniform vec2 R;uniform float T,P,M,RAD,PAD,U,X,L;uniform vec3 C[5];uniform sampler2D S;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 vec3 pal(float t){t=clamp(t,0.,1.)*4.;vec3 c=mix(C[0],C[1],clamp(t,0.,1.));c=mix(c,C[2],clamp(t-1.,0.,1.));c=mix(c,C[3],clamp(t-2.,0.,1.));return mix(c,C[4],clamp(t-3.,0.,1.));}
 float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 float sm(vec2 p){float s=0.,a=.55;for(int i=0;i<3;i++){s+=a*n2(p);p=p*1.9+vec2(3.1,7.7);a*=.4;}return s/.86;}
-vec3 flow(vec2 p,float t){vec2 q=vec2(sm(p+vec2(0.,t*.12)),sm(p+vec2(5.2,1.3)-t*.1));vec2 r=vec2(sm(p+1.7*q+vec2(1.7,9.2)+t*.15),sm(p+1.7*q+vec2(8.3,2.8)-t*.12));return pal(smoothstep(.22,.8,sm(p+1.8*r)));}
+float fl(vec2 p,float t){vec2 q=vec2(sm(p+vec2(0.,t*.12)),sm(p+vec2(5.2,1.3)-t*.1));vec2 r=vec2(sm(p+1.7*q+vec2(1.7,9.2)+t*.15),sm(p+1.7*q+vec2(8.3,2.8)-t*.12));return smoothstep(.22,.8,sm(p+1.8*r));}
+vec3 flow(vec2 p,float t){return pal(fl(p,t));}
 float grain(vec2 f,float t){return h(f+fract(t*7.13)*vec2(91.7,37.3))-.5;}
 void main(){
  vec2 f=gl_FragCoord.xy;vec2 c=R*.5;vec2 p=f-c;float k=R.y/600.;
  vec3 base=vec3(.07,.062,.085);
- if(M>2.5){ // bouton : tout est dans la même image, le reflet du haut et le grain compris (aucune couture)
+ if(M>2.5&&M<3.5){ // bouton : tout est dans la même image, le reflet du haut et le grain compris (aucune couture)
   vec3 q=flow(f/R.y*.3+vec2(T*.03,0.),T*1.3);float y=f.y/R.y;
   q+=smoothstep(.5,1.,y)*.3+smoothstep(0.,.5,y)*.06;
   q+=grain(f,T)*.13;gl_FragColor=vec4(clamp(q,0.,1.),1.);return;}
+ if(M>3.5){ // les dégradés de la planche « Boutons vivants »
+  float t=T*1.3;vec2 u=f/U;vec2 s=u*.3+vec2(T*.03,0.);vec2 a=(f-R*.5)/U;vec3 q;float v;
+  if(M<4.5){v=fl(s*1.4,t*1.1);q=mix(vec3(.05,.045,.065),pal(.25+v*.7),smoothstep(.38,.95,v)*.95);}
+  else if(M<5.5){v=1.-f.y/R.y*.95+(sm(vec2(u.x*.7+t*.08,t*.12))-.5)*.75+(fl(s,t)-.5)*.2;q=pal(v*.92);}
+  else if(M<6.5){vec2 z=u*.55+vec2(t*.04,0.);v=abs(sm(z+1.6*vec2(sm(z*1.4+t*.05),sm(z*1.3+4.-t*.04)))-.52);q=pal(.2+.28*sm(z*1.2+7.))+(pal(.86)-pal(.3))*exp(-v*26.)*.85;}
+  else if(M<7.5){a.x*=.55;float l=length(a);float w=l<.001?0.:atan(a.y,a.x);v=.5+.5*sin(w*2.-l*4.5+t*.7+sm(a*1.5+t*.1)*3.);q=pal(.12+v*.66+(1.-smoothstep(0.,.7,l))*.18);}
+  else if(M<8.5){vec2 z=(f-vec2(R.x*(.5+.42*sin(t*.22)),R.y*.5))/U;float d1=length(z),d2=length(z-vec2(.42*cos(t*.22)+.12,.16));v=(1.-smoothstep(.55,1.35,d1))*smoothstep(.45,1.05,d2);q=mix(vec3(.04,.035,.055),pal(.3+v*.66),clamp(v*1.5,0.,1.));}
+  else q=flow(s,t);
+  q+=C[2]*L;q+=grain(f,T)*.13;
+  float al=X>.5?texture2D(S,vec2(f.x/R.x,1.-f.y/R.y)).a:1.;
+  gl_FragColor=vec4(clamp(q,0.,1.)*al,al);return;}
  vec2 b=R*.5-PAD;float d=box(p,b,RAD);float ins=1.-smoothstep(-1.,1.,d);float e=-d;
  vec3 g=flow(f/R.y*.95,T);float m;
  if(M<.5){float w=(sm(f/(170.*k)+T*.3)-.5)*110.*k*(.6+P);float reach=mix(16.*k,max(b.x,b.y)*1.2,pow(P,1.4));m=1.-smoothstep(reach*.1,max(reach+w,reach*.1+1.),e);}

@@ -8,7 +8,6 @@ import { getInsets, subscribeInsets } from '../../modules/pear-native';
 import { DURATION, EASE, timing } from '../motion';
 import { useMediaUri } from '../chat/media';
 import { createStyles, fixed, motion, radius, spacing, useColors } from '../theme';
-import { useFollow } from './follow';
 import { GrainButton } from './nebula';
 import { PressWake, usePressLight } from './pressLight';
 import { t } from '../i18n';
@@ -73,8 +72,6 @@ export function usePressFeedback(scale: number = motion.pressScale, opacity: num
 // Bouton à icône, avec l'effet d'appui commun (icônes simples, sans fond ni lueur).
 export function IconButton({ onPress, onLongPress, delayLongPress, onPressIn, onPressOut, label, disabled, hitSlop = 12, style, children }: IconButtonProps) {
   const feedback = usePressFeedback();
-  // Maintenu puis glissé, le bouton suit un peu le doigt et revient (planche « Interactions »).
-  const follow = useFollow();
   return (
     <Pressable
       onPress={onPress}
@@ -93,9 +90,7 @@ export function IconButton({ onPress, onLongPress, delayLongPress, onPressIn, on
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Reanimated.View {...follow.handlers} style={follow.style}>
-        <Reanimated.View style={[style, feedback.style]}>{children}</Reanimated.View>
-      </Reanimated.View>
+      <Reanimated.View style={[style, feedback.style]}>{children}</Reanimated.View>
     </Pressable>
   );
 }

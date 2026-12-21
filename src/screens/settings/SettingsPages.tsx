@@ -24,7 +24,9 @@ import { enterUp, timing } from '../../motion';
 import { checkPermission, checkPermissions, ONBOARDING_PERMISSIONS, PermissionId, PERMISSIONS, PermissionState, requestPermission } from '../../onboarding/permissions';
 import { PermissionCard } from '../../onboarding/PermissionCard';
 import { setPermissionsMissing } from '../../onboarding/permissionStatus';
+import { LiquidFill } from '../../components/liquid';
 import { GrainButton } from '../../components/nebula';
+import { toneSolid } from '../../tones';
 import { createStyles, fixed, setTextScaleIndex, spacing, TEXT_SCALES, useColors, useTextScaleIndex } from '../../theme';
 import { pagesFor } from '../../update/pages';
 import { checkForUpdate, getInstallPermission, requestInstallPermission, useUpdateState } from '../../update/updates';
@@ -83,7 +85,10 @@ function TextSizeSlider({ value, onChange }: { value: number; onChange: (value: 
       <Text style={styles.sliderSmall}>A</Text>
       <View style={styles.slider} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         <View style={styles.track} />
-        <Reanimated.View style={[styles.trackFill, fill]} />
+        {/* Le dégradé a la longueur de la piste : le remplissage le découvre. */}
+        <Reanimated.View style={[styles.trackFill, fill]}>
+          <View style={{ width, height: '100%' }}>{width > 0 && <LiquidFill look="liquide" unit={52} />}</View>
+        </Reanimated.View>
         {TEXT_SCALES.map((_, index) => (
           <Pressable
             key={index}
@@ -506,9 +511,10 @@ const useStyles = createStyles((colors) => ({
   trackFill: {
     position: 'absolute',
     left: 0,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.signatureStrong,
+    height: 10,
+    borderRadius: 5,
+    overflow: 'hidden',
+    backgroundColor: toneSolid('violet'),
   },
   notch: {
     position: 'absolute',

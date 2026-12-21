@@ -550,6 +550,20 @@ export const en: Dictionary = {
     scanner: 'Scan',
     aide: 'Your contact scans it with Nébula to add you.',
   },
+  // Boutons qui changent de forme : ce qu'ils disent une fois l'action faite, et le menu d'Envoyer.
+  boutons: {
+    envoye: 'Sent',
+    copie: 'Copied',
+    garder: 'Cancel',
+    accepte: 'Accepted',
+    refuse: 'Declined',
+    recevoir: 'On its way',
+    refuseFichier: 'Declined',
+    tenir: 'Hold to delete',
+    special: 'Special message',
+    programmer: 'Schedule',
+    bloquerQuestion: 'Block this person?',
+  },
   demandes: {
     titre: 'Requests',
     cloche: '{n} pending requests',

@@ -11,6 +11,11 @@ describe('meta des messages', () => {
     expect(sanitizeMeta({ sticker: true, thumb: 'AAAA' })).toEqual({ sticker: true, thumb: 'AAAA' });
   });
 
+  it('garde la marque d’un message spécial, et rien d’autre qu’un vrai « oui »', () => {
+    expect(parseMeta(encodeMeta({ special: true }))).toEqual({ special: true });
+    expect(sanitizeMeta({ special: 'oui' })).toBeNull();
+  });
+
   it('refuse un aperçu de lien sans titre ou sans adresse http(s)', () => {
     expect(sanitizeMeta({ preview: { url: 'javascript:alert(1)', title: 'x' } })).toBeNull();
     expect(sanitizeMeta({ preview: { url: 'https://exemple.fr', title: '  ' } })).toBeNull();

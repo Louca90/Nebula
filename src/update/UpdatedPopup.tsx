@@ -10,18 +10,17 @@ import {
 import Reanimated, {
   ReduceMotion,
   withDelay,
-  withSpring,
   withTiming,
   type EntryExitAnimationFunction,
 } from "react-native-reanimated";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { Pear } from "../components/Pear";
-import { Stretchy } from "../components/Stretchy";
 import { useNavigationBarHeight } from "../components/ui";
-import { EASE } from "../motion";
-import { createStyles, fixed, spacing, useColors } from "../theme";
-import { Backdrop, GrainButton } from "../components/nebula";
+import { EASE, morph } from "../motion";
+import { createStyles, fixed, spacing } from "../theme";
+import { LiquidWindow } from "../components/LiquidWindow";
+import { OnLiquid } from "../components/morph";
 import { fetchSummary, UpdatedInfo } from "./updated";
 import { t } from "../i18n";
 
@@ -37,25 +36,19 @@ const scrimIn: EntryExitAnimationFunction = () => {
     animations: { opacity: withTiming(1, config(220)) },
   };
 };
-// La carte jaillit en rebondissant (de 0,5 à 1, planche « Interactions ») ; le texte suit, un peu après.
-const POP = {
-  damping: 13,
-  stiffness: 170,
-  mass: 0.8,
-  reduceMotion: ReduceMotion.System,
-};
+// La fenêtre arrive en grandissant un peu, sans rebond ; le texte suit, un peu après.
 const cardIn: EntryExitAnimationFunction = () => {
   "worklet";
   return {
     initialValues: {
       opacity: 0,
-      transform: [{ translateY: 40 }, { scale: 0.5 }],
+      transform: [{ translateY: 40 }, { scale: 0.9 }],
     },
     animations: {
       opacity: withTiming(1, config(220)),
       transform: [
-        { translateY: withSpring(0, POP) },
-        { scale: withSpring(1, POP) },
+        { translateY: morph(0) },
+        { scale: morph(1) },
       ],
     },
   };
@@ -76,7 +69,7 @@ function textIn(delay: number): EntryExitAnimationFunction {
 }
 
 // Une fois, au premier lancement après une mise à jour (planche « Toasts et mise à jour ») : la poire se
-// remplit, la version en vert, ce qui change, puis OK. Le retour d'Android fait comme OK.
+// remplit, la version, ce qui change, puis OK, dans la fenêtre en pleine couleur. Le retour d'Android fait comme OK.
 export function UpdatedPopup({
   info,
   onClose,
@@ -84,7 +77,6 @@ export function UpdatedPopup({
   info: UpdatedInfo;
   onClose: () => void;
 }) {
-  const colors = useColors();
   const styles = useStyles();
   const bottom = useNavigationBarHeight();
   const [summary, setSummary] = useState(info.summary);
@@ -112,43 +104,29 @@ export function UpdatedPopup({
       <GestureHandlerRootView
         style={[styles.center, { paddingBottom: bottom }]}
       >
-        <Stretchy style={styles.stretch}>
-          <Reanimated.View
-            entering={cardIn}
-            style={styles.card}
-            accessibilityViewIsModal
+        <Reanimated.View entering={cardIn} style={styles.card}>
+          <LiquidWindow
+            mark={<Pear height={64} color={fixed.white} state="ripening" progress={ripe} />}
+            title={t("maj.aJour")}
+            message={`${t("commun.version")} ${info.version}`}
           >
-            {/* Nébula : le fond Améthyste à grain de la planche « Nouveautés ». */}
-            <Backdrop kind="amethyste" />
-            <Pear
-              height={82}
-              color={colors.text}
-              state="ripening"
-              progress={ripe}
-            />
-            <Reanimated.Text entering={textIn(160)} style={styles.kicker}>
-              {`${t("commun.version")} ${info.version}`.toUpperCase()}
-            </Reanimated.Text>
-            <Reanimated.Text entering={textIn(200)} style={styles.title}>
-              {t("maj.aJour")}
-            </Reanimated.Text>
             {summary && (
-              <Reanimated.View entering={textIn(240)} style={styles.summaryBox}>
+              <Reanimated.View entering={textIn(200)} style={styles.summaryBox}>
                 <ScrollView style={styles.summary}>
                   <Text style={styles.summaryText}>{summary}</Text>
                 </ScrollView>
               </Reanimated.View>
             )}
             <View style={styles.buttons}>
-              <GrainButton variant="liquid" label="OK" onPress={onClose} />
-              <GrainButton
+              <OnLiquid big solid label="OK" onPress={onClose} />
+              <OnLiquid
+                big
                 label={t("maj.detailGithub")}
-                variant="smoke"
                 onPress={() => Linking.openURL(info.pageUrl)}
               />
             </View>
-          </Reanimated.View>
-        </Stretchy>
+          </LiquidWindow>
+        </Reanimated.View>
       </GestureHandlerRootView>
     </Modal>
   );
@@ -162,39 +140,13 @@ const useStyles = createStyles((colors) => ({
     justifyContent: "center",
     padding: 20,
   },
-  stretch: { width: "100%", alignItems: "center" },
-  card: {
-    width: "100%",
-    maxWidth: 420,
-    alignItems: "center",
-    gap: 10,
-    paddingTop: 28,
-    paddingHorizontal: 22,
-    paddingBottom: 14,
-    borderRadius: 30,
-    overflow: "hidden",
-    backgroundColor: colors.elevated,
-  },
-  kicker: {
-    marginTop: 4,
-    fontSize: 12,
-    fontWeight: "600",
-    letterSpacing: 0.8,
-    color: fixed.cardTextSoft,
-  },
-  title: {
-    fontSize: 21,
-    fontWeight: "700",
-    textAlign: "center",
-    color: colors.text,
-  },
-  summaryBox: { alignSelf: "stretch" },
+  card: { width: "100%", maxWidth: 420 },
+  summaryBox: { marginTop: 12 },
   summary: { maxHeight: 300 },
   summaryText: {
     fontSize: 14,
     lineHeight: 21,
-    textAlign: "center",
-    color: fixed.cardTextSoft,
+    color: fixed.windowText,
   },
-  buttons: { alignSelf: "stretch", gap: spacing.sm, marginTop: 12 },
+  buttons: { gap: spacing.sm, marginTop: 18, marginBottom: 8 },
 }));

@@ -169,6 +169,13 @@ export const fixed = {
   liquidEdge: 'rgba(255, 255, 255, 0.5)',
   liquidGlow: 'rgba(124, 82, 240, 0.55)',
   liquidText: 'rgba(30, 10, 70, 0.45)',
+  // Planche « Boutons vivants » : la fenêtre en pleine couleur (voile sombre vers le bas pour lire le texte,
+  // texte secondaire, bouton discret), et la piste d'un anneau posé sur un dégradé.
+  windowVeilTop: 'rgba(10, 4, 20, 0.06)',
+  windowVeilLow: 'rgba(10, 4, 20, 0.66)',
+  windowText: 'rgba(255, 255, 255, 0.86)',
+  onLiquidSoft: 'rgba(255, 255, 255, 0.2)',
+  onLiquidPressed: 'rgba(255, 255, 255, 0.34)',
   // Texte secondaire clair des planches, pistes et pastilles (pouce contre pouce).
   mutedLight: '#A1A1A6',
   thumbTrack: '#2A2A2E',

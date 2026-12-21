@@ -18,7 +18,7 @@ function Chip({ reply, onPress }: { reply: Reply; onPress: () => void }) {
     <Reanimated.View style={style}>
       <Pressable
         onPressIn={() => scale.set(spring(0.92, 'vif'))}
-        onPressOut={() => scale.set(spring(1, 'rebond'))}
+        onPressOut={() => scale.set(spring(1, 'souple'))}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={reply.label ?? '❤️'}

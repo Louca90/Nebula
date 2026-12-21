@@ -13,11 +13,11 @@ const ITEM = 52;
 const STAGGER_MS = 30;
 
 function WheelItem({ mood, index, hovered }: { mood: MoodId; index: number; hovered: boolean }) {
-  // Sortie depuis le doigt, une humeur après l'autre (ressort rebond).
+  // Sortie depuis le doigt, une humeur après l'autre.
   const out = useSharedValue(0);
   const grow = useSharedValue(1);
   useEffect(() => {
-    out.set(withDelay(index * STAGGER_MS, spring(1, 'rebond')));
+    out.set(withDelay(index * STAGGER_MS, spring(1, 'souple')));
   }, [index, out]);
   useEffect(() => {
     grow.set(spring(hovered ? 1.4 : 1, 'vif'));

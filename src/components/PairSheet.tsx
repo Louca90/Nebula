@@ -8,12 +8,12 @@ import { Copy, Link2, Share2 } from 'lucide-react-native';
 import { setScreenBrightness } from '../../modules/pear-native';
 import { chat } from '../chat/manager';
 import { buildPairingLink, PairingLink, parsePairingLink } from '../crypto/pairing';
-import { haptics } from '../haptics';
 import { t } from '../i18n';
 import { EASE } from '../motion';
 import { ScannerPanel } from '../screens/ScannerScreen';
 import { createStyles, fixed, radius, useColors } from '../theme';
 import { GrainButton } from './nebula';
+import { DoneButton } from './morph';
 import { LilyMark } from './Lily';
 import { SegmentedControl } from './SegmentedControl';
 import { Sheet } from './Sheet';
@@ -65,10 +65,8 @@ function Pair({ publicKey, onClose, onKeyReceived, initialMode }: { publicKey: s
 
 function CodePane({ publicKey }: { publicKey: string }) {
   const styles = useStyles();
-  const colors = useColors();
   const profile = chat.getMyProfile();
   const link = buildPairingLink(publicKey, profile.name);
-  const [copied, setCopied] = useState(false);
   // Un éclat passe une fois sur le code, après son apparition.
   const shine = useSharedValue(0);
   useEffect(() => {
@@ -120,16 +118,14 @@ function CodePane({ publicKey }: { publicKey: string }) {
       </Reanimated.View>
       <Text style={styles.text}>{t('qr.aide')}</Text>
       {/* Nébula : les boutons Grain et Fumé de la planche « Boutons ». */}
-      <GrainButton variant="liquid" label={t('ajout.partager')} icon={<Share2 size={18} color={fixed.white} strokeWidth={2} />} onPress={() => Share.share({ message: link })} />
-      <GrainButton
-        variant="smoke"
-        label={copied ? t('ajout.copie') : t('ajout.copier')}
-        icon={<Copy size={18} color={colors.text} strokeWidth={1.9} />}
+      <GrainButton variant="liquid" tone="bleu" label={t('ajout.partager')} icon={<Share2 size={18} color={fixed.white} strokeWidth={2} />} onPress={() => Share.share({ message: link })} />
+      <DoneButton
+        surface="smoke"
+        label={t('ajout.copier')}
+        done={t('boutons.copie')}
+        icon={<Copy size={18} color={fixed.white} strokeWidth={1.9} />}
         onPress={() => {
           Clipboard.setStringAsync(link).catch(() => {});
-          haptics.select();
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1600);
         }}
       />
     </Reanimated.View>
@@ -166,8 +162,6 @@ const useStyles = createStyles((colors) => ({
   qrInner: { position: 'absolute', width: QR_SIZE, height: QR_SIZE },
   shine: { position: 'absolute', top: -40, bottom: -40, width: 60, backgroundColor: fixed.white },
   text: { fontSize: 14, lineHeight: 20, textAlign: 'center', color: colors.textMuted },
-  share: { flexDirection: 'row', gap: 8, height: 52, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text },
-  shareLabel: { fontSize: 15, fontWeight: '700', color: colors.background },
   secondary: { flexDirection: 'row', gap: 8, height: 48, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   secondaryLabel: { fontSize: 15, fontWeight: '600', color: colors.text },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },

@@ -20,7 +20,9 @@ import { HoldRing } from './HoldRing';
 import { AttachButton, AttachScrim, AttachSheet } from './AttachMenu';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
 import { t } from '../../../i18n';
+import { LiquidFill } from '../../../components/liquid';
 import { GrainOverlay } from '../../../components/nebula';
+import { showSendMenu } from '../../../components/popMenu';
 
 type Props = {
   name: string;
@@ -31,7 +33,8 @@ type Props = {
   onCancelMode: () => void;
   onJump: (id: string) => void;
   onSend: () => void;
-  // Appui long sur Envoyer : programmer le message.
+  // Appui long sur Envoyer : l'envoyer en message spécial, ou le programmer.
+  onSendSpecial: () => void;
   onSchedule: () => void;
   input: RefObject<ComponentRef<typeof TextInput> | null>;
   // Hauteur du clavier, suivie sur le fil de l'interface (useAnimatedKeyboard).
@@ -64,6 +67,7 @@ export function Composer({
   onCancelMode,
   onJump,
   onSend,
+  onSendSpecial,
   onSchedule,
   input,
   keyboardHeight,
@@ -121,11 +125,20 @@ export function Composer({
   const long = lines > 1 || draft.length > LONG_DRAFT || draft.includes('\n');
   const folded = long && !unfolded && !attachOpen;
 
-  // Maintenir Envoyer pour programmer : un anneau lilas se remplit pendant le maintien.
+  // Maintenir Envoyer pour choisir (message spécial, programmer) : un anneau lilas se remplit pendant le maintien.
   const hold = useSharedValue(0);
   const holdIn = () => {
     if (editing || !draft.trim()) return;
     hold.set(withDelay(HOLD_START_MS, withTiming(1, { duration: HOLD_MS - HOLD_START_MS, easing: Easing.linear })));
+  };
+  const sendButton = useRef<ComponentRef<typeof View>>(null);
+  const launch = (go: () => void) => {
+    // La bulle du message partira du champ de saisie (pas pour une modification).
+    cancelAnimation(hold);
+    hold.set(0);
+    if (!editing) inputBox.current?.measureInWindow((x, y, width, height) => setSendOrigin({ x, y, width, height }));
+    setSent((count) => count + 1);
+    go();
   };
   const holdOut = () => {
     cancelAnimation(hold);
@@ -191,23 +204,16 @@ export function Composer({
             </View>
           </>
         ) : (draft.trim() || editing) ? (
-          <View>
+          <View ref={sendButton} collapsable={false}>
           <HoldRing size={SEND_SIZE} progress={hold} />
           <IconButton
-            onPress={() => {
-              // La bulle du message partira du champ de saisie (pas pour une modification).
-              cancelAnimation(hold);
-              hold.set(0);
-              if (!editing) inputBox.current?.measureInWindow((x, y, width, height) => setSendOrigin({ x, y, width, height }));
-              setSent((count) => count + 1);
-              onSend();
-            }}
+            onPress={() => launch(onSend)}
             onLongPress={
               editing
                 ? undefined
                 : () => {
                     holdOut();
-                    onSchedule();
+                    sendButton.current?.measureInWindow((x, y, width, height) => showSendMenu({ x, y, width, height }, () => launch(onSendSpecial), onSchedule));
                   }
             }
             delayLongPress={HOLD_MS}
@@ -218,8 +224,8 @@ export function Composer({
             hitSlop={0}
             style={[styles.send, !draft.trim() && styles.sendDisabled]}
           >
-            {!!draft.trim() && <GrainOverlay opacity={0.4} />}
-            {editing ? <Check size={20} color={colors.onSignature} strokeWidth={2} /> : <SendIcon size={20} color={colors.onSignature} strokeWidth={2} play={sent} />}
+            {!!draft.trim() && <LiquidFill look="liquide" tone={editing ? 'vert' : 'violet'} />}
+            {editing ? <Check size={20} color={fixed.white} strokeWidth={2} /> : <SendIcon size={20} color={fixed.white} strokeWidth={2} play={sent} />}
           </IconButton>
           </View>
         ) : (

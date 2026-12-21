@@ -26,6 +26,7 @@ import { MediaPicker } from '../../components/MediaPicker';
 import { LilyMark } from '../../components/Lily';
 import { Screen } from '../../components/ui';
 import { bubblePalette, createStyles, fixed, motion, radius, spacing, useColors } from '../../theme';
+import type { Tone } from '../../tones';
 
 import { ChatHeader } from './components/ChatHeader';
 import { ChatSearch } from './components/ChatSearch';
@@ -110,7 +111,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const [attachOpen, setAttachOpen] = useState(false);
   // 'once' : ouverte par la tuile « Une fois », vue unique déjà choisie.
   const [galleryOpen, setGalleryOpen] = useState<boolean | 'once'>(false);
-  const [toast, setToast] = useState<{ text: string; token: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; token: number; tone?: Tone } | null>(null);
   const [forwarding, setForwarding] = useState<Message | null>(null);
   const [showingReactions, setShowingReactions] = useState<Message | null>(null);
   const [scheduling, setScheduling] = useState(false);
@@ -318,7 +319,8 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     open();
   };
 
-  const send = () => {
+  // special : le message part en grand, sur le dégradé rose (choix d'un appui long sur Envoyer).
+  const send = (special = false) => {
     const text = draft.trim();
     if (!text) return;
     if (editing) {
@@ -327,7 +329,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     } else {
       // L'aperçu part avec le message s'il est prêt ; sinon le lien part seul, sans attendre.
       const preview = draftPreview.current?.preview;
-      chat.send(contactKey, text, replyingTo?.id ?? null, false, preview ? { preview } : null);
+      chat.send(contactKey, text, replyingTo?.id ?? null, false, preview || special ? { ...(preview ? { preview } : {}), ...(special ? { special: true } : {}) } : null);
       setReplyingTo(null);
       scroll.followSent();
     }
@@ -449,7 +451,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
 
   const keepSticker = async (message: Message) => {
     if (hasStickerFrom(message.id)) {
-      setToast({ text: t('stickers.dejaAjoute'), token: Date.now() });
+      setToast({ text: t('stickers.dejaAjoute'), token: Date.now(), tone: 'gris' });
       return;
     }
     try {
@@ -469,7 +471,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     setReplyingTo(null);
     setDraft('');
     chat.sendTyping(contactKey, false);
-    setToast({ text: t('programme.programmeToast', { quand: scheduleLabel(time) }), token: Date.now() });
+    setToast({ text: t('programme.programmeToast', { quand: scheduleLabel(time) }), token: Date.now(), tone: 'violet' });
   };
 
   // Un message programmé n'est pas encore parti : l'envoyer tout de suite, le copier ou l'annuler.
@@ -808,7 +810,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
           <NewMessagesButton count={scroll.newCount} far={scroll.far} onPress={scroll.scrollToBottom} />
           {/* Menu des pièces jointes ouvert : un appui dans la conversation le referme seulement. */}
           {attachOpen && <AttachScrim onClose={() => setAttachOpen(false)} />}
-          {toast && <Toast text={toast.text} token={toast.token} />}
+          {toast && <Toast text={toast.text} token={toast.token} tone={toast.tone} />}
           {scheduling && <ScheduleSheet onSchedule={schedule} onClose={() => setScheduling(false)} />}
           {showingReactions && (
             <ReactionsSheet
@@ -865,7 +867,8 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
               editing={editing}
               onCancelMode={cancelComposerMode}
               onJump={(id) => jumpTo(id)}
-              onSend={send}
+              onSend={() => send()}
+              onSendSpecial={() => send(true)}
               onSchedule={() => draft.trim() && setScheduling(true)}
               input={input}
               keyboardHeight={keyboard.height}
@@ -911,7 +914,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
                 setReplyingTo(null);
                 return sendPicked({ uri, name: `vocal-${seconds}s.m4a`, size: 0, mime: 'audio/mp4', kind: 'audio', replyTo, ...(wave ? { meta: { wave } } : {}) });
               }}
-              onVoiceTooShort={() => setToast({ text: t('chat.maintenirMicro'), token: Date.now() })}
+              onVoiceTooShort={() => setToast({ text: t('chat.maintenirMicro'), token: Date.now(), tone: 'gris' })}
               onRecordingChange={setRecordingVoice}
             />
             </>

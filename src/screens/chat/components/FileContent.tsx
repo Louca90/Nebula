@@ -13,6 +13,7 @@ import { chat } from '../../../chat/manager';
 import { Pear } from '../../../components/Pear';
 import { LikeBurst } from '../../../components/LikeAnimation';
 import { LiquidVeil } from '../../../components/liquid';
+import { ChoicePair } from '../../../components/morph';
 import { TransferPear } from '../../../components/TransferPear';
 import { useDoubleTap } from '../hooks/useDoubleTap';
 import { useTransferAnimation } from '../hooks/useTransferAnimation';
@@ -24,7 +25,6 @@ import { useChatStyles } from '../styles';
 import { Rect, ViewRef } from '../types';
 import { t } from '../../../i18n';
 import { useTransferProgress } from '../hooks/useTransferProgress';
-import { GrainOverlay } from '../../../components/nebula';
 
 // style : la taille d'une case d'album (lot 4.5), à la place du carré de 220 points.
 // Décale le motif liquide d'une bulle à l'autre (deux envois côte à côte ne coulent pas pareil).
@@ -213,14 +213,16 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
       )}
       {message.status === 'offered' && message.mine === 0 && (
         <View style={styles.offerActions}>
-          <Pressable onPress={onAccept} accessibilityRole="button" style={[styles.offerButton, { backgroundColor: palette.text }]}>
-            <GrainOverlay opacity={0.45} />
-            <Text style={[styles.offerLabel, { color: palette.background }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t('chat.recevoir')}</Text>
-          </Pressable>
-          <Pressable onPress={onRefuse} accessibilityRole="button" style={[styles.offerButton, { backgroundColor: palette.track }]}>
-            <GrainOverlay opacity={0.3} />
-            <Text style={[styles.offerLabel, { color: palette.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t('chat.refuser')}</Text>
-          </Pressable>
+          <ChoicePair
+            yesTone="bleu"
+            height={42}
+            yes={t('chat.recevoir')}
+            no={t('chat.refuser')}
+            yesDone={t('boutons.recevoir')}
+            noDone={t('boutons.refuseFichier')}
+            onYes={() => onAccept?.()}
+            onNo={() => onRefuse?.()}
+          />
         </View>
       )}
       {liquid && (
@@ -300,22 +302,8 @@ const useLocalStyles = createStyles((colors) => ({
     bottom: spacing.sm,
   },
   offerActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
     marginTop: spacing.sm,
-  },
-  offerButton: {
-    overflow: 'hidden',
-    flex: 1,
-    height: 40,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  offerLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+    minWidth: 240,
   },
   fileRow: {
     flexDirection: 'row',
@@ -333,15 +321,6 @@ const useLocalStyles = createStyles((colors) => ({
   fileName: {
     fontSize: 15,
     fontWeight: '500',
-  },
-  progressTrack: {
-    height: 3,
-    borderRadius: radius.full,
-    marginTop: spacing.sm,
-    overflow: 'hidden',
-  },
-  progressBar: {
-    height: 3,
   },
 }));
 

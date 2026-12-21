@@ -1,5 +1,4 @@
 import { ComponentType, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { useFollow } from '../components/follow';
 import { PressGlow, usePressLight } from '../components/pressLight';
 import { AppState, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { cancelAnimation, FadeIn, FadeOut, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -25,7 +24,11 @@ import { AnswerPull } from './call/AnswerPull';
 import { ZoomableShare } from './call/ZoomableShare';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
+import { LiquidFill } from '../components/liquid';
+import { Morph } from '../components/morph';
 import { GrainButton } from '../components/nebula';
+import { haptics } from '../haptics';
+import { toneMid, toneSolid } from '../tones';
 
 // L'écran d'un appel (vague 5), par-dessus tout le reste, même l'écran de verrouillage de Pear.
 // Audio : fond blanc, photo du contact au centre avec un anneau qui respire tant que ça sonne.
@@ -255,7 +258,8 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
             {status}
           </Reanimated.Text>
         ) : (
-          call.startedAt && <Chrono call={call} style={[styles.status, { color: mutedColor }]} />
+          // La durée est dans la barre de l'appel, en bas.
+          null
         )}
         {call.phase === 'active' && !call.remoteCamera && call.video && <Text style={[styles.hint, { color: mutedColor }]}>{t('appel.cameraCoupee')}</Text>}
         {call.remoteSharing && <Text style={[styles.hint, { color: mutedColor }]}>{t('appel.ecranDe', { nom: name })}</Text>}
@@ -268,7 +272,7 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
           <Text style={[styles.offerText, { color: textColor }]} numberOfLines={1}>
             {t('appel.cameraAllumee', { nom: name })}
           </Text>
-          <GrainButton mini label={t('appel.allumerMienne')} icon={<Video size={16} color={fixed.onGrainButton} strokeWidth={2} />} onPress={() => chat.toggleCamera()} />
+          <GrainButton mini label={t('appel.allumerMienne')} icon={<Video size={16} color={fixed.white} strokeWidth={2} />} onPress={() => chat.toggleCamera()} />
         </Reanimated.View>
       )}
 
@@ -304,7 +308,7 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
               />
               <RoundButton icon={SwitchCamera} label={t('appel.retourner')} disabled={!call.cameraOn || call.sharing} onPress={chat.switchCamera} onVideo={onVideo} delay={120} />
             </View>
-            <RoundButton icon={PhoneOff} label={t('appel.raccrocher')} variant="danger" onPress={() => chat.hangUp()} onVideo={onVideo} big delay={160} />
+            <HangUp call={call} onVideo={onVideo} />
           </View>
         )}
       </Reanimated.View>
@@ -454,6 +458,50 @@ function BreathingAvatar({ uri, breathing }: { uri: string | null | undefined; b
   );
 }
 
+// Raccrocher (planche « Boutons vivants ») : un rond rouge tant que ça sonne ; l'appel décroché, il s'ouvre
+// en barre verte avec la durée, et le rond rouge reste au bout.
+const HANG = 72;
+const BAR_WIDTH = 224;
+function HangUp({ call, onVideo }: { call: CallState; onVideo: boolean }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const talking = call.phase === 'active' && !!call.startedAt;
+  return (
+    <View style={styles.hang}>
+      <Morph
+        step={talking ? 'bar' : 'round'}
+        tone={talking ? 'vert' : 'rouge'}
+        width={talking ? BAR_WIDTH : HANG}
+        height={HANG}
+        maxWidth={BAR_WIDTH}
+        onPress={talking ? undefined : () => chat.hangUp()}
+        label={t('appel.raccrocher')}
+      >
+        {talking ? (
+          <View style={styles.hangBar}>
+            <Chrono call={call} style={styles.hangTime} />
+            <Pressable
+              onPress={() => {
+                haptics.action();
+                chat.hangUp();
+              }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('appel.raccrocher')}
+              style={({ pressed }) => [styles.hangRound, pressed && styles.hangPressed]}
+            >
+              <PhoneOff size={26} color={fixed.white} strokeWidth={1.75} />
+            </Pressable>
+          </View>
+        ) : (
+          <PhoneOff size={30} color={fixed.white} strokeWidth={1.75} />
+        )}
+      </Morph>
+      <Text style={[styles.buttonLabel, { color: onVideo ? colors.onMedia : colors.textMuted }]}>{t('appel.raccrocher')}</Text>
+    </View>
+  );
+}
+
 type IconComponent = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
 // Bouton rond de l'appel. Allumé (micro coupé, haut-parleur, caméra) : il se remplit, en fondu.
@@ -483,7 +531,6 @@ function RoundButton({
   const colors = useColors();
   const feedback = usePressFeedback();
   const light = usePressLight();
-  const follow = useFollow();
   const on = useSharedValue(active ? 1 : 0);
   useEffect(() => {
     on.set(timing(active ? 1 : 0, DURATION.small));
@@ -492,7 +539,8 @@ function RoundButton({
   const lit = onVideo ? fixed.white : colors.text;
   const fill = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(on.get(), [0, 1], [idle, lit]) }));
   const size = big ? 72 : 60;
-  const solid = variant === 'danger' ? colors.danger : variant === 'accept' ? colors.signatureStrong : null;
+  const tone = variant === 'danger' ? 'rouge' : variant === 'accept' ? 'vert' : null;
+  const solid = tone ? toneSolid(tone) : null;
   const iconColor = solid ? fixed.white : active ? (onVideo ? fixed.black : colors.background) : onVideo ? colors.onMedia : colors.text;
   // L'arrivée en cascade est une valeur animée qui finit toujours à 1, pas une animation d'entrée de
   // Reanimated : interrompue (appel réduit, appel suivant), celle-ci laissait parfois un bouton
@@ -521,12 +569,11 @@ function RoundButton({
       accessibilityLabel={label}
       style={[styles.buttonWrap, disabled && styles.disabled]}
     >
-      <Reanimated.View {...follow.handlers} style={follow.style}>
-        <Reanimated.View style={[{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }, styles.button, solid ? { backgroundColor: solid } : fill, feedback.style]}>
-          {/* Sous le doigt, une lueur douce s'allume au centre du rond (planche « Interactions »). */}
-          <PressGlow light={light} size={size * 1.4} color={solid ? fixed.white : fixed.pressGlow} strength={0.45} centered={{ width: size, height: size }} />
-          <Icon size={big ? 30 : 24} color={iconColor} strokeWidth={1.75} />
-        </Reanimated.View>
+      <Reanimated.View style={[{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }, styles.button, solid ? { backgroundColor: solid } : fill, feedback.style]}>
+        {tone && <LiquidFill look="liquide" tone={tone} />}
+        {/* Sous le doigt, une lueur douce s'allume au centre du rond (planche « Interactions »). */}
+        <PressGlow light={light} size={size * 1.4} color={solid ? fixed.white : fixed.pressGlow} strength={0.45} centered={{ width: size, height: size }} />
+        <Icon size={big ? 30 : 24} color={iconColor} strokeWidth={1.75} />
       </Reanimated.View>
       <Text style={[styles.buttonLabel, { color: onVideo ? colors.onMedia : colors.textMuted }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {label}
@@ -543,7 +590,6 @@ const PILL_HEIGHT = 36;
 
 function CallPill({ call, name, onPress }: { call: CallState; name: string; onPress: () => void }) {
   const styles = useStyles();
-  const colors = useColors();
   const { top, bottom } = useInsets();
   const { width, height } = useWindowDimensions();
   const status = statusText(call);
@@ -559,7 +605,8 @@ function CallPill({ call, name, onPress }: { call: CallState; name: string; onPr
     <Reanimated.View entering={FadeIn.duration(DURATION.small).easing(EASE)} exiting={FadeOut.duration(DURATION.small).easing(EASE)} style={[StyleSheet.absoluteFill, styles.pillLayer]} pointerEvents="box-none">
       <SnapDraggable slots={slots} initial={1} onTap={onPress}>
       <View onLayout={(event) => setPillWidth(event.nativeEvent.layout.width)} accessibilityRole="button" accessibilityLabel={t('appel.revenir')} style={[styles.pill, { maxWidth: width - 24 }]}>
-        <View style={[styles.pillDot, { backgroundColor: call.reconnecting ? colors.textMuted : colors.signatureStrong }]} />
+        <LiquidFill look="liquide" tone={call.reconnecting ? 'gris' : 'vert'} />
+        <View style={styles.pillDot} />
         <Text style={[styles.pillText, styles.pillName]} numberOfLines={1}>
           {name}
         </Text>
@@ -675,6 +722,35 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  hang: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  hangBar: {
+    width: BAR_WIDTH,
+    height: HANG,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 28,
+    paddingRight: 8,
+  },
+  hangTime: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: fixed.white,
+  },
+  hangRound: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: toneMid('rouge'),
+  },
+  hangPressed: {
+    opacity: 0.8,
+  },
   buttonLabel: {
     fontSize: 12,
   },
@@ -731,7 +807,8 @@ const useStyles = createStyles((colors) => ({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radius.full,
-    backgroundColor: colors.accent,
+    overflow: 'hidden',
+    backgroundColor: toneSolid('vert'),
     shadowColor: colors.shadow,
     elevation: 6,
   },
@@ -742,10 +819,11 @@ const useStyles = createStyles((colors) => ({
     flexShrink: 0,
     width: 8,
     height: 8,
+    backgroundColor: fixed.white,
     borderRadius: radius.full,
   },
   pillText: {
-    color: colors.onAccent,
+    color: fixed.white,
     fontSize: 13,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],

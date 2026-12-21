@@ -28,6 +28,7 @@ import { FRANCE_BOUNDS, getMapDownloads, hasDetailAt, keepMapOffline, MapPack, M
 import { MapColors, mapColorsOf, mapStyleOf } from '../map/pearStyle';
 import { EASE, enterUp, timing } from '../motion';
 import { Contact } from '../storage';
+import { DownloadButton } from '../components/morph';
 import { GrainButton, GrainRound } from '../components/nebula';
 import { createStyles, fixed, Palette, radius, spacing, useIsDark } from '../theme';
 import { useTabSwipeGesture } from '../components/tabSwipeLock';
@@ -500,13 +501,7 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
           <View style={styles.download}>
             <Text style={styles.cardTitle}>{t('carte.telechargerTitre')}</Text>
             <Text style={styles.cardText}>{t('carte.telechargerAideFrance', { km: REGION_RADIUS_KM })}</Text>
-            {progress === null ? (
-              <GrainButton variant="liquid" label={t('carte.telecharger')} icon={<Download size={18} color={fixed.white} strokeWidth={2} />} onPress={download} />
-            ) : (
-              <View style={styles.progress} accessibilityLiveRegion="polite" accessibilityLabel={`${Math.round(progress * 100)} %`}>
-                <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]} />
-              </View>
-            )}
+            <DownloadButton label={t('carte.telecharger')} progress={progress} icon={<Download size={18} color={fixed.white} strokeWidth={2} />} onPress={download} />
           </View>
         ) : chosen ? (
           <Reanimated.View key={chosen.contact.publicKey} entering={cardIn} style={styles.card}>
@@ -524,7 +519,7 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
                 {detail(chosen)}
               </Text>
             </View>
-            <GrainRound label={t('contact.ecrire')} icon={<MessageCircle size={19} color={fixed.onGrainButton} strokeWidth={1.9} />} onPress={() => onOpenChat(chosen.contact.publicKey)} />
+            <GrainRound label={t('contact.ecrire')} icon={<MessageCircle size={19} color={fixed.white} strokeWidth={1.9} />} onPress={() => onOpenChat(chosen.contact.publicKey)} />
           </Reanimated.View>
         ) : (
           <Text style={styles.cardText}>{t('carte.personne')}</Text>
@@ -559,7 +554,7 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
               )}
             </View>
             {franceProgress === null && (
-              <GrainRound label={t('carte.franceTitre')} icon={<Download size={18} color={fixed.onGrainButton} strokeWidth={1.9} />} onPress={getFrance} />
+              <GrainRound variant="liquid" tone="bleu" label={t('carte.franceTitre')} icon={<Download size={18} color={fixed.white} strokeWidth={1.9} />} onPress={getFrance} />
             )}
           </View>
         )}
