@@ -1,4 +1,6 @@
-import type { StyleSpecification } from '@maplibre/maplibre-react-native';
+import type { LayerSpecification, StyleSpecification } from '@maplibre/maplibre-react-native';
+
+import type { TileSource } from './mapSources';
 
 // Le style de carte de Pear, en deux versions qui suivent le thème. Sombre (planche « Carte ») : un fond
 // vert très sombre, des routes à peine plus claires, l'eau en bleu nuit, les parcs en vert profond.
@@ -9,22 +11,22 @@ import type { StyleSpecification } from '@maplibre/maplibre-react-native';
 
 export type MapColors = typeof MAP_COLORS;
 
-// Nébula (planche « Nébula · Carte ») : le fond noir violacé des planches, des routes à peine plus claires,
-// l'eau en violet nuit, les parcs en prune profond. Les noms restent discrets.
+// Nébula (planche « Nébula · Carte ») : le fond noir violacé des planches, des routes violettes bien
+// lisibles (de plus en plus claires avec leur importance), l'eau en violet nuit, les parcs en prune profond. Les noms restent discrets.
 export const MAP_COLORS = {
   background: '#0B0914',
   park: '#151021',
   wood: '#130F1E',
   residential: '#0F0C18',
-  water: '#221B3A',
-  waterway: '#221B3A',
-  building: '#120E1C',
-  minor: '#171322',
-  major: '#1D1829',
-  motorway: '#1A1526',
-  rail: '#16121F',
-  label: '#77708A',
-  labelStrong: '#9C95B0',
+  water: '#1D1E46',
+  waterway: '#1D1E46',
+  building: '#1A1526',
+  minor: '#352D4A',
+  major: '#51456F',
+  motorway: '#6F5DA0',
+  rail: '#2B253B',
+  label: '#A79FBC',
+  labelStrong: '#D0C8E2',
   halo: '#0B0914',
 };
 
@@ -46,6 +48,20 @@ export const MAP_COLORS_LIGHT: MapColors = {
 };
 
 const ROAD_WIDTH = (base: number) => ['interpolate', ['exponential', 1.5], ['zoom'], 10, base * 0.4, 14, base, 18, base * 4] as unknown as number;
+
+const ATTRIBUTION = '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://openmaptiles.org">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
+
+// Une source par version des tuiles gardées (voir mapSources.ts) : chaque couche est dessinée pour chacune.
+// Rien de connu encore : l'adresse générale, comme avant.
+function withSources(style: StyleSpecification, tiles: readonly TileSource[]): StyleSpecification {
+  if (tiles.length === 0) return style;
+  const ids = tiles.map((_, index) => `tuiles-${index}`);
+  return {
+    ...style,
+    sources: Object.fromEntries(tiles.map(({ url, maxZoom }, index) => [ids[index], { type: 'vector' as const, tiles: [url], minzoom: 0, maxzoom: Math.min(14, maxZoom), attribution: ATTRIBUTION }])),
+    layers: style.layers.flatMap((layer) => (layer.type === 'background' ? [layer] : ids.map((source) => ({ ...layer, id: `${layer.id}-${source}`, source }) as LayerSpecification))),
+  };
+}
 
 function styleFor(MAP_COLORS: MapColors, name: string): StyleSpecification {
   return {
@@ -117,5 +133,5 @@ function styleFor(MAP_COLORS: MapColors, name: string): StyleSpecification {
 export const PEAR_MAP_STYLE = styleFor(MAP_COLORS, 'Pear');
 export const PEAR_MAP_STYLE_LIGHT = styleFor(MAP_COLORS_LIGHT, 'Pear clair');
 
-export const mapStyleOf = (dark: boolean) => (dark ? PEAR_MAP_STYLE : PEAR_MAP_STYLE_LIGHT);
+export const mapStyleOf = (dark: boolean, tiles: readonly TileSource[]) => withSources(dark ? PEAR_MAP_STYLE : PEAR_MAP_STYLE_LIGHT, tiles);
 export const mapColorsOf = (dark: boolean) => (dark ? MAP_COLORS : MAP_COLORS_LIGHT);

@@ -189,7 +189,7 @@ const useStyles = createStyles((colors) => ({
     color: colors.text,
   },
   summaryBox: { alignSelf: "stretch" },
-  summary: { maxHeight: 180 },
+  summary: { maxHeight: 300 },
   summaryText: {
     fontSize: 14,
     lineHeight: 21,

@@ -54,8 +54,10 @@ describe('position en direct', () => {
   });
 
   it('écrit la distance sans fausse précision', () => {
-    expect(formatDistance(0.02)).toBe('100 m');
-    expect(formatDistance(0.84)).toBe('800 m');
+    expect(formatDistance(0.003)).toBe('10 m');
+    expect(formatDistance(0.043)).toBe('40 m');
+    expect(formatDistance(0.84)).toBe('840 m');
+    expect(formatDistance(0.998)).toBe('1,0 km');
     expect(formatDistance(3.44)).toBe('3,4 km');
     expect(formatDistance(3.44, '.')).toBe('3.4 km');
     expect(formatDistance(391.6)).toBe('392 km');

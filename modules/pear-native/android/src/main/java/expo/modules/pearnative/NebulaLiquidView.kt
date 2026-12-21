@@ -23,12 +23,12 @@ import kotlin.math.min
 
 // Le dégradé liquide à grain de la planche « Dégradés vivants » (shader « Interference »), calculé en
 // direct sur la carte graphique (OpenGL ES 2, présent sur tous les Android : rien de plus dans l'APK).
-// Le shader est celui de la planche, recopié tel quel : le dégradé coule, le grain de film fourmille,
-// des poussières scintillent, et selon le mode :
+// Le shader vient de la planche : le dégradé coule, le grain de film fourmille, et selon le mode :
 // - 0, envoi : la lueur liquide naît sur les bords, ondule, et gagne vers le centre au pourcentage
 //   (lissé comme sur la planche) ; à 100 % elle remplit tout ;
 // - 1, coin irisé : une nappe de couleur tourne dans un coin (attente, compression) ;
-// - 2, fond liquide : le dégradé plein.
+// - 2, fond liquide : le dégradé plein ;
+// - 3, bouton : le dégradé plus étalé, avec le reflet clair du haut.
 // Dessiné dans une TextureView (pas une SurfaceView) : elle se rogne avec des coins arrondis et se
 // dessine dans l'ordre des vues de la bulle.
 @SuppressLint("ViewConstructor")
@@ -42,6 +42,7 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
   @Volatile private var mode = 0f
   @Volatile private var seed = 0f
   @Volatile private var still = false
+  @Volatile private var windowShown = true
 
   init {
     texture.isOpaque = false
@@ -90,6 +91,11 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
   // « Réduire les animations » : une seule image, fixe (comme la planche quand le mouvement est réduit).
   fun setStill(value: Boolean) {
     still = value
+  }
+
+  override fun onWindowVisibilityChanged(visibility: Int) {
+    super.onWindowVisibilityChanged(visibility)
+    windowShown = visibility == View.VISIBLE
   }
 
   fun release() {
@@ -174,7 +180,6 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
       GLES20.glUniform3fv(uC, 5, PALETTE, 0)
 
       val size = IntArray(1)
-      var clock = 0f
       var shown = target
       var last = System.nanoTime()
       var drewStill = false
@@ -183,12 +188,18 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
         val dt = min(0.05f, (now - last) / 1_000_000_000f)
         last = now
         val frozen = still
+        // App en arrière-plan : rien à dessiner.
+        if (!windowShown) {
+          Thread.sleep(120)
+          continue
+        }
         if (frozen && drewStill) {
           Thread.sleep(120)
           if (!still) drewStill = false
           continue
         }
-        if (!frozen) clock = (clock + dt) % LOOP_S
+        // L'heure commune à toutes les vues : une bulle redessinée reprend le motif où il en était.
+        val clock = ((now / 1_000_000L) % (LOOP_S * 1000).toLong()) / 1000f
         // La progression affichée rattrape la vraie en douceur (comme la planche).
         shown += (target - shown) * (if (frozen) 1f else min(1f, dt * 4f))
         if (target >= 1f && 1f - shown < 0.004f) shown = 1f
@@ -268,14 +279,14 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
 
     const val VERTEX = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"
 
-    // Le shader de la planche (docs/pistes-contours, commit 2cdc2ec). Une seule retouche : au tout début
+    // Le shader de la planche (docs/pistes-contours, commit 2cdc2ec). Retouches : au tout début
     // de l'envoi, l'ondulation pouvait inverser les bornes du smoothstep (résultat indéfini en GLSL) et
     // faisait apparaître des taches nettes au milieu ; la borne haute reste maintenant au-dessus de la basse.
+    // Les poussières scintillantes de la planche sont retirées (jugées moches sur le téléphone).
     const val FRAGMENT = """precision highp float;
 uniform vec2 R;uniform float T,P,M,RAD,PAD;uniform vec3 C[5];
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.02+vec2(1.7,9.2);a*=.5;}return s;}
 vec3 pal(float t){t=clamp(t,0.,1.)*4.;vec3 c=mix(C[0],C[1],clamp(t,0.,1.));c=mix(c,C[2],clamp(t-1.,0.,1.));c=mix(c,C[3],clamp(t-2.,0.,1.));return mix(c,C[4],clamp(t-3.,0.,1.));}
 float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 float sm(vec2 p){float s=0.,a=.55;for(int i=0;i<3;i++){s+=a*n2(p);p=p*1.9+vec2(3.1,7.7);a*=.4;}return s/.86;}
@@ -284,24 +295,16 @@ float grain(vec2 f,float t){return h(f+fract(t*7.13)*vec2(91.7,37.3))-.5;}
 void main(){
  vec2 f=gl_FragCoord.xy;vec2 c=R*.5;vec2 p=f-c;float k=R.y/600.;
  vec3 base=vec3(.07,.062,.085);
- if(M>2.5){ // aurore (fond plein écran) ou pilule
-  if(M<3.5){vec2 u=f/R.y;float y=u.y+(fbm(vec2(u.x*1.3,T*.07))-.5)*.9;
-   vec3 g=flow(u*.9,T);float b1=exp(-pow((y-.62)*3.2,2.)),b2=exp(-pow((y-.25)*4.,2.))*.6;
-   vec3 col=mix(vec3(.03,.025,.05),g,clamp(b1+b2,0.,1.))*(.35+.65*u.y);
-   col+=grain(f,T)*.16;gl_FragColor=vec4(col,1.);return;}
-  vec2 b=R*.5-PAD;float d=box(p,b,b.y);float ins=1.-smoothstep(-1.,1.,d);
-  vec3 g=flow(f/R.y*.45+vec2(T*.05,0.),T*1.4);vec3 col=mix(g,mix(C[1],C[2],.5),.35);
-  float top=smoothstep(b.y*.1,b.y*.95,p.y);col=mix(col,vec3(1.),top*.35);
-  col+=(1.-smoothstep(0.,5.*k+2.,-d))*.4;col+=grain(f,T)*.12;
-  float og=exp(-max(d,0.)/(5.*k+3.))*(1.-ins)*.8*smoothstep(PAD,PAD*.4,d);
-  gl_FragColor=vec4(col*ins+mix(C[2],C[3],.5)*og,ins+og);return;}
+ if(M>2.5){ // bouton : tout est dans la même image, le reflet du haut et le grain compris (aucune couture)
+  vec3 q=flow(f/R.y*.3+vec2(T*.03,0.),T*1.3);float y=f.y/R.y;
+  q+=smoothstep(.5,1.,y)*.3+smoothstep(0.,.5,y)*.06;
+  q+=grain(f,T)*.13;gl_FragColor=vec4(clamp(q,0.,1.),1.);return;}
  vec2 b=R*.5-PAD;float d=box(p,b,RAD);float ins=1.-smoothstep(-1.,1.,d);float e=-d;
  vec3 g=flow(f/R.y*.95,T);float m;
  if(M<.5){float w=(sm(f/(170.*k)+T*.3)-.5)*110.*k*(.6+P);float reach=mix(16.*k,max(b.x,b.y)*1.2,pow(P,1.4));m=1.-smoothstep(reach*.1,max(reach+w,reach*.1+1.),e);}
  else if(M<1.5){vec2 o=vec2(-b.x,b.y)*.95+vec2(sin(T*.5),cos(T*.4))*30.*k;float w=(sm(f/(150.*k)+T*.3)-.5)*140.*k;m=1.-smoothstep(20.*k,280.*k+w,length(p-o));m=max(m,(1.-smoothstep(0.,22.*k,e))*.25);}
  else m=1.;
  m=clamp(m,0.,1.);vec3 col=mix(base,g*1.08,m);
- float s=h(floor(f/(2.*k+.5)));col+=step(.9965,s)*(.5+.5*sin(T*2.5+s*60.))*(.5+m*.6);
  col+=grain(f,T)*.14;
  float og=exp(-max(d,0.)/(12.*k))*(1.-ins)*(M<.5?(.1+.5*P):M<1.5?.3:.45)*smoothstep(PAD,PAD*.3,d);
  gl_FragColor=vec4(col*ins+g*og,ins+og);}"""

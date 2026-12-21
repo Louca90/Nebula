@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GestureResponderEvent, Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { fingerRect, showPopMenu } from '../components/popMenu';
-import Reanimated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Reanimated, { FadeIn, FadeOut, type SharedValue, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -48,7 +48,7 @@ function SongCard({ track, width, live, now, name, vinylDelay, bare }: { track: 
         </View>
       </View>
       {bare ? null : (
-        <>
+        <Reanimated.View entering={FadeIn.duration(180)} style={styles.cardTexts}>
           <Text style={styles.cardTitle} numberOfLines={2}>
             {track.title}
           </Text>
@@ -58,7 +58,7 @@ function SongCard({ track, width, live, now, name, vinylDelay, bare }: { track: 
           <Text style={styles.cardWhen} numberOfLines={1}>
             {whenLabel(track, now, name)}
           </Text>
-        </>
+        </Reanimated.View>
       )}
     </View>
   );
@@ -116,6 +116,71 @@ function LikeButton({ liked, disabled, name, onPress }: { liked: boolean; disabl
   );
 }
 
+type Lift = { card: number; k: number };
+
+// Une carte de la pile. Elle garde sa vue du début à la fin : en dessous, elle monte quand celle du dessus
+// s'en va, puis devient elle-même celle du dessus sans être recréée. Chacune a sa propre position : celle
+// qui part reste hors de l'écran jusqu'à disparaître. Avant, une seule position servait aux deux, et la
+// remettre à zéro ramenait l'ancienne pochette au centre un instant.
+function PileCard({ card, top, first, swipe, lift, width, away, track, live, now, name, onNext, onMenu }: { card: number; top: boolean; first: boolean; swipe: boolean; lift: SharedValue<Lift>; width: number; away: number; track: Track; live: boolean; now: number; name: string; onNext: () => void; onMenu: (event: GestureResponderEvent) => void }) {
+  const styles = useStyles();
+  const x = useSharedValue(0);
+  const pressed = useSharedValue(1);
+  // De combien la carte du dessous est montée (0 à 1) : lu par la suivante seulement (card + 1).
+  useAnimatedReaction(
+    () => (top ? Math.min(1, Math.abs(x.get()) / (width * AWAY)) : -1),
+    (k) => {
+      if (k >= 0) lift.set({ card, k });
+    },
+  );
+  const pan = usePanGesture({
+    enabled: top && swipe,
+    activeOffsetX: [-10, 10],
+    failOffsetY: [-16, 16],
+    onUpdate: (event) => {
+      'worklet';
+      x.set(event.translationX);
+    },
+    onDeactivate: (event) => {
+      'worklet';
+      if (!event.canceled && (Math.abs(event.translationX) > width * AWAY || Math.abs(event.velocityX) > FLING_V)) {
+        const dir = event.translationX + event.velocityX * 0.05 < 0 ? -1 : 1;
+        x.set(
+          withTiming(dir * away, { duration: 220 }, (finished) => {
+            if (finished) scheduleOnRN(onNext);
+          }),
+        );
+      } else x.set(spring(0, 'souple', event.velocityX));
+    },
+  });
+  const style = useAnimatedStyle(() => {
+    if (top) return { opacity: 1, transform: [{ translateX: x.get() }, { translateY: 0 }, { rotate: `${x.get() * TILT}deg` }, { scale: pressed.get() }] };
+    const from = lift.get();
+    const k = from.card === card - 1 ? from.k : 0;
+    return { opacity: 0.7 + 0.3 * k, transform: [{ translateX: 0 }, { translateY: UNDER_Y * (1 - k) }, { rotate: '0deg' }, { scale: UNDER_SCALE + (1 - UNDER_SCALE) * k }] };
+  });
+  return (
+    <GestureDetector gesture={pan}>
+      <Reanimated.View entering={first ? enterUp(12, 320) : undefined} collapsable={false} pointerEvents={top ? 'auto' : 'none'} style={[top ? styles.over : styles.under, style]}>
+        <Pressable
+          onLongPress={(event) => {
+            pressed.set(withSequence(withTiming(0.96, { duration: 120 }), spring(1, 'rebond')));
+            onMenu(event);
+          }}
+          delayLongPress={350}
+          accessibilityElementsHidden={!top}
+          importantForAccessibility={top ? 'auto' : 'no-hide-descendants'}
+          accessibilityRole="button"
+          accessibilityLabel={`${track.title}, ${track.artist}`}
+          accessibilityHint={t('musique.pileAide')}
+        >
+          <SongCard track={track} width={width} live={live} now={now} name={name} vinylDelay={top ? 120 : 0} bare={!top} />
+        </Pressable>
+      </Reanimated.View>
+    </GestureDetector>
+  );
+}
+
 // « Ce qu'elle écoute » : ses derniers morceaux en pile de cartes. Un revers jette celle du dessus, la
 // suivante monte et le fond prend les couleurs de sa pochette. Appui long : écouter ou lui dire que tu aimes.
 export function MusicScreen({ partner, onBack }: Props) {
@@ -168,49 +233,15 @@ export function MusicScreen({ partner, onBack }: Props) {
     chat.send(partner.publicKey, musicText(mine, false));
   };
 
-  // La pile : x suit le doigt ; la carte de dessous monte d'autant.
-  const x = useSharedValue(0);
-  const pressed = useSharedValue(1);
+  // La pile : la carte du dessus dit à celle du dessous de monter (voir PileCard).
+  const lift = useSharedValue({ card: 0, k: 0 });
   const next = () => {
     haptics.tick();
-    setIndex((i) => (i + 1) % Math.max(1, count));
+    setIndex((i) => i + 1);
   };
-  const pan = usePanGesture({
-    enabled: count > 1,
-    activeOffsetX: [-10, 10],
-    failOffsetY: [-16, 16],
-    onUpdate: (event) => {
-      'worklet';
-      x.set(event.translationX);
-    },
-    onDeactivate: (event) => {
-      'worklet';
-      if (!event.canceled && (Math.abs(event.translationX) > cardWidth * AWAY || Math.abs(event.velocityX) > FLING_V)) {
-        const dir = event.translationX + event.velocityX * 0.05 < 0 ? -1 : 1;
-        x.set(
-          withTiming(dir * width * 1.2, { duration: 220 }, (finished) => {
-            // La carte reste hors de l'écran : elle ne revient au centre qu'une fois la suivante en
-            // place (voir plus bas). La remettre à 0 ici montrait un instant l'ancienne pochette.
-            if (finished) scheduleOnRN(next);
-          }),
-        );
-      } else x.set(spring(0, 'souple', event.velocityX));
-    },
-  });
-  // La nouvelle carte du dessus est rendue : la position du geste repart de zéro avant l'affichage, dans
-  // la même image que le changement de carte (sinon la carte d'après, déjà grandie, passait un instant).
-  useLayoutEffect(() => {
-    x.set(0);
-  }, [index, x]);
-  const topStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { rotate: `${x.get() * TILT}deg` }, { scale: pressed.get() }] }));
-  const underStyle = useAnimatedStyle(() => {
-    const k = Math.min(1, Math.abs(x.get()) / (cardWidth * AWAY));
-    return { opacity: 0.7 + 0.3 * k, transform: [{ translateY: UNDER_Y * (1 - k) }, { scale: UNDER_SCALE + (1 - UNDER_SCALE) * k }] };
-  });
   // Appui long : le menu sort de la pochette, là où est le doigt (planche « Interactions »), et s'étire.
   const openMenu = (event: GestureResponderEvent) => {
     haptics.action();
-    pressed.set(withSequence(withTiming(0.96, { duration: 120 }), spring(1, 'rebond')));
     const track = shown;
     showPopMenu(fingerRect(event), [
       { icon: Play, label: t('musique.ecouterSpotify'), onPress: () => listen(track) },
@@ -254,24 +285,27 @@ export function MusicScreen({ partner, onBack }: Props) {
         {shown ? (
           <>
             <View style={styles.stack}>
-              {below && (
-                <Reanimated.View key={`under-${index}`} style={[styles.under, underStyle]} pointerEvents="none">
-                  <SongCard track={below} width={cardWidth} live={false} now={now} name={name} vinylDelay={0} bare />
-                </Reanimated.View>
+              {[shown, below].map(
+                (track, place) =>
+                  track && (
+                    <PileCard
+                      key={index + place}
+                      card={index + place}
+                      top={place === 0}
+                      first={index + place === 0}
+                      swipe={count > 1}
+                      lift={lift}
+                      width={cardWidth}
+                      away={width * 1.2}
+                      track={track}
+                      live={place === 0 && live}
+                      now={now}
+                      name={name}
+                      onNext={next}
+                      onMenu={openMenu}
+                    />
+                  ),
               )}
-              <GestureDetector gesture={pan}>
-                <Reanimated.View key={`top-${index}`} entering={index === 0 ? enterUp(12, 320) : undefined} style={topStyle}>
-                  <Pressable
-                    onLongPress={openMenu}
-                    delayLongPress={350}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${shown.title}, ${shown.artist}`}
-                    accessibilityHint={t('musique.pileAide')}
-                  >
-                    <SongCard track={shown} width={cardWidth} live={live} now={now} name={name} vinylDelay={120} />
-                  </Pressable>
-                </Reanimated.View>
-              </GestureDetector>
             </View>
             {count > 1 && (
               <View style={styles.dots}>
@@ -323,10 +357,12 @@ const useStyles = createStyles((colors) => ({
   title: { flex: 1, fontSize: 17, fontWeight: '600', color: fixed.white },
   scroll: { paddingBottom: 48, alignItems: 'center' },
   stack: { marginTop: 8, alignItems: 'center' },
-  under: { position: 'absolute', top: 0 },
+  over: { zIndex: 1 },
+  under: { position: 'absolute', top: 0, zIndex: 0 },
   card: { alignItems: 'center', paddingTop: 12, paddingHorizontal: 8 },
   coverRow: { alignItems: 'center', marginBottom: 26 },
   coverShadow: { borderRadius: 20, boxShadow: `0px 24px 48px ${fixed.scrim}` },
+  cardTexts: { alignSelf: 'stretch', alignItems: 'center' },
   cardTitle: { fontSize: 24, fontWeight: '800', color: fixed.white, textAlign: 'center', letterSpacing: -0.4, lineHeight: 29 },
   cardArtist: { marginTop: 4, fontSize: 15, color: fixed.mutedLight, textAlign: 'center' },
   cardWhen: { marginTop: 10, fontSize: 12, color: fixed.mutedLight, opacity: 0.8 },

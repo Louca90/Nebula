@@ -32,7 +32,7 @@ type Share = { id: string; until: number; open?: boolean; once?: boolean };
 
 // Une nouvelle mesure de position au plus toutes les MEASURE_EVERY_MS pendant un partage : la dernière
 // position connue d'Android peut sinon rester figée.
-const MEASURE_EVERY_MS = 45 * 1000;
+const MEASURE_EVERY_MS = 20 * 1000;
 let lastMeasure = 0;
 let measuring = false;
 function measureIfNeeded() {

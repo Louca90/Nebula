@@ -433,6 +433,11 @@ class ChatManager extends ChatCore {
     return [...this.links.values()].filter((link) => link.status === 'connected').length;
   }
 
+  // Le fichier est entièrement déposé dans le relais : il ne reste qu'à l'autre de le prendre.
+  isUploaded(id: string, contact: string) {
+    return getUpload(id, contact)?.state === 'uploaded';
+  }
+
   getProgress(id: string) {
     return this.progress.get(id);
   }

@@ -1,5 +1,5 @@
 import { ComponentRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { FlatList, Image, Keyboard, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Reanimated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { EASE, spring } from '../../motion';
 import { BlurTargetView } from 'expo-blur';
@@ -59,7 +59,8 @@ import { dayLabel, ephemeralLabel, isMediaDeleted, isSticker, nextVoice } from '
 import { addStickerFrom, hasStickerFrom } from '../../chat/stickers';
 import { JUMP_PULSE_DELAY_MS, LIKE } from './constants';
 import { useChatScroll } from './hooks/useChatScroll';
-import { freshLocation } from '../../../modules/pear-native';
+import { requestLocation } from '../../locationPermission';
+import { freshLocation, measureLocation } from '../../../modules/pear-native';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { useChatStyles } from './styles';
 import { Action, Palettes, Rect, ViewRef } from './types';
@@ -583,7 +584,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const startSharing = async ({ seconds, open, once }: ShareChoice) => {
     setLocationOpen(false);
     try {
-      const granted = (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION)) === PermissionsAndroid.RESULTS.GRANTED;
+      const granted = (await requestLocation()) === 'granted';
       if (!granted) {
         showDialog(t('position.refusee'), t('position.refuseeAide'), [
           { label: t('commun.ouvrirReglages'), onPress: () => Linking.openSettings() },
@@ -591,9 +592,8 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
         ]);
         return;
       }
-      // Sur un téléphone où rien n'a encore demandé la position, Android n'en a aucune en mémoire : on en
-      // demande une fraîche avant de partager (elle devient la dernière position connue).
-      await freshLocation();
+      // Une mesure fraîche avant de partager (elle devient la dernière position connue), sinon la dernière connue.
+      if (!(await measureLocation(6000))) await freshLocation();
       if (once ? chat.sendCurrentLocation(contactKey) : chat.startLocation(contactKey, seconds, open)) scroll.followSent();
       else showDialog(t('position.indisponible'), t('position.indisponibleAide'));
     } catch (e) {

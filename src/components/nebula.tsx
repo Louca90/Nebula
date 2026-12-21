@@ -17,7 +17,7 @@ import { haptics } from "../haptics";
 import { DURATION, timing } from "../motion";
 import { createStyles, fixed, useColors } from "../theme";
 import { useFollow } from "./follow";
-import { LiquidFill, LiquidSheen } from "./liquid";
+import { LiquidFill } from "./liquid";
 import {
   PressGlow,
   PressSheen,
@@ -73,6 +73,9 @@ export function GrainOverlay({ opacity }: { opacity: number }) {
     </View>
   );
 }
+
+// Deux pilules sur le même écran ne coulent pas pareil.
+const seedOf = (label: string) => (label.length * 7.3) % 60;
 
 type GrainButtonProps = {
   label: string;
@@ -153,11 +156,10 @@ export function GrainButton({
           ]}
         >
           {liquid ? (
-            <LiquidFill grain={0.45} />
+            <LiquidFill sheen seed={seedOf(label)} />
           ) : (
             <GrainOverlay opacity={grain ? 0.45 : 0.25} />
           )}
-          {liquid && <LiquidSheen />}
           {(grain || liquid || danger) && !disabled && (
             <PressGlow
               light={light}

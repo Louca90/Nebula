@@ -91,12 +91,25 @@ export function ProfilePeek({ contactKey, name, subtitle, from, ephemeralValue, 
       transform: [{ translateY: d * 0.8 }, { scale: 1 - Math.min(d, 300) / 3000 }],
     };
   });
+  // La photo entière change d'échelle (avant, son cadre rétrécissait et la coupait) : à la fermeture, elle
+  // retombe exactement sur celle de l'en-tête. Position et taille se lisent depuis le bord de la fiche.
   const bigStyle = useAnimatedStyle(() => {
     const p = open.get();
-    const size = from.width + (BIG - from.width) * p;
-    return { width: size, height: size, borderRadius: size / 2, left: (target.w / 2 - BIG / 2) * p, top: 34 * p };
+    const scale = (from.width + (BIG - from.width) * p) / BIG;
+    const left = (target.w / 2 - BIG / 2) * p;
+    const top = 34 * p;
+    // L'échelle se fait autour du centre : on compense pour que le coin haut gauche tombe juste.
+    const shift = (BIG * (scale - 1)) / 2;
+    return { transform: [{ translateX: left + shift }, { translateY: top + shift }, { scale }] };
   });
-  const contentStyle = useAnimatedStyle(() => ({ opacity: Math.max(0, (open.get() - 0.55) / 0.45) }));
+  // Le texte garde sa largeur pendant que la fiche se referme (il ne se remet plus à la ligne) et
+  // s'efface dès le début du retour : il ne reste que la photo.
+  const contentStyle = useAnimatedStyle(() => ({
+    opacity: Math.max(0, (open.get() - 0.6) / 0.4),
+    transform: [{ translateX: ((from.width - target.w) / 2) * (1 - open.get()) }],
+  }));
+  // Sur la fin, le fond de la fiche s'efface derrière la photo.
+  const fillStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, open.get() / 0.18)) }));
   const scrimStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, open.get())) * (1 - Math.min(drag.get(), 300) / 300) }));
 
   const finish = () => close();
@@ -128,10 +141,11 @@ export function ProfilePeek({ contactKey, name, subtitle, from, ephemeralValue, 
       </Reanimated.View>
       <GestureDetector gesture={pan}>
         <Reanimated.View collapsable={false} style={[styles.sheet, sheetStyle]}>
+          <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fill, fillStyle]} />
           <Reanimated.View style={[styles.big, bigStyle]}>
             <Avatar uri={photo} size={BIG} />
           </Reanimated.View>
-          <Reanimated.View style={[styles.content, contentStyle]}>
+          <Reanimated.View style={[styles.content, { width: target.w, height: target.h }, contentStyle]}>
             <View style={styles.grab} />
             <View style={styles.titleBlock}>
               <Text style={styles.name} numberOfLines={1}>
@@ -188,15 +202,23 @@ const useStyles = createStyles((colors) => ({
   sheet: {
     position: 'absolute',
     overflow: 'hidden',
+  },
+  fill: {
     backgroundColor: colors.elevated,
-    boxShadow: `0px -10px 60px ${colors.shadow}`,
   },
   big: {
     position: 'absolute',
+    left: 0,
+    top: 0,
+    width: BIG,
+    height: BIG,
+    borderRadius: BIG / 2,
     overflow: 'hidden',
   },
   content: {
-    flex: 1,
+    position: 'absolute',
+    left: 0,
+    top: 0,
     paddingHorizontal: spacing.lg,
   },
   grab: {

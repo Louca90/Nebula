@@ -9,7 +9,7 @@ import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@mapl
 import Reanimated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import { Download, Eye, EyeOff, Hand, Lock, MessageCircle } from 'lucide-react-native';
 
-import { freshLocation, lastKnownLocation } from '../../modules/pear-native';
+import { freshLocation, lastKnownLocation, measureLocation } from '../../modules/pear-native';
 import { getContactProfile, getConversationSettings, getLocationMessages, getMutedKinds } from '../chat/database';
 import { peekFrom } from '../components/popMenu';
 import { ephemeralLabel } from './chat/format';
@@ -22,7 +22,9 @@ import { useInsets, useNavigationBarHeight, usePressFeedback } from '../componen
 import { haptics } from '../haptics';
 import { t } from '../i18n';
 import { log } from '../log';
-import { FRANCE_BOUNDS, getMapDownloads, hasDetailAt, keepMapOffline, MapPack, MapRegion, REGION_RADIUS_KM, resumeMapDownloads, savedFrance, savedRegion, startFranceDownload, startRegionDownload, startZoneDownload, subscribeMapDownloads } from '../map/offlineMap';
+import { offerPreciseLocation, requestLocation } from '../locationPermission';
+import { getTileSources, isDetailReadable, refreshTileSources, subscribeTileSources } from '../map/mapSources';
+import { FRANCE_BOUNDS, getMapDownloads, hasDetailAt, keepMapOffline, MapPack, MapRegion, REGION_RADIUS_KM, repairRegion, resumeMapDownloads, savedFrance, savedRegion, startFranceDownload, startRegionDownload, startZoneDownload, subscribeMapDownloads } from '../map/offlineMap';
 import { MapColors, mapColorsOf, mapStyleOf } from '../map/pearStyle';
 import { EASE, enterUp, timing } from '../motion';
 import { Contact } from '../storage';
@@ -244,6 +246,18 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
   // Le détail rue par rue en cours d'ajout autour de sa position (son nom), et la carte à redessiner après.
   const zoneFor = downloads.zone?.name ?? null;
   const [mapKey, setMapKey] = useState(0);
+  const tiles = useSyncExternalStore(subscribeTileSources, getTileSources);
+  const mapStyle = useMemo(() => mapStyleOf(dark, tiles), [dark, tiles]);
+  // À l'ouverture : les tuiles vraiment là, ma zone réparée si ses rues ne se lisent plus, la position précise.
+  useEffect(() => {
+    refreshTileSources()
+      .then(repairRegion)
+      .catch((e) => log.warn('carte', e));
+    offerPreciseLocation()
+      .then(() => measureLocation())
+      .then((position) => position && setMe(position))
+      .catch((e) => log.warn('carte', e));
+  }, []);
   const triedZones = useRef(new Set<string>());
   const [me, setMe] = useState<{ latitude: number; longitude: number } | null>(null);
   useEffect(() => {
@@ -324,12 +338,14 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
   useEffect(() => {
     if (chosenLat === undefined || chosenLon === undefined || !hasMap || zoneFor || progress !== null) return;
     const point = { latitude: chosenLat, longitude: chosenLon };
-    if (hasDetailAt(point)) return;
     const place = `${chosenLat.toFixed(1)},${chosenLon.toFixed(1)}`;
     if (triedZones.current.has(place)) return;
     triedZones.current.add(place);
-    startZoneDownload(point, chosenName ?? '')
-      .then(() => setMapKey((key) => key + 1))
+    // Déjà gardée, mais illisible (tuiles vides) : elle est redemandée aussi. Dans ma zone, c'est ma zone
+    // entière qui se répare (repairRegion).
+    (hasDetailAt(point) ? isDetailReadable(point) : Promise.resolve(false))
+      .then((readable) => (readable ? null : startZoneDownload(point, chosenName ?? '')))
+      .then((zone) => zone && setMapKey((key) => key + 1))
       .catch((e) => log.warn('carte', e));
   }, [chosenLat, chosenLon, chosenName, hasMap, zoneFor, progress]);
 
@@ -384,8 +400,8 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
   // fraîche demandée au téléphone (sur un téléphone où rien ne l'a encore demandée, Android n'en a aucune).
   const download = async () => {
     if (progress !== null) return;
-    const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION).catch(() => null);
-    if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+    const granted = await requestLocation().catch(() => null);
+    if (granted !== 'granted') {
       showDialog(t('carte.sansPosition'), t('carte.sansPositionAide'));
       return;
     }
@@ -426,7 +442,7 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
       {/* Nébula : rendu « texture » et non « surface » : une SurfaceView échappe au flou de la barre des
           onglets, qui laissait voir la carte nette au travers. */}
       {hasMap && start ? (
-        <Map key={mapKey} androidView="texture" style={StyleSheet.absoluteFill} mapStyle={mapStyleOf(dark)} logo={false} compass={false} attribution touchPitch={false} touchRotate={false}>
+        <Map key={mapKey} androidView="texture" style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass={false} attribution touchPitch={false} touchRotate={false}>
           <Camera ref={camera} initialViewState={{ center: [start.longitude, start.latitude], zoom: region || chosen ? 13.5 : 5 }} />
           {/* Planche 10 : le fil entre vous deux, sur la carte même, et la distance posée en son milieu. */}
           {between && (
