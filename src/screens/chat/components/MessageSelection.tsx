@@ -7,6 +7,7 @@ import { SmilePlus } from 'lucide-react-native';
 import { Message } from '../../../chat/database';
 import { QUICK_REACTIONS } from '../../../chat/emojis';
 import { GroupPosition } from '../../../chat/grouping';
+import { Draggable } from '../../../components/Draggable';
 import { IconButton } from '../../../components/ui';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
 import { createStyles, radius, spacing, useColors } from '../../../theme';
@@ -211,7 +212,8 @@ export function MessageSelection({ message, name, palettes, position, avatar, re
         </Timed>
       </Timed>
 
-      <View style={[styles.actionsPlace, edge, { top: targetY + previewHeight + SELECTION_GAP }]}>
+      {/* Le menu des actions se tire du doigt et revient, sans rien choisir. */}
+      <Draggable style={[styles.actionsPlace, edge, { top: targetY + previewHeight + SELECTION_GAP }]}>
       <Timed exit={exit} delay={60} duration={260} kind="menu" style={[styles.actionsMenu, { transformOrigin: `${side} top` }]}>
         {actions.map(({ label, icon: Icon, animated: AnimatedIcon, onPress, danger }, index) => (
           <Timed key={label} exit={exit} delay={120 + index * 35} duration={220} kind={mine ? 'rowEnd' : 'rowStart'}>
@@ -222,7 +224,7 @@ export function MessageSelection({ message, name, palettes, position, avatar, re
           </Timed>
         ))}
       </Timed>
-      </View>
+      </Draggable>
 
       {pickerOpen && <EmojiPicker onPick={react} onClose={() => setPickerOpen(false)} />}
     </View>

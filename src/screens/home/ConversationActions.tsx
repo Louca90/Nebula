@@ -8,6 +8,7 @@ import type { ComponentType } from 'react';
 import type { AnimatedIconProps } from '../../components/AnimatedIcons';
 
 import { useBottomBarSpace } from '../../components/BottomBar';
+import { Draggable } from '../../components/Draggable';
 import { t } from '../../i18n';
 import { useBackInterceptor } from '../../navigation/backInterceptors';
 import { createStyles, spacing, useColors } from '../../theme';
@@ -135,7 +136,8 @@ export function ConversationActions({ rect, row, actions, blurTarget, onClose }:
             {/* La ligne, avec 12 de marge intérieure à l'arrivée (planche) : rien n'est rogné sur les bords. */}
             <Reanimated.View style={[styles.cardRow, rowStyle]}>{row}</Reanimated.View>
           </Reanimated.View>
-          <View style={[styles.menuPlace, { top: menuTop - origin.y, left: card.x - origin.x }]}>
+          {/* Le menu se tire du doigt et revient. */}
+          <Draggable style={[styles.menuPlace, { top: menuTop - origin.y, left: card.x - origin.x }]}>
           <Reanimated.View style={[styles.menu, { transformOrigin: below ? 'left top' : 'left bottom' }, menuStyle]}>
             {actions.map(({ label, icon: Icon, animated: Animated_, onPress, danger }, index) => (
               <ActionItem key={label} index={index}>
@@ -151,7 +153,7 @@ export function ConversationActions({ rect, row, actions, blurTarget, onClose }:
               </ActionItem>
             ))}
           </Reanimated.View>
-          </View>
+          </Draggable>
         </>
       )}
     </View>

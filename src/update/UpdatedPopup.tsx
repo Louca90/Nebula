@@ -19,6 +19,7 @@ import { Pear } from "../components/Pear";
 import { useNavigationBarHeight } from "../components/ui";
 import { EASE, morph } from "../motion";
 import { createStyles, fixed, spacing } from "../theme";
+import { Draggable } from "../components/Draggable";
 import { LiquidWindow } from "../components/LiquidWindow";
 import { OnLiquid } from "../components/morph";
 import { fetchSummary, UpdatedInfo } from "./updated";
@@ -105,6 +106,7 @@ export function UpdatedPopup({
         style={[styles.center, { paddingBottom: bottom }]}
       >
         <Reanimated.View entering={cardIn} style={styles.card}>
+          <Draggable>
           <LiquidWindow
             mark={<Pear height={64} color={fixed.white} state="ripening" progress={ripe} />}
             title={t("maj.aJour")}
@@ -126,6 +128,7 @@ export function UpdatedPopup({
               />
             </View>
           </LiquidWindow>
+          </Draggable>
         </Reanimated.View>
       </GestureHandlerRootView>
     </Modal>

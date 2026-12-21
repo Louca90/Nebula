@@ -17,6 +17,7 @@ import { haptics } from "../haptics";
 import { DURATION, timing } from "../motion";
 import { createStyles, fixed } from "../theme";
 import { toneMid, toneSolid, type Tone } from "../tones";
+import { useFollow } from "./follow";
 import { LiquidFill, type Look } from "./liquid";
 import {
   PressGlow,
@@ -122,8 +123,10 @@ export function GrainButton({
 }: GrainButtonProps) {
   const styles = useStyles();
   const scale = useSharedValue(1);
+  // Maintenu puis glissé, le bouton suit un peu le doigt et revient.
+  const follow = useFollow();
   const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.get() }],
+    transform: [{ translateX: follow.x.get() }, { translateY: follow.y.get() }, { scale: scale.get() }],
   }));
   const grain = variant === "grain";
   const liquid = variant === "liquid" || variant === "danger";
@@ -131,6 +134,7 @@ export function GrainButton({
   const { size, onLayout } = useSize();
   return (
     <Pressable
+      {...follow.handlers}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -154,7 +158,7 @@ export function GrainButton({
         style={[
           styles.button,
           liquid
-            ? [styles.liquid, toneStyle(tone)]
+            ? [styles.liquid, toneStyle(tone), look && styles.bare]
             : grain
               ? styles.grain
               : styles.smoke,
@@ -218,12 +222,15 @@ export function GrainRound({
   const styles = useStyles();
   const scale = useSharedValue(1);
   const light = usePressLight();
+  // Maintenu puis glissé, le bouton suit un peu le doigt et revient.
+  const follow = useFollow();
   const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.get() }],
+    transform: [{ translateX: follow.x.get() }, { translateY: follow.y.get() }, { scale: scale.get() }],
   }));
   const liquid = variant === "liquid";
   return (
     <Pressable
+      {...follow.handlers}
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={4}
@@ -348,6 +355,11 @@ const useStyles = createStyles((colors) => ({
     borderWidth: 1.5,
     borderColor: fixed.liquidEdge,
     boxShadow: `0px 0px 22px ${fixed.liquidGlow}`,
+  },
+  // Un dessin à part (encre, marbre) : sans liseré ni lueur autour, le dégradé suffit.
+  bare: {
+    borderWidth: 0,
+    boxShadow: undefined,
   },
   liquidLabel: {
     color: fixed.white,

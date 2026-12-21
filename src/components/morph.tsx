@@ -7,6 +7,7 @@ import { haptics } from '../haptics';
 import { DURATION, EASE, morph, timing } from '../motion';
 import { fixed } from '../theme';
 import { toneSolid, type Tone } from '../tones';
+import { useFollow } from './follow';
 import { LiquidFill, type Look } from './liquid';
 import { GrainOverlay } from './nebula';
 import { useSize } from './pressLight';
@@ -82,6 +83,7 @@ export function Morph({ step, children, tone = 'violet', look = 'liquide', surfa
   const h = useSharedValue(height);
   const r = useSharedValue(corner);
   const press = useSharedValue(1);
+  const follow = useFollow();
   const placed = useRef(target > 0);
   useEffect(() => {
     if (target <= 0) return;
@@ -94,7 +96,7 @@ export function Morph({ step, children, tone = 'violet', look = 'liquide', surfa
     h.set(morph(height));
     r.set(morph(corner));
   }, [target, height, corner, w, h, r]);
-  const box = useAnimatedStyle(() => ({ opacity: Math.min(1, w.get() / 24), width: w.get(), height: h.get(), borderRadius: r.get(), transform: [{ scale: press.get() }] }));
+  const box = useAnimatedStyle(() => ({ opacity: Math.min(1, w.get() / 24), width: w.get(), height: h.get(), borderRadius: r.get(), transform: [{ translateX: follow.x.get() }, { translateY: follow.y.get() }, { scale: press.get() }] }));
   const first = useRef(step);
   const changed = useRef(false);
   if (step !== first.current) changed.current = true;
@@ -112,6 +114,7 @@ export function Morph({ step, children, tone = 'violet', look = 'liquide', surfa
   const idle = !onPress && !onLongPress;
   return (
     <Pressable
+      {...(idle ? {} : follow.handlers)}
       disabled={disabled || idle}
       accessible={!idle}
       onPress={() => {
@@ -186,7 +189,7 @@ export function MorphCheck({ size = 20, color = fixed.white }: { size?: number; 
 export function OnLiquid({ label, solid, big, onPress, style }: { label: string; solid?: boolean; big?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.mini, big && styles.miniBig, solid && styles.miniSolid, pressed && (solid ? styles.pressed : styles.miniPressed), style]}>
-      <Text style={[styles.miniLabel, solid && styles.miniLabelSolid]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+      <Text style={[styles.miniLabel, styles.miniWide, solid && styles.miniLabelSolid]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {label}
       </Text>
     </Pressable>
@@ -447,6 +450,7 @@ const styles = StyleSheet.create({
   miniPressed: { backgroundColor: fixed.onLiquidPressed },
   pressed: { opacity: 0.85 },
   miniLabel: { fontSize: 14, fontWeight: '700', color: fixed.white },
+  miniWide: { width: '100%', textAlign: 'center' },
   miniLabelSolid: { color: fixed.onGrainButton },
   ask: { paddingHorizontal: 18, gap: 16 },
   question: { fontSize: 15, fontWeight: '700', textAlign: 'center', color: fixed.white },

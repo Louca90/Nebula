@@ -25,6 +25,7 @@ import { ZoomableShare } from './call/ZoomableShare';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
 import { LiquidFill } from '../components/liquid';
+import { useFollow } from '../components/follow';
 import { Morph } from '../components/morph';
 import { GrainButton } from '../components/nebula';
 import { haptics } from '../haptics';
@@ -531,6 +532,7 @@ function RoundButton({
   const colors = useColors();
   const feedback = usePressFeedback();
   const light = usePressLight();
+  const follow = useFollow();
   const on = useSharedValue(active ? 1 : 0);
   useEffect(() => {
     on.set(timing(active ? 1 : 0, DURATION.small));
@@ -551,10 +553,11 @@ function RoundButton({
     shown.set(withDelay(delay, timing(1, DURATION.screen)));
     return () => cancelAnimation(shown);
   }, [delay, shown]);
-  const arrive = useAnimatedStyle(() => ({ opacity: shown.get(), transform: [{ translateY: 14 * (1 - shown.get()) }] }));
+  const arrive = useAnimatedStyle(() => ({ opacity: shown.get(), transform: [{ translateX: follow.x.get() }, { translateY: follow.y.get() + 14 * (1 - shown.get()) }] }));
   return (
     <Reanimated.View style={arrive}>
     <Pressable
+      {...follow.handlers}
       onPress={onPress}
       onPressIn={() => {
         feedback.onPressIn();

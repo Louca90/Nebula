@@ -40,6 +40,7 @@ import { OnlineRing, useRingArrival } from '../components/OnlineRing';
 import { Avatar, useInsets } from '../components/ui';
 import { PressGlow, PressWake, usePressLight } from '../components/pressLight';
 import { callFrom, peekFrom } from '../components/popMenu';
+import { useFollow } from '../components/follow';
 import { LiquidFill } from '../components/liquid';
 import { HoldRing } from './chat/components/HoldRing';
 import { ephemeralLabel } from './chat/format';
@@ -744,8 +745,10 @@ function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { l
     cancelAnimation(ring);
     ring.set(withTiming(0, { duration: 150 }));
   };
+  const follow = useFollow();
   return (
     <Pressable
+      {...follow.handlers}
       ref={self}
       onPress={() => openFrom(self.current, onPress)}
       onLongPress={hold ? () => { ringOut(); hold(); } : onLongPress ? () => onLongPress(circle) : undefined}
@@ -762,6 +765,7 @@ function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { l
       accessibilityLabel={label}
       style={styles.action}
     >
+      <Reanimated.View style={follow.style}>
       <Reanimated.View ref={circle} collapsable={false} style={[styles.actionCircle, press.style]}>
         {hold && <HoldRing size={56} progress={ring} />}
         {children}
@@ -770,6 +774,7 @@ function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { l
             <Text style={styles.actionBadgeText}>{badge}</Text>
           </View>
         )}
+      </Reanimated.View>
       </Reanimated.View>
       <Text style={styles.actionLabel} numberOfLines={1}>
         {label}

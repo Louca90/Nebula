@@ -23,16 +23,20 @@ export function LiquidWindow({ tone = 'violet', look = 'liquide', icon: Icon, ma
   return (
     <View style={[styles.card, { backgroundColor: toneSolid(tone) }]} accessibilityRole="alert" accessibilityViewIsModal>
       <LiquidFill tone={tone} look={look} unit={96} />
-      <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill}>
+      {/* Le voile est dans sa propre vue : posé directement dans la carte, le SVG perdait les marges intérieures.
+          L'opacité est donnée à part : un SVG ignore celle d'une couleur rgba. */}
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%">
         <Defs>
           <LinearGradient id="veil" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={fixed.windowVeilTop} />
-            <Stop offset="0.62" stopColor={fixed.windowVeilLow} />
-            <Stop offset="1" stopColor={fixed.windowVeilLow} />
+            <Stop offset="0" stopColor={fixed.windowVeil} stopOpacity={0.06} />
+            <Stop offset="0.62" stopColor={fixed.windowVeil} stopOpacity={0.6} />
+            <Stop offset="1" stopColor={fixed.windowVeil} stopOpacity={0.6} />
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#veil)" />
       </Svg>
+      </View>
       <View style={styles.top}>{mark ?? (Icon && <Icon size={34} color={fixed.white} strokeWidth={1.8} />)}</View>
       <Text style={styles.title}>{title}</Text>
       {!!message && <Text style={styles.message}>{message}</Text>}
