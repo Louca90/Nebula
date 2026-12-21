@@ -5,6 +5,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { haptics } from '../../haptics';
 
 import { t, TextKey } from '../../i18n';
+import { GrainButton } from '../nebula';
 import { createMediaStyles, radius, spacing, useMediaColors } from '../../theme';
 import { useInsets } from '../ui';
 import { TEXT_BACKGROUNDS, TEXT_COLORS, TEXT_FONTS, TEXT_SIZE_MAX, TEXT_SIZE_MIN, TextBackground, TextFont, TextLayer } from './layers';
@@ -83,9 +84,7 @@ export function TextEditor({ layer, maxWidth, onDone }: Props) {
         <Pressable onPress={nextBackground} style={[styles.backgroundButton, draft.background !== 'none' && styles.backgroundButtonOn]} accessibilityLabel={t(BACKGROUND_LABELS[draft.background])}>
           <Text style={[styles.backgroundIcon, draft.background !== 'none' && { color: colors.text }]}>A</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('editeur.termine')} onPress={finish} style={styles.done}>
-          <Text style={styles.doneLabel}>{t('editeur.termine')}</Text>
-        </Pressable>
+        <GrainButton compact label={t('editeur.termine')} onPress={finish} />
       </View>
 
       <View style={[styles.fonts, { top: top + spacing.md + 44 + spacing.md }]}>
@@ -176,18 +175,6 @@ const useStyles = createMediaStyles((colors) => ({
     fontSize: 20,
     fontWeight: '700',
     color: colors.background,
-  },
-  done: {
-    height: 40,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.full,
-    backgroundColor: colors.background,
-    justifyContent: 'center',
-  },
-  doneLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
   },
   fonts: {
     position: 'absolute',

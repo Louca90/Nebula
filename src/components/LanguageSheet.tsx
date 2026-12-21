@@ -3,6 +3,28 @@ import { LanguageChoice, languageChoice, LANGUAGES, saveLanguageChoice, t } from
 import { log } from '../log';
 import { showDialog } from './dialog';
 import { Sheet, SheetChoice } from './Sheet';
+import type { PopItem } from './popMenu';
+import { Languages } from 'lucide-react-native';
+
+// Le même choix en petit menu qui sort de la ligne « Langue » (planche « Interactions »).
+export function languageMenu(): PopItem[] {
+  const current = languageChoice();
+  const options: { code: LanguageChoice; name: string }[] = [{ code: 'auto', name: t('langue.auto') }, ...LANGUAGES];
+  return options.map((option) => ({
+    icon: Languages,
+    label: option.name,
+    selected: option.code === current,
+    onPress: () => {
+      if (option.code === current) return;
+      saveLanguageChoice(option.code)
+        .then(() => reloadApp())
+        .catch((e) => {
+          log.warn('langue', e);
+          showDialog(t('langue.titre'), t('langue.redemarrer'));
+        });
+    },
+  }));
+}
 
 // Choix de la langue : celle du téléphone par défaut, ou l'une des langues de Pear. L'app se recharge
 // pour l'appliquer partout.

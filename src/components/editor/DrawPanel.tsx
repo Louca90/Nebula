@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Reanimated, { Easing, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { haptics } from '../../haptics';
@@ -8,6 +8,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 
 import { t } from '../../i18n';
+import { GrainButton } from '../nebula';
 import { createMediaStyles, radius, spacing, useMediaColors } from '../../theme';
 import { IconButton, useInsets } from '../ui';
 import { addPoint, BRUSH_MAX, BRUSH_MIN, commit, History, historyOf, redo, Stroke, strokePath, touchesStroke, undo } from './drawing';
@@ -176,9 +177,7 @@ export function DrawPanel({ frame, strokes, color, width, bottom, onStrokes, onB
             >
               <Eraser size={22} color={erasing ? colors.text : colors.background} strokeWidth={1.75} />
             </IconButton>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('editeur.termine')} onPress={close} style={styles.done}>
-              <Text style={styles.doneLabel}>{t('editeur.termine')}</Text>
-            </Pressable>
+            <GrainButton compact label={t('editeur.termine')} onPress={close} />
           </View>
         </View>
 
@@ -240,18 +239,6 @@ const useStyles = createMediaStyles((colors) => ({
   },
   disabled: {
     opacity: 0.4,
-  },
-  done: {
-    height: 40,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.full,
-    backgroundColor: colors.background,
-    justifyContent: 'center',
-  },
-  doneLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
   },
   sliderWrap: {
     position: 'absolute',

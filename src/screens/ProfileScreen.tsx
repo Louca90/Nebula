@@ -20,6 +20,7 @@ import { Avatar, Header, Screen, usePressFeedback } from '../components/ui';
 import { haptics } from '../haptics';
 import { DURATION, enterUp, timing } from '../motion';
 import { useScrollTopOnReselect } from '../navigation/tabReselect';
+import { GrainButton } from '../components/nebula';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
 import { BackdropPicker } from '../components/BackdropPicker';
 import { t } from '../i18n';
@@ -219,9 +220,7 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
           {/* Planche « Réglages » : délier ce téléphone, en bas, en rouge, toujours confirmé. */}
           {onUnlink && (
             <Reanimated.View entering={enterUp(10, 260, STEP_MS * 5)}>
-              <Pressable onPress={onUnlink} accessibilityRole="button" style={({ pressed }) => [styles.unlink, pressed && styles.unlinkPressed]}>
-                <Text style={styles.unlinkLabel}>{t('profil.delier')}</Text>
-              </Pressable>
+              <GrainButton variant="danger" label={t('profil.delier')} onPress={onUnlink} />
             </Reanimated.View>
           )}
         </ScrollView>
@@ -319,20 +318,5 @@ const useStyles = createStyles((colors) => ({
   },
   linked: {
     color: fixed.lilac,
-  },
-  unlink: {
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: colors.dangerSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  unlinkPressed: {
-    transform: [{ scale: 0.97 }],
-  },
-  unlinkLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.danger,
   },
 }));

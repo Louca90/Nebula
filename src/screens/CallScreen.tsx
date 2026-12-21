@@ -1,4 +1,6 @@
 import { ComponentType, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useFollow } from '../components/follow';
+import { PressGlow, usePressLight } from '../components/pressLight';
 import { AppState, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { cancelAnimation, FadeIn, FadeOut, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { BluetoothConnected, ChevronDown, Headphones, Mic, MicOff, Phone, PhoneOff, Smartphone, SwitchCamera, Video, VideoOff, Volume2, LucideIcon, ScreenShare, ScreenShareOff } from 'lucide-react-native';
@@ -482,6 +484,8 @@ function RoundButton({
   const styles = useStyles();
   const colors = useColors();
   const feedback = usePressFeedback();
+  const light = usePressLight();
+  const follow = useFollow();
   const on = useSharedValue(active ? 1 : 0);
   useEffect(() => {
     on.set(timing(active ? 1 : 0, DURATION.small));
@@ -504,9 +508,27 @@ function RoundButton({
   const arrive = useAnimatedStyle(() => ({ opacity: shown.get(), transform: [{ translateY: 14 * (1 - shown.get()) }] }));
   return (
     <Reanimated.View style={arrive}>
-    <Pressable onPress={onPress} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} style={[styles.buttonWrap, disabled && styles.disabled]}>
-      <Reanimated.View style={[{ width: size, height: size, borderRadius: size / 2 }, styles.button, solid ? { backgroundColor: solid } : fill, feedback.style]}>
-        <Icon size={big ? 30 : 24} color={iconColor} strokeWidth={1.75} />
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => {
+        feedback.onPressIn();
+        light.onPressIn();
+      }}
+      onPressOut={() => {
+        feedback.onPressOut();
+        light.onPressOut();
+      }}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[styles.buttonWrap, disabled && styles.disabled]}
+    >
+      <Reanimated.View {...follow.handlers} style={follow.style}>
+        <Reanimated.View style={[{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }, styles.button, solid ? { backgroundColor: solid } : fill, feedback.style]}>
+          {/* Sous le doigt, une lueur douce s'allume au centre du rond (planche « Interactions »). */}
+          <PressGlow light={light} size={size * 1.4} color={solid ? fixed.white : fixed.pressGlow} strength={0.45} centered={{ width: size, height: size }} />
+          <Icon size={big ? 30 : 24} color={iconColor} strokeWidth={1.75} />
+        </Reanimated.View>
       </Reanimated.View>
       <Text style={[styles.buttonLabel, { color: onVideo ? colors.onMedia : colors.textMuted }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {label}

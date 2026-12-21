@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withDelay } from 'react-native-reanimated';
 import { File, Paths } from 'expo-file-system';
 import { Clock, Trash2 } from 'lucide-react-native';
@@ -13,6 +13,8 @@ import { chat } from '../chat/manager';
 import { DB_NAME } from '../config';
 import { appStorage } from '../../modules/pear-native';
 import { showDialog } from '../components/dialog';
+import { fingerRect, showPopMenu } from '../components/popMenu';
+import { WakePressable } from '../components/pressLight';
 import { EmptyState } from '../components/EmptyState';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Avatar, Header, Screen } from '../components/ui';
@@ -201,11 +203,15 @@ export function StorageScreen({ contacts, onBack }: { contacts: Contact[]; onBac
           ) : (
             <View style={styles.card}>
               {usage.byContact.map((row, index) => (
-                <Pressable
+                <WakePressable
                   key={row.contact}
                   onPress={() => confirmDelete(row)}
+                  onLongPress={(event) => {
+                    haptics.select();
+                    showPopMenu(fingerRect(event), [{ label: t('stockage.liberer', { taille: formatSize(row.bytes) }), icon: Trash2, danger: true, onPress: () => confirmDelete(row) }]);
+                  }}
                   accessibilityRole="button"
-                  style={({ pressed }) => [styles.contactRow, index > 0 && styles.divider, pressed && styles.pressed]}
+                  style={[styles.contactRow, index > 0 && styles.divider]}
                 >
                   <Avatar uri={getContactProfile(row.contact).photo_uri} size={38} notes={isSelf(row.contact)} />
                   <View style={styles.contactText}>
@@ -215,7 +221,7 @@ export function StorageScreen({ contacts, onBack }: { contacts: Contact[]; onBac
                     <ContactBar fraction={row.bytes / heaviest} index={index} />
                   </View>
                   <Text style={styles.legendSize}>{formatSize(row.bytes)}</Text>
-                </Pressable>
+                </WakePressable>
               ))}
             </View>
           )}
@@ -224,18 +230,18 @@ export function StorageScreen({ contacts, onBack }: { contacts: Contact[]; onBac
         <Reanimated.View entering={enterUp(10, 260, 80)} style={styles.group}>
           <Text style={styles.groupTitle}>{t('stockage.fairePlace')}</Text>
           <View style={styles.buttons}>
-            <Pressable onPress={emptyCache} accessibilityRole="button" style={({ pressed }) => [styles.tile, cleared && styles.tileDone, pressed && styles.pressed]}>
+            <WakePressable onPress={emptyCache} accessibilityRole="button" radius={16} effect="sheen" style={[styles.tile, cleared && styles.tileDone]}>
               <Trash2 size={20} color={cleared ? colors.onSignature : colors.text} strokeWidth={1.8} />
               <Text style={[styles.tileLabel, cleared && { color: colors.onSignature }]} numberOfLines={2}>
                 {cleared ? t('stockage.cacheVide') : t('stockage.viderCacheTaille', { taille: formatSize(usage.cache) })}
               </Text>
-            </Pressable>
-            <Pressable onPress={deleteYearOld} accessibilityRole="button" style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+            </WakePressable>
+            <WakePressable onPress={deleteYearOld} accessibilityRole="button" radius={16} style={styles.tile}>
               <Clock size={20} color={colors.text} strokeWidth={1.8} />
               <Text style={styles.tileLabel} numberOfLines={2}>
                 {t('stockage.unAn')}
               </Text>
-            </Pressable>
+            </WakePressable>
           </View>
         </Reanimated.View>
 
@@ -293,5 +299,4 @@ const useStyles = createStyles((colors) => ({
   tileDone: { backgroundColor: colors.signature },
   tileLabel: { fontSize: 13, textAlign: 'center', color: colors.text },
   hint: { marginHorizontal: 4, fontSize: 12, lineHeight: 18, color: colors.textMuted },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
 }));

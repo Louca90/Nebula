@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { PressGlow, usePressLight } from '../components/pressLight';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
@@ -139,6 +140,7 @@ export function PenseScreen({ contact, onBack }: Props) {
   // Planche 21 : maintenir le lys remplit un anneau doré en 0,8 s, avec une vibration qui monte ; plein,
   // la pensée part. Planche 04 : un lancer vers le haut l'envoie aussi, le lys suit le doigt.
   const hold = useSharedValue(0);
+  const lilyLight = usePressLight();
   const holdTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const clearHold = () => {
     holdTimers.current.forEach(clearTimeout);
@@ -264,8 +266,14 @@ export function PenseScreen({ contact, onBack }: Props) {
           <GestureDetector gesture={flingGesture}>
             <Pressable
               onPress={() => send()}
-              onPressIn={holdIn}
-              onPressOut={holdOut}
+              onPressIn={() => {
+                holdIn();
+                lilyLight.onPressIn();
+              }}
+              onPressOut={() => {
+                holdOut();
+                lilyLight.onPressOut();
+              }}
               onLongPress={() => {
                 clearHold();
                 send(true);
@@ -275,6 +283,8 @@ export function PenseScreen({ contact, onBack }: Props) {
               accessibilityLabel={t('pense.envoyer')}
               style={({ pressed }) => [styles.button, pressed && styles.pressed]}
             >
+              {/* Sous le doigt, une lueur douce s'allume derrière le lys (planche « Interactions »). */}
+              <PressGlow light={lilyLight} size={BUTTON * 1.2} color={fixed.lanternCore} strength={0.35} centered={{ width: BUTTON, height: BUTTON }} />
               <Reanimated.View style={beatStyle}>
                 <Lily size={104} color={colors.text} open={open} />
               </Reanimated.View>
@@ -380,6 +390,7 @@ const useStyles = createStyles((colors) => ({
     width: BUTTON,
     height: BUTTON,
     borderRadius: BUTTON / 2,
+    overflow: 'hidden',
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',

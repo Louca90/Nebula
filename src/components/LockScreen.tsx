@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { Lily } from './Lily';
 import { createStyles, fixed, useColors } from '../theme';
 import { PageBackdrop } from './PageBackdrop';
+import { PressGlow, usePressLight } from './pressLight';
 
 // Planche « Nébula · Verrou » : le lys fermé, et la nouvelle empreinte (des arcs réguliers et
 // symétriques, tracés du centre vers le bord). Reconnue : les arcs passent en lilas et le lys s'ouvre.
@@ -45,6 +46,7 @@ function Ridge({ d, length, index, drawn, color }: { d: string; length: number; 
 export function LockScreen({ onUnlock, waiting = false }: { onUnlock: () => void; waiting?: boolean }) {
   const colors = useColors();
   const styles = useStyles();
+  const light = usePressLight();
   const asking = useRef(false);
   const [state, setState] = useState<State>('idle');
   const open = useSharedValue(0);
@@ -137,7 +139,16 @@ export function LockScreen({ onUnlock, waiting = false }: { onUnlock: () => void
       </View>
       <Reanimated.View style={[styles.sensor, shakeStyle]}>
         <Reanimated.View pointerEvents="none" style={[styles.ring, ringStyle]} />
-        <Pressable onPress={ask} accessibilityRole="button" accessibilityLabel={t('reglages.deverrouiller')} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+        <Pressable
+          onPress={ask}
+          onPressIn={() => light.onPressIn()}
+          onPressOut={light.onPressOut}
+          accessibilityRole="button"
+          accessibilityLabel={t('reglages.deverrouiller')}
+          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        >
+          {/* Le capteur s'allume doucement sous le doigt (lueur centrée). */}
+          <PressGlow light={light} size={150} color={fixed.lilac} strength={0.4} centered={{ width: 112, height: 112 }} />
           <Svg width={68} height={68} viewBox="0 0 24 24">
             {RIDGES.map(({ d }) => (
               <Path key={d} d={d} fill="none" stroke={fixed.ridgeIdle} strokeWidth={1.15} strokeLinecap="round" />
@@ -216,6 +227,7 @@ const useStyles = createStyles((colors) => ({
     width: 112,
     height: 112,
     borderRadius: 56,
+    overflow: 'hidden',
     backgroundColor: fixed.sensor,
     alignItems: 'center',
     justifyContent: 'center',

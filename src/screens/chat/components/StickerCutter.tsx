@@ -192,7 +192,7 @@ export function StickerCutter({ sourceUri, onDone, onClose }: { sourceUri: strin
               </View>
             )}
           </View>
-          <GrainButton label={saving ? t('stickers.enCours') : t('stickers.creer')} onPress={save} disabled={!usable || !!saving} style={styles.create} />
+          <GrainButton variant="liquid" label={saving ? t('stickers.enCours') : t('stickers.creer')} onPress={save} disabled={!usable || !!saving} style={styles.create} />
         </View>
       </View>
     </Modal>

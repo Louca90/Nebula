@@ -11,6 +11,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { Pear } from '../components/Pear';
 import { Button, useInsets, useNavigationBarHeight } from '../components/ui';
 import { t } from '../i18n';
+import { GrainButton } from '../components/nebula';
 import { createStyles, motion, spacing, useColors } from '../theme';
 import { DEMOS } from './demos';
 import { ACTIONS, WhatsNewPage } from './pages';
@@ -122,9 +123,7 @@ export function WhatsNew({ pages, initial = 0, kicker, onClose }: Props) {
               <Dot key={i} active={i === index} />
             ))}
           </View>
-          <Pressable onPress={next} accessibilityRole="button" style={({ pressed }) => [styles.cta, pressed && styles.pressed]}>
-            <Text style={styles.ctaLabel}>{last ? t('nouveautes.cestParti') : t('nouveautes.suivant')}</Text>
-          </Pressable>
+          <GrainButton variant={last ? 'liquid' : 'grain'} label={last ? t('nouveautes.cestParti') : t('nouveautes.suivant')} onPress={next} />
         </View>
       </Reanimated.View>
     </Modal>
@@ -228,21 +227,5 @@ const useStyles = createStyles((colors) => ({
     height: 6,
     borderRadius: 3,
     backgroundColor: colors.text,
-  },
-  cta: {
-    height: 52,
-    paddingHorizontal: 26,
-    borderRadius: 26,
-    backgroundColor: colors.text,
-    justifyContent: 'center',
-  },
-  ctaLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.background,
-  },
-  pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.97 }],
   },
 }));

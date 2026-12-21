@@ -12,6 +12,7 @@ import { jpegDataUri } from '../../../chat/thumb';
 import { chat } from '../../../chat/manager';
 import { Pear } from '../../../components/Pear';
 import { LikeBurst } from '../../../components/LikeAnimation';
+import { LiquidVeil } from '../../../components/liquid';
 import { TransferPear } from '../../../components/TransferPear';
 import { useDoubleTap } from '../hooks/useDoubleTap';
 import { useTransferAnimation } from '../hooks/useTransferAnimation';
@@ -25,6 +26,13 @@ import { t } from '../../../i18n';
 import { useTransferProgress } from '../hooks/useTransferProgress';
 
 // style : la taille d'une case d'album (lot 4.5), à la place du carré de 220 points.
+// Décale le motif liquide d'une bulle à l'autre (deux envois côte à côte ne coulent pas pareil).
+function seedOf(id: string) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
+  return h * 0.37;
+}
+
 export function VideoPreview({ message, style }: { message: Message; style?: StyleProp<ImageStyle> }) {
   const styles = useStyles();
   const colors = useColors();
@@ -128,6 +136,7 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
   // des deux boutons, au lieu du grand carré, qui prenait tout l'écran sur un petit téléphone.
   const offered = message.status === 'offered';
   const onMedia = once === 0 && (bare || (!!thumb && !offered));
+  const liquid = onMedia && bare && message.mine === 1 && !isSticker(message) && transfer.visible;
   const [heart, setHeart] = useState(0);
   const likeable = !!onLike && once === 0 && (message.kind === 'image' || message.kind === 'video');
   const press = useDoubleTap(
@@ -211,6 +220,14 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
           </Pressable>
         </View>
       )}
+      {liquid && (
+        // Planche « Dégradés vivants » : sur la couverture de ma photo ou vidéo, le liquide naît sur les bords
+        // et gagne vers le centre au vrai pourcentage, avec la poire « Envoi » dans le coin ; à la fin il
+        // remplit tout, s'efface, et la photo apparaît.
+        <View pointerEvents="none" style={styles.liquid}>
+          <LiquidVeil progress={transfer.progress} done={transfer.confirmed} radius={radius.md} seed={seedOf(message.id)} />
+        </View>
+      )}
       {onMedia && <TransferPear transfer={transfer} />}
       {likeable && <LikeBurst token={heart} size={72} style={StyleSheet.absoluteFill} />}
     </Pressable>
@@ -218,6 +235,15 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
 }
 
 const useLocalStyles = createStyles((colors) => ({
+  liquid: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+  },
   video: {
     width: MEDIA_WIDTH,
     height: MEDIA_WIDTH,

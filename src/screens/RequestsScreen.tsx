@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { WakePressable } from '../components/pressLight';
 import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ban, Check, ShieldQuestion, X } from 'lucide-react-native';
@@ -108,13 +109,16 @@ function RequestCard({ request, onAccept, identity }: { request: PairingRequest;
         maxLength={MAX_PROFILE_NAME_LENGTH}
       />
       <View style={styles.actions}>
-        <Pressable
+        {/* Accepter : un reflet traverse le bouton au lâcher (planche « Interactions »). */}
+        <WakePressable
+          effect="sheen"
+          radius={22}
           onPress={() => leave(() => onAccept(request.from_key, name.trim() || request.name || t('app.contact')))}
           style={({ pressed }) => [styles.action, styles.accept, pressed && styles.pressed]}
         >
           <Check size={18} color={colors.onAccent} strokeWidth={2} />
           <Text style={[styles.actionLabel, styles.acceptLabel]}>{t('demandes.accepter')}</Text>
-        </Pressable>
+        </WakePressable>
         <Pressable onPress={() => leave(() => chat.declineRequest(request.from_key))} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
           <X size={18} color={colors.text} strokeWidth={2} />
           <Text style={styles.actionLabel}>{t('demandes.refuser')}</Text>

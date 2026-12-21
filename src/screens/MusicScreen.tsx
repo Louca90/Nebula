@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Reanimated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
+import { GestureResponderEvent, Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { fingerRect, showPopMenu } from '../components/popMenu';
+import Reanimated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -29,7 +30,6 @@ const FLING_V = 900;
 const UNDER_Y = 22;
 const UNDER_SCALE = 0.94;
 const SENT_MS = 1600;
-const MENU_MS = 4000;
 
 function whenLabel(track: Track, now: number, name: string) {
   return isListeningNow(track, now) ? t('musique.ecouteMaintenant', { nom: name }) : t('musique.ecouteIlYa', { quand: relativeTime(track.at, now) });
@@ -138,12 +138,6 @@ export function MusicScreen({ partner, onBack }: Props) {
   const live = index % Math.max(1, count) === 0 && isListeningNow(theirs, now);
   const cardWidth = Math.min(width - 32, 380);
 
-  const [menu, setMenu] = useState(false);
-  useEffect(() => {
-    if (!menu) return;
-    const timer = setTimeout(() => setMenu(false), MENU_MS);
-    return () => clearTimeout(timer);
-  }, [menu]);
   const [liked, setLiked] = useState<string | null>(null);
   const [sentMine, setSentMine] = useState(false);
   useEffect(() => {
@@ -158,12 +152,10 @@ export function MusicScreen({ partner, onBack }: Props) {
   }, [sentMine]);
 
   const listen = (track: Track | null) => {
-    setMenu(false);
     if (!connected) connectSpotify().catch((e) => log.warn('spotify', e));
     else if (track?.url) Linking.openURL(track.url).catch((e) => log.warn('spotify', e));
   };
   const like = (track: Track | null) => {
-    setMenu(false);
     if (!track || !partner) return;
     haptics.thud();
     setLiked(`${track.title}|${track.artist}`);
@@ -215,10 +207,15 @@ export function MusicScreen({ partner, onBack }: Props) {
     const k = Math.min(1, Math.abs(x.get()) / (cardWidth * AWAY));
     return { opacity: 0.7 + 0.3 * k, transform: [{ translateY: UNDER_Y * (1 - k) }, { scale: UNDER_SCALE + (1 - UNDER_SCALE) * k }] };
   });
-  const openMenu = () => {
+  // Appui long : le menu sort de la pochette, là où est le doigt (planche « Interactions »), et s'étire.
+  const openMenu = (event: GestureResponderEvent) => {
     haptics.action();
     pressed.set(withSequence(withTiming(0.96, { duration: 120 }), spring(1, 'rebond')));
-    setMenu(true);
+    const track = shown;
+    showPopMenu(fingerRect(event), [
+      { icon: Play, label: t('musique.ecouterSpotify'), onPress: () => listen(track) },
+      ...(partner ? [{ icon: Heart, label: t('musique.direAime'), onPress: () => like(track) }] : []),
+    ]);
   };
 
   const likedShown = !!shown && liked === `${shown.title}|${shown.artist}`;
@@ -267,7 +264,6 @@ export function MusicScreen({ partner, onBack }: Props) {
                   <Pressable
                     onLongPress={openMenu}
                     delayLongPress={350}
-                    onPress={() => setMenu(false)}
                     accessibilityRole="button"
                     accessibilityLabel={`${shown.title}, ${shown.artist}`}
                     accessibilityHint={t('musique.pileAide')}
@@ -276,19 +272,6 @@ export function MusicScreen({ partner, onBack }: Props) {
                   </Pressable>
                 </Reanimated.View>
               </GestureDetector>
-              {menu && (
-                <Reanimated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(120)} style={styles.menu}>
-                  <Pressable style={styles.menuItem} onPress={() => listen(shown)} accessibilityRole="button">
-                    <Play size={16} color={fixed.white} fill={fixed.white} strokeWidth={1.5} />
-                    <Text style={styles.menuLabel}>{t('musique.ecouterSpotify')}</Text>
-                  </Pressable>
-                  <View style={styles.menuRule} />
-                  <Pressable style={styles.menuItem} onPress={() => like(shown)} accessibilityRole="button">
-                    <Heart size={16} color={fixed.heart} fill={fixed.heart} strokeWidth={1.5} />
-                    <Text style={styles.menuLabel}>{t('musique.direAime')}</Text>
-                  </Pressable>
-                </Reanimated.View>
-              )}
             </View>
             {count > 1 && (
               <View style={styles.dots}>
@@ -300,8 +283,9 @@ export function MusicScreen({ partner, onBack }: Props) {
 
             <View style={styles.actions}>
               <GrainButton
+                variant="liquid"
                 label={connected ? t('musique.ecouterSpotify') : t('musique.connecterCourt')}
-                icon={<Play size={18} color={fixed.onGrainButton} fill={fixed.onGrainButton} strokeWidth={1.5} />}
+                icon={<Play size={18} color={fixed.white} fill={fixed.white} strokeWidth={1.5} />}
                 onPress={() => listen(shown)}
               />
               <LikeButton liked={likedShown} disabled={!partner} name={name} onPress={() => like(shown)} />
@@ -322,7 +306,7 @@ export function MusicScreen({ partner, onBack }: Props) {
         ) : (
           <Reanimated.View entering={enterUp(12, 300)} style={styles.empty}>
             <Text style={styles.emptyText}>{connected ? t('musique.rien', { nom: name }) : t('musique.connecter')}</Text>
-            {!connected && <GrainButton label={t('musique.connecterCourt')} onPress={() => listen(null)} />}
+            {!connected && <GrainButton variant="liquid" label={t('musique.connecterCourt')} onPress={() => listen(null)} />}
           </Reanimated.View>
         )}
       </ScrollView>
@@ -346,10 +330,6 @@ const useStyles = createStyles((colors) => ({
   cardTitle: { fontSize: 24, fontWeight: '800', color: fixed.white, textAlign: 'center', letterSpacing: -0.4, lineHeight: 29 },
   cardArtist: { marginTop: 4, fontSize: 15, color: fixed.mutedLight, textAlign: 'center' },
   cardWhen: { marginTop: 10, fontSize: 12, color: fixed.mutedLight, opacity: 0.8 },
-  menu: { position: 'absolute', bottom: -16, alignSelf: 'center', borderRadius: 18, backgroundColor: colors.elevated, paddingVertical: 4, boxShadow: `0px 12px 30px ${fixed.scrim}`, minWidth: 230 },
-  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, height: 46 },
-  menuRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: 12 },
-  menuLabel: { fontSize: 15, fontWeight: '600', color: colors.text },
   dots: { flexDirection: 'row', gap: 6, marginTop: 22 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: fixed.frostEdge },
   dotOn: { width: 18, backgroundColor: fixed.lilac },

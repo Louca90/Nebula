@@ -14,6 +14,7 @@ import { enterUp, popIn, popOut, timing } from '../motion';
 import { ContactMedia } from './contact/ContactMedia';
 import { useHiddenMedia } from '../chat/hiddenMedia';
 import { PartnerNowCard } from './contact/PartnerNowCard';
+import { WakePressable } from '../components/pressLight';
 import { ROUTE } from './chat/constants';
 import { ephemeralLabel } from './chat/format';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
@@ -70,14 +71,14 @@ function ActionCard({ icon: Icon, label, on, onPress }: { icon: ComponentType<{ 
   const styles = useStyles();
   const feedback = usePressFeedback();
   return (
-    <Pressable onPress={onPress} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ checked: on }}>
+    <WakePressable onPress={onPress} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} radius={radius.md} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ checked: on }}>
       <Reanimated.View style={[styles.action, on && styles.actionOn, feedback.style]}>
         <Icon size={20} color={on ? colors.onSignature : colors.text} strokeWidth={1.8} />
         <Text style={[styles.actionLabel, on && { color: colors.onSignature }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
           {label}
         </Text>
       </Reanimated.View>
-    </Pressable>
+    </WakePressable>
   );
 }
 
@@ -243,14 +244,14 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
                 <PartnerNowCard contactKey={contactKey} name={initialName} />
                 <View style={styles.card}>
                   {rows.map(({ icon: Icon, color, label, sub, onPress }, index) => (
-                    <Pressable key={label} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [styles.row, index > 0 && styles.rowDivider, pressed && styles.rowPressed]}>
+                    <WakePressable key={label} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [styles.row, index > 0 && styles.rowDivider, pressed && styles.rowPressed]}>
                       <Icon size={20} color={color} strokeWidth={1.8} />
                       <View style={styles.rowText}>
                         <Text style={styles.rowLabel}>{label}</Text>
                         <Text style={styles.rowSub}>{sub}</Text>
                       </View>
                       {onPress && <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />}
-                    </Pressable>
+                    </WakePressable>
                   ))}
                 </View>
 

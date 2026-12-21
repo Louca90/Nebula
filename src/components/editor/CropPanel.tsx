@@ -7,6 +7,7 @@ import { RotateCw } from 'lucide-react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { t } from '../../i18n';
+import { GrainButton } from '../nebula';
 import { createMediaStyles, fixed, radius, spacing, useMediaColors } from '../../theme';
 import { IconButton, useInsets } from '../ui';
 import { Aspect, ASPECTS, Crop, fullRect, nextRotation, NO_CROP, Rect, rotatedSize, STRAIGHTEN_MAX, straightenScale } from './crop';
@@ -292,9 +293,7 @@ export function CropPanel({ uri, image, crop: initial, bottom, onDone, lockedAsp
         <IconButton onPress={rotate} label={t('editeur.tourner')} style={styles.round}>
           <RotateCw size={22} color={colors.background} strokeWidth={1.75} />
         </IconButton>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('editeur.termine')} onPress={finish} style={styles.done}>
-          <Text style={styles.doneLabel}>{t('editeur.termine')}</Text>
-        </Pressable>
+        <GrainButton compact label={t('editeur.termine')} onPress={finish} />
       </View>
 
       {/* Le panneau du bas monte de 14 points en fondu, comme les autres outils. */}
@@ -382,18 +381,6 @@ const useStyles = createMediaStyles((colors) => ({
     backgroundColor: colors.overlay,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  done: {
-    height: 40,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.full,
-    backgroundColor: colors.background,
-    justifyContent: 'center',
-  },
-  doneLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
   },
   bottomRow: {
     position: 'absolute',

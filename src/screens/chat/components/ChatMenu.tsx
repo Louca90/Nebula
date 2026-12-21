@@ -1,13 +1,16 @@
 import { ComponentType, Fragment } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Check } from 'lucide-react-native';
 import Reanimated, { ReduceMotion, withDelay, withSpring, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 
 import { useInsets } from '../../../components/ui';
+import { Stretchy } from '../../../components/Stretchy';
 import type { AnimatedIconProps } from '../../../components/AnimatedIcons';
 import { t } from '../../../i18n';
 import { DURATION, EASE, exitFade, SPRING } from '../../../motion';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
 import { createStyles, spacing, useColors } from '../../../theme';
+import type { Rect } from '../types';
 
 export type ChatMenuItem = {
   icon: ComponentType<{ size: number; color: string; strokeWidth: number }>;
@@ -17,6 +20,8 @@ export type ChatMenuItem = {
   // À droite, en gris (réglage en cours : « 1 h », « Toutes »…).
   value?: string;
   danger?: boolean;
+  // Le choix en cours (petits choix des réglages) : une coche lilas à droite.
+  selected?: boolean;
   // Un filet au-dessus (sépare les actions destructrices).
   separated?: boolean;
   onPress: () => void;
@@ -63,18 +68,33 @@ const scrimIn: EntryExitAnimationFunction = () => {
 
 // Le menu « 3 points » de la conversation : toutes ses actions, sans quitter l'écran. Un appui à côté
 // ou le retour d'Android le referme ; choisir une action le referme d'abord.
-// right : la distance au bord droit du bouton d'où il sort (le menu d'appel sort de l'icône téléphone).
-export function ChatMenu({ items, onClose, right = spacing.md, width = MENU_WIDTH }: { items: ChatMenuItem[]; onClose: () => void; right?: number; width?: number }) {
+// right : la distance au bord droit du bouton d'où il sort.
+// from : le bouton (ou la ligne, la carte) d'où sort le menu, en coordonnées de la fenêtre. Le menu se pose
+// dessous (ou dessus s'il n'y a pas la place), du côté du bouton, et grandit depuis lui.
+export function ChatMenu({ items, onClose, right = spacing.md, width = MENU_WIDTH, from }: { items: ChatMenuItem[]; onClose: () => void; right?: number; width?: number; from?: Rect }) {
   const colors = useColors();
   const styles = useStyles();
   const { top } = useInsets();
+  const screen = useWindowDimensions();
   useBackInterceptor(true, onClose);
+  let place: object = { top: top + HEADER_HEIGHT, right, width };
+  let origin = `${width - 22}px 0px`;
+  if (from) {
+    const below = from.y + from.height / 2 < screen.height * 0.55;
+    const onRight = from.x + from.width / 2 > screen.width / 2;
+    const vertical = below ? { top: from.y + from.height + 6 } : { bottom: screen.height - from.y + 6 };
+    const side = onRight ? { right: Math.max(spacing.sm, screen.width - from.x - from.width) } : { left: Math.max(spacing.sm, from.x) };
+    place = { ...vertical, ...side, width };
+    origin = `${onRight ? width - 22 : 22}px ${below ? '0px' : '100%'}`;
+  }
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Reanimated.View entering={scrimIn} exiting={exitFade(DURATION.small)} style={[StyleSheet.absoluteFill, styles.scrim]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('commun.fermer')} />
       </Reanimated.View>
-      <Reanimated.View entering={menuIn} exiting={exitFade(DURATION.small)} style={[styles.menu, { top: top + HEADER_HEIGHT, right, width, transformOrigin: `${width - 22}px 0px` }]} accessibilityRole="menu">
+      {/* On peut tirer le menu : il s'étire vers le doigt et revient (Stretchy). */}
+      <Stretchy style={[styles.place, place]}>
+      <Reanimated.View entering={menuIn} exiting={exitFade(DURATION.small)} style={[styles.menu, { width, transformOrigin: origin }]} accessibilityRole="menu">
         {items.map((item, index) => {
           const color = item.danger ? colors.danger : colors.text;
           const Icon = item.icon;
@@ -89,6 +109,7 @@ export function ChatMenu({ items, onClose, right = spacing.md, width = MENU_WIDT
                   }}
                   accessibilityRole="menuitem"
                   accessibilityLabel={item.value ? `${item.label}, ${item.value}` : item.label}
+                  accessibilityState={item.selected !== undefined ? { selected: item.selected } : undefined}
                   style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
                 >
                   {item.animated ? <item.animated size={19} color={color} strokeWidth={1.8} autoPlay delay={180 + index * ITEM_STEP} /> : <Icon size={19} color={color} strokeWidth={1.8} />}
@@ -96,12 +117,14 @@ export function ChatMenu({ items, onClose, right = spacing.md, width = MENU_WIDT
                     {item.label}
                   </Text>
                   {!!item.value && <Text style={styles.value}>{item.value}</Text>}
+                  {item.selected && <Check size={18} color={colors.signatureStrong} strokeWidth={2} />}
                 </Pressable>
               </Reanimated.View>
             </Fragment>
           );
         })}
       </Reanimated.View>
+      </Stretchy>
     </View>
   );
 }
@@ -110,8 +133,10 @@ const useStyles = createStyles((colors) => ({
   scrim: {
     backgroundColor: colors.overlay,
   },
-  menu: {
+  place: {
     position: 'absolute',
+  },
+  menu: {
     padding: 6,
     borderRadius: 22,
     backgroundColor: colors.elevated,

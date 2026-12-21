@@ -1,29 +1,49 @@
-import { ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { ReactNode } from "react";
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
+import Reanimated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 
-import { haptics } from '../haptics';
-import { DURATION, timing } from '../motion';
-import { createStyles, fixed } from '../theme';
+import { haptics } from "../haptics";
+import { DURATION, timing } from "../motion";
+import { createStyles, fixed, useColors } from "../theme";
+import { useFollow } from "./follow";
+import { LiquidFill, LiquidSheen } from "./liquid";
+import {
+  PressGlow,
+  PressSheen,
+  PressWake,
+  usePressLight,
+  useSize,
+} from "./pressLight";
 
 // Les fonds violets à grain des planches, déjà calculés en images (scripts/make-backgrounds.mjs) :
 // rien n'est dessiné en direct, aucun coût de batterie.
 const BACKDROPS = {
-  horizon: require('../../assets/backgrounds/horizon.webp'),
-  spot: require('../../assets/backgrounds/spot.webp'),
-  amethyste: require('../../assets/backgrounds/amethyste.webp'),
-  soie: require('../../assets/backgrounds/soie.webp'),
-  aube: require('../../assets/backgrounds/aube.webp'),
+  horizon: require("../../assets/backgrounds/horizon.webp"),
+  spot: require("../../assets/backgrounds/spot.webp"),
+  amethyste: require("../../assets/backgrounds/amethyste.webp"),
+  soie: require("../../assets/backgrounds/soie.webp"),
+  aube: require("../../assets/backgrounds/aube.webp"),
   // Fonds ajoutés (scripts/render-extra-backgrounds.mjs), même recette que ceux des planches.
-  nuit: require('../../assets/backgrounds/nuit.webp'),
-  rose: require('../../assets/backgrounds/rose.webp'),
-  lagune: require('../../assets/backgrounds/lagune.webp'),
-  braise: require('../../assets/backgrounds/braise.webp'),
-  brume: require('../../assets/backgrounds/brume.webp'),
-  eclipse: require('../../assets/backgrounds/eclipse.webp'),
+  nuit: require("../../assets/backgrounds/nuit.webp"),
+  rose: require("../../assets/backgrounds/rose.webp"),
+  lagune: require("../../assets/backgrounds/lagune.webp"),
+  braise: require("../../assets/backgrounds/braise.webp"),
+  brume: require("../../assets/backgrounds/brume.webp"),
+  eclipse: require("../../assets/backgrounds/eclipse.webp"),
 };
 export type BackdropKind = keyof typeof BACKDROPS;
-const GRAIN = require('../../assets/backgrounds/grain.webp');
+const GRAIN = require("../../assets/backgrounds/grain.webp");
 
 // Une image locale garde sinon sa taille d'origine en points (1080 × 2337 pour un fond, 256 pour le grain),
 // qui l'emporte sur absoluteFill : le fond était 2,6 fois trop grand (zoomé) et le grain s'arrêtait en carré.
@@ -31,7 +51,7 @@ const GRAIN = require('../../assets/backgrounds/grain.webp');
 // Un « 100 % » posé directement sur l'image se calculait sans les marges intérieures du parent : sur un
 // bouton, une bande sans grain restait à droite ; sur une page avec marges, le fond était trop court et
 // remontait vers le haut.
-const fill = { width: '100%', height: '100%' } as const;
+const fill = { width: "100%", height: "100%" } as const;
 
 export function Backdrop({ kind }: { kind: BackdropKind }) {
   return (
@@ -42,10 +62,14 @@ export function Backdrop({ kind }: { kind: BackdropKind }) {
 }
 
 // Le grain des fonds, en incrustation sur un bouton (Grain : 0,45 ; Fumé : 0,25).
-function GrainOverlay({ opacity }: { opacity: number }) {
+export function GrainOverlay({ opacity }: { opacity: number }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Image source={GRAIN} resizeMode="cover" style={[fill, { opacity, mixBlendMode: 'overlay' }]} />
+      <Image
+        source={GRAIN}
+        resizeMode="cover"
+        style={[fill, { opacity, mixBlendMode: "overlay" }]}
+      />
     </View>
   );
 }
@@ -54,44 +78,179 @@ type GrainButtonProps = {
   label: string;
   onPress: () => void;
   // Grain : l'action principale (lilas uni + grain). Fumé : l'action d'à côté (sombre, translucide).
-  variant?: 'grain' | 'smoke';
+  // Liquide : la pilule lumineuse (planche « Dégradés vivants ») : le dégradé qui coule dedans, givre,
+  // liseré clair et lueur violette fixe. Pour l'action phare d'un écran, une seule à la fois.
+  // Danger : l'action destructrice (fond rouge sombre, grain, libellé rouge).
+  variant?: "grain" | "smoke" | "liquid" | "danger";
+  // Compact : 44 points de haut, pour les panneaux (éditeur) où 52 serait trop.
+  compact?: boolean;
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
+  // Un reflet traverse aussi le bouton Grain au lâcher (Accepter, Mettre à jour, Enregistrer…).
+  sheen?: boolean;
 };
 
-// Appui : le bouton rétrécit à 0,97, sans rebond (planche « Mouvement »).
-export function GrainButton({ label, onPress, variant = 'grain', icon, style, disabled }: GrainButtonProps) {
+// Appui : le bouton rétrécit à 0,97, sans rebond (planche « Mouvement »). Sous le doigt, une lueur douce naît
+// où l'on appuie sur le Grain ; le Fumé est traversé d'un reflet au lâcher.
+export function GrainButton({
+  label,
+  onPress,
+  variant = "grain",
+  icon,
+  style,
+  disabled,
+  sheen,
+  compact,
+}: GrainButtonProps) {
   const styles = useStyles();
+  const colors = useColors();
   const scale = useSharedValue(1);
-  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
-  const grain = variant === 'grain';
+  const pressStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
+  const grain = variant === "grain";
+  const liquid = variant === "liquid";
+  const danger = variant === "danger";
+  const light = usePressLight();
+  const { size, onLayout } = useSize();
+  const follow = useFollow();
   return (
     <Pressable
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPressIn={() => scale.set(timing(0.97, DURATION.press))}
-      onPressOut={() => scale.set(timing(1, DURATION.press))}
+      onPressIn={(event) => {
+        scale.set(timing(0.97, DURATION.press));
+        light.onPressIn(event);
+      }}
+      onPressOut={() => {
+        scale.set(timing(1, DURATION.press));
+        light.onPressOut();
+      }}
       onPress={() => {
         haptics.action();
         onPress();
       }}
       style={style}
     >
-      <Reanimated.View style={[styles.button, grain ? styles.grain : styles.smoke, disabled && styles.disabled, pressStyle]}>
-        <GrainOverlay opacity={grain ? 0.45 : 0.25} />
-        {icon}
-        <Text style={[styles.label, grain ? styles.grainLabel : styles.smokeLabel]}>{label}</Text>
+      <Reanimated.View {...follow.handlers} style={follow.style}>
+        <Reanimated.View
+          ref={light.ref}
+          onLayout={onLayout}
+          style={[
+            styles.button,
+            liquid
+              ? styles.liquid
+              : grain
+                ? styles.grain
+                : danger
+                  ? styles.danger
+                  : styles.smoke,
+            compact && styles.compact,
+            disabled && styles.disabled,
+            pressStyle,
+          ]}
+        >
+          {liquid ? (
+            <LiquidFill grain={0.45} />
+          ) : (
+            <GrainOverlay opacity={grain ? 0.45 : 0.25} />
+          )}
+          {liquid && <LiquidSheen />}
+          {(grain || liquid || danger) && !disabled && (
+            <PressGlow
+              light={light}
+              size={150}
+              color={danger ? colors.danger : fixed.white}
+              strength={liquid ? 0.45 : danger ? 0.35 : 0.6}
+            />
+          )}
+          {(!grain || sheen) && !liquid && !danger && !disabled && (
+            <PressSheen light={light} width={size.width} height={size.height} />
+          )}
+          {icon}
+          <Text
+            style={[
+              styles.label,
+              liquid
+                ? styles.liquidLabel
+                : grain
+                  ? styles.grainLabel
+                  : danger
+                    ? styles.dangerLabel
+                    : styles.smokeLabel,
+            ]}
+          >
+            {label}
+          </Text>
+        </Reanimated.View>
       </Reanimated.View>
     </Pressable>
   );
 }
 
 // Une surface des planches (carte, ligne) posée sur un fond à grain.
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Card({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
   const styles = useStyles();
   return <View style={[styles.card, style]}>{children}</View>;
+}
+
+// Une carte qu'on touche : son fond s'éveille sous le doigt (planche « Fond qui s'éveille »), avec
+// l'effet d'appui des lignes (0,99). radius : les coins de la carte, pour le voile.
+export function PressCard({
+  children,
+  style,
+  radius = 18,
+  onPress,
+  onLongPress,
+  delayLongPress,
+  label,
+  disabled,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  radius?: number;
+  onPress?: () => void;
+  onLongPress?: () => void;
+  delayLongPress?: number;
+  label?: string;
+  disabled?: boolean;
+}) {
+  const light = usePressLight();
+  const scale = useSharedValue(1);
+  const pressStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={delayLongPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPressIn={() => {
+        scale.set(timing(0.99, DURATION.press));
+        light.onPressIn();
+      }}
+      onPressOut={() => {
+        scale.set(timing(1, DURATION.press));
+        light.onPressOut();
+      }}
+    >
+      <Reanimated.View style={[style, { overflow: "hidden" }, pressStyle]}>
+        {children}
+        <PressWake light={light} radius={radius} />
+      </Reanimated.View>
+    </Pressable>
+  );
 }
 
 const useStyles = createStyles((colors) => ({
@@ -99,15 +258,42 @@ const useStyles = createStyles((colors) => ({
     height: 52,
     borderRadius: 26,
     paddingHorizontal: 22,
-    overflow: 'hidden',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: "hidden",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 8,
   },
   grain: {
     backgroundColor: fixed.grainButton,
     boxShadow: `inset 0px 1px 0px ${fixed.grainHighlight}, 0px 10px 30px ${fixed.grainShadow}`,
+  },
+  liquid: {
+    backgroundColor: fixed.lilacDeep,
+    borderWidth: 1.5,
+    borderColor: fixed.liquidEdge,
+    boxShadow: `0px 0px 22px ${fixed.liquidGlow}`,
+  },
+  liquidLabel: {
+    color: fixed.white,
+    fontWeight: "700",
+    textShadowColor: fixed.liquidText,
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
+  danger: {
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: colors.danger + "40",
+  },
+  dangerLabel: {
+    color: colors.danger,
+    fontWeight: "700",
+  },
+  compact: {
+    height: 44,
+    borderRadius: 22,
+    paddingHorizontal: 18,
   },
   smoke: {
     backgroundColor: fixed.smokeButton,
@@ -119,7 +305,7 @@ const useStyles = createStyles((colors) => ({
   },
   label: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   grainLabel: {
     color: fixed.onGrainButton,

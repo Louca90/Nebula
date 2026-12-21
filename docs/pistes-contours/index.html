@@ -4,919 +4,601 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Interactions vivantes Nébula</title>
-<meta name="claude:search" content="Planche interactive d'une app de messagerie sombre au violet à grain : une vraie conversation où les boutons ronds se transforment en menus qu'on peut étirer, la barre de saisie devient la bulle en dégradé, la barre grandit avec un long message et le + se replie en flèche, la date du jour colle en haut en pastille, l'appel et la vidéo sortent d'une seule goutte, le profil sort de l'avatar, et la photo envoyée se remplit en dégradé liquide. Accueil avec cartes et boutons en dégradés qui coulent.">
+<meta name="claude:search" content="Planche d'interactions pour une messagerie à deux, dessinée dans le style sombre et lilas de l'app : une conversation qu'on peut toucher (menus qui sortent des boutons, barre de saisie qui grandit, appui long pour programmer) et un accueil sur fond à grain. Suivie d'une carte écran par écran qui dit où chaque interaction peut servir.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#09070f;--ink:#f1ecff;--muted:#a39cb8;--edge:rgba(255,255,255,.1);--pale:#d9ccf7;--surf:rgba(26,20,44,.78);--glass:rgba(255,255,255,.08);--menu:rgba(30,23,52,.97);--press:rgba(255,255,255,.09);
---grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/></svg>")}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink)}
-body{font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
-a{color:var(--pale)}
-h1{font-size:clamp(34px,5.4vw,54px);line-height:1.04;margin:0 0 14px;font-weight:800;letter-spacing:-.025em;max-width:17ch}
-h2{font-size:clamp(26px,3.4vw,34px);line-height:1.1;margin:0 0 8px;font-weight:800}
-h3{font-size:18px;margin:0 0 4px}
-p{margin:0 0 12px;max-width:62ch}
-.band{padding:clamp(28px,4vw,60px) max(5vw,16px);position:relative}
-.wrap{max-width:1180px;margin:0 auto;position:relative}
-.muted{color:var(--muted)}
-svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible;flex:none}
-svg.i g{transform-box:view-box}
-.hero{min-height:380px;display:flex;align-items:flex-end;overflow:hidden}
-.hero canvas{position:absolute;inset:0;width:100%;height:100%}
-.hero .wrap{width:100%}
-.lead{font-size:18px;color:#ded6f3}
-.duo{display:flex;gap:clamp(20px,4vw,48px);flex-wrap:wrap;justify-content:center;align-items:flex-start}
-.col{flex:1 1 340px;max-width:410px;display:flex;flex-direction:column;gap:14px}
-.try{list-style:none;padding:0;margin:0;display:grid;gap:8px}
-.try li{padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--edge);font-size:15px}
-.try b{color:var(--pale)}
-.demo{align-self:flex-start;border:1px solid var(--edge);background:var(--glass);color:var(--ink);border-radius:99px;padding:9px 16px;font:600 14px Manrope,system-ui;cursor:pointer}
-.demo:focus-visible{outline:2px solid var(--pale);outline-offset:3px}
-.phone{position:relative;width:min(370px,100%);height:760px;border-radius:44px;overflow:hidden;border:1px solid var(--edge);box-shadow:0 40px 90px rgba(40,10,90,.5);
-background:radial-gradient(120% 55% at 80% 105%,#5b2ad6 0,#2a1170 35%,transparent 65%),radial-gradient(70% 40% at 0% 0%,rgba(122,69,255,.28),transparent 70%),linear-gradient(#0d0a22,#07050f 60%,#140838);display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:none}
-.phone::after{content:"";position:absolute;inset:0;background:var(--grain);opacity:.35;mix-blend-mode:overlay;pointer-events:none;z-index:60}
-.status{height:34px;display:flex;justify-content:space-between;padding:12px 26px 0;font-size:13px;font-weight:700;flex:none}
-.top{display:flex;align-items:center;gap:10px;padding:8px 14px 10px;flex:none;position:relative;z-index:20}
-.top.split{z-index:46}
-.who{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer;transition:padding .45s cubic-bezier(.3,1.2,.4,1)}
-.top.split .who{padding-right:52px}
-.av{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ffc2a0,#c85af5 55%,#4a22a8);flex:none}
-.who b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who small{color:#8fe3b0;font-size:12px}
-.rb{width:42px;height:42px;border-radius:50%;background:var(--glass);border:1px solid var(--edge);display:grid;place-items:center;color:var(--ink);cursor:pointer;position:relative;flex:none;padding:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:opacity .2s}
-.rb:focus-visible,.send:focus-visible,.gp:focus-visible,.who:focus-visible,.goo:focus-visible{outline:2px solid var(--pale);outline-offset:3px}
-.hid{opacity:0!important}
-.list{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 14px 18px;display:flex;flex-direction:column;gap:6px;scrollbar-width:none;position:relative;touch-action:pan-y}
+:root{color-scheme:dark;--bg:#0B0B0C;--surface:#161618;--elev:#16121E;--elevA:#2A2A2E;--border:#222226;--ink:#F2F2F0;--mut:#8E8E93;--sig:#2A2433;--onSig:#E6DDF5;--lilac:#B9A3E3;--deep:#5B3FA0;--mine:#F2F2F0;--theirs:#232029;--card:rgba(20,16,28,.78);--tile:rgba(34,28,46,.82);--grain:#D9CCF7;--onGrain:#140B26;--smoke:rgba(10,6,20,.42);--smokeE:rgba(255,255,255,.14);--hair:rgba(255,255,255,.07);--heart:#FF6B8A;--press:110ms;--small:180ms;
+--noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:500;margin:0 0 14px;letter-spacing:-.01em}
+h2{font-size:clamp(24px,3.4vw,34px);line-height:1.1;font-weight:500;margin:0 0 10px}
+h3{font-size:18px;font-weight:500;margin:0 0 6px}
+p{margin:0 0 12px;max-width:66ch}
+.mut{color:var(--mut)}
+.band{padding-block:clamp(32px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.nav{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--border)}
+.nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 14px;border-radius:999px;background:var(--surface)}
+.nav a:hover{background:var(--elevA)}
+.duo{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:start}
+@media(max-width:820px){.duo{grid-template-columns:minmax(0,1fr)}.phone{margin-inline:auto}}
+
+/* Téléphone */
+.phone{position:relative;width:min(100%,370px);height:760px;border-radius:44px;background:var(--bg);border:10px solid #1b1b1e;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden;display:flex;flex-direction:column}
+.bd{position:absolute;inset:0;background-size:cover;background-position:center;pointer-events:none}
+.status{height:30px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:4px 22px 0;font-size:12px;color:var(--ink);position:relative;z-index:2}
+.ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:999px;transition:transform var(--press),background var(--small)}
+.ib:active{transform:scale(.92)}
+
+/* Conversation */
+.top{display:flex;align-items:center;gap:6px;padding:4px 8px 8px;position:relative;z-index:6}
+.av{width:38px;height:38px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#c9b5ee,#5B3FA0 70%);display:grid;place-items:center;font-weight:500;color:#140B26}
+.who{display:flex;align-items:center;gap:10px;flex:1;padding:4px;border-radius:14px;cursor:pointer}
+.who b{display:block;font-weight:500;font-size:16px;line-height:1.2}
+.who small{color:var(--mut);font-size:13px}
+.list{flex:1;overflow-y:auto;padding:6px 12px 10px;display:flex;flex-direction:column;gap:4px;scrollbar-width:none;position:relative}
 .list::-webkit-scrollbar{display:none}
-.day{align-self:center;font-size:12px;color:var(--muted);margin:8px 0 4px;flex:none}
-.stick{position:absolute;left:50%;z-index:30;padding:4px 13px;border-radius:99px;font-size:12px;font-weight:700;color:var(--ink);background:rgba(30,23,52,.92);border:1px solid var(--edge);box-shadow:0 8px 22px rgba(0,0,0,.4);pointer-events:none;white-space:nowrap;
-opacity:0;transform:translateX(-50%) scale(1.25);transition:transform .4s cubic-bezier(.3,1.4,.5,1),opacity .2s}
-.stick.on{opacity:1;transform:translateX(-50%) scale(1)}
-.stick.mini{transform:translateX(-50%) scale(.84);opacity:.85}
-.b{max-width:76%;padding:9px 14px;border-radius:20px;font-size:15px;line-height:1.35;position:relative;flex:none;transition:transform .35s cubic-bezier(.3,1.5,.5,1),box-shadow .3s}
-.b.in{align-self:flex-start;background:rgba(36,28,60,.85);border-bottom-left-radius:6px}
-.b.out,.ghost{color:#fff;background:var(--grain),linear-gradient(135deg,#6b3cf0,#9c5cf5 55%,#c85af5);background-blend-mode:soft-light,normal}
-.b.out{align-self:flex-end;border-bottom-right-radius:6px}
-.b.lift{transform:scale(1.04) translateY(-4px);box-shadow:0 18px 40px rgba(0,0,0,.5);z-index:48}
-.b .rx{position:absolute;bottom:-12px;right:8px;background:#241c3c;border:2px solid #120c24;border-radius:99px;padding:0 6px;font-size:13px;line-height:20px}
-.b.in .rx{right:auto;left:8px}
-.typing{display:flex;gap:4px;align-items:center;height:20px}
-.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:td 1s infinite}
+.day{align-self:center;font-size:12px;color:var(--mut);padding:4px 12px;border-radius:999px;background:var(--surface);margin:10px 0 6px}
+.stick{position:absolute;top:84px;left:50%;transform:translate(-50%,-12px);opacity:0;z-index:5;font-size:12px;color:var(--ink);padding:5px 12px;border-radius:999px;background:var(--elev);border:1px solid var(--border);transition:opacity var(--small),transform var(--small);pointer-events:none}
+.stick.on{opacity:1;transform:translate(-50%,0)}
+.b{max-width:78%;padding:10px 16px;border-radius:20px;font-size:16px;line-height:1.35;word-wrap:break-word}
+.b.in{align-self:flex-start;background:var(--theirs);color:var(--ink);border-bottom-left-radius:4px}
+.b.out{align-self:flex-end;background:var(--mine);color:#141414;border-bottom-right-radius:4px}
+.b time{display:block;font-size:11px;opacity:.6;margin-top:2px;text-align:right}
+.b.ph{padding:4px;width:200px}
+.b.ph .img{height:150px;border-radius:16px;background:linear-gradient(160deg,#3b2a63,#7d5fc0 60%,#e0c4f5);position:relative;overflow:hidden;display:grid;place-items:center}
+.prog{width:46px;height:46px;border-radius:50%;background:rgba(10,6,20,.55);display:grid;place-items:center;position:relative}
+.prog svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.prog circle{fill:none;stroke:var(--onSig);stroke-width:3;stroke-linecap:round}
+.typing{align-self:flex-start;background:var(--theirs);border-radius:20px;border-bottom-left-radius:4px;padding:12px 16px;display:flex;gap:5px;transition:width .26s,height .26s}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--mut);animation:tp 1.2s infinite}
 .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
-@keyframes td{30%{transform:translateY(-4px);background:var(--pale)}}
-.reacts{position:absolute;display:flex;gap:2px;padding:5px;border-radius:99px;background:rgba(36,28,60,.96);border:1px solid var(--edge);box-shadow:0 16px 36px rgba(0,0,0,.45);z-index:49;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
-.reacts.drag{transition:none}
-.reacts button{width:40px;height:40px;border:0;border-radius:50%;background:none;font-size:22px;cursor:pointer;opacity:0;transform:translateY(10px) scale(.4);transition:background .12s}
-.reacts button.press{background:var(--press)}
-.reacts.on button{animation:pop .35s cubic-bezier(.3,1.7,.5,1) forwards}
-@keyframes pop{to{opacity:1;transform:none}}
-.photo{align-self:flex-end;width:200px;height:250px;border-radius:22px 22px 6px 22px;position:relative;overflow:hidden;background:#141020;flex:none}
-.photo canvas{position:absolute;inset:0;width:100%;height:100%}
-.photo .pic{position:absolute;inset:0;background:linear-gradient(170deg,#ffc79a 0,#ff7fb0 32%,#7a45ff 68%,#1d0f45);opacity:0;transition:opacity .7s}
-.photo.done .pic{opacity:1}
-.photo .pct{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:15px;text-shadow:0 1px 10px rgba(0,0,0,.5);transition:opacity .3s}
-.photo.done .pct{opacity:0}
-.bar{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 12px 18px;position:relative;z-index:20;transition:transform .55s cubic-bezier(.3,1.35,.45,1),opacity .3s}
-.bar.away{transform:translateY(90px);opacity:0;transition:transform .25s ease-in,opacity .2s}
-/* Barre qui grandit ; le + se replie en flèche */
-#plusBtn{transition:width .4s cubic-bezier(.3,1.3,.4,1),height .4s cubic-bezier(.3,1.3,.4,1),margin .4s cubic-bezier(.3,1.3,.4,1),opacity .2s}
-#plusBtn svg{grid-area:1/1;transition:transform .4s cubic-bezier(.3,1.4,.5,1),opacity .2s}
-#plusBtn .chev{opacity:0;transform:rotate(-90deg) scale(.4);width:18px;height:18px}
-.bar.long #plusBtn{width:32px;height:32px;margin-bottom:7px}
-.bar.long #plusBtn .a-plus{opacity:0;transform:rotate(90deg) scale(.4)}
-.bar.long #plusBtn .chev{opacity:1;transform:none}
-.field{flex:1;height:46px;border-radius:24px;background:var(--surf);border:1px solid var(--edge);display:flex;box-shadow:inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden;transition:height .32s cubic-bezier(.3,1.25,.45,1)}
-.fin{flex:1;height:100%;padding:11px 16px;font-size:16px;line-height:22px;color:var(--ink);outline:none;overflow-y:auto;scrollbar-width:none;user-select:text;-webkit-user-select:text;white-space:pre-wrap;overflow-wrap:anywhere}
-.fin:empty::before{content:attr(data-ph);color:var(--muted)}
-.send{width:46px;height:46px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:#140b26;background:var(--pale);position:relative;flex:none;padding:0;box-shadow:inset 0 1px 0 #fff,0 8px 24px rgba(90,40,200,.45)}
-.send svg.ring{position:absolute;inset:-5px;width:56px;height:56px;transform:rotate(-90deg);pointer-events:none}
-.send svg.ring circle{fill:none;stroke:var(--pale);stroke-width:3;stroke-dasharray:163;stroke-dashoffset:163;stroke-linecap:round}
-.ghost{position:absolute;z-index:40;pointer-events:none;font-size:15px;line-height:1.35;display:flex;align-items:center;overflow:hidden;white-space:pre-wrap}
-/* Le bouton devient le menu ; on peut l'étirer en le tirant */
-.morph{position:absolute;z-index:45;overflow:hidden;background:var(--menu);border:1px solid var(--edge);box-shadow:0 24px 60px rgba(0,0,0,.55);touch-action:none;
-transition:left .5s cubic-bezier(.3,1.25,.4,1),top .5s cubic-bezier(.3,1.25,.4,1),width .5s cubic-bezier(.3,1.25,.4,1),height .5s cubic-bezier(.3,1.25,.4,1),border-radius .45s ease,transform .55s cubic-bezier(.3,1.7,.5,1)}
-.morph.closing{transition-timing-function:cubic-bezier(.5,0,.2,1);transition-duration:.32s}
-.morph.drag{transition-property:left,top,width,height,border-radius}
-.morph .it{display:flex;align-items:center;gap:12px;height:48px;padding:0 16px;font-size:15px;font-weight:600;cursor:pointer;opacity:0;transform:translateY(-6px);white-space:nowrap;transition:background .12s}
-.morph .it.press{background:var(--press)}
-.morph.on .it{animation:itin .3s ease forwards}
-.morph .it.red{color:#ff8a9a}
-.morph .sep{height:1px;background:var(--edge);margin:4px 12px}
-.morph .it small{margin-left:auto;color:var(--muted);font-weight:500;font-size:14px}
-@keyframes itin{to{opacity:1;transform:none}}
-.morph .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px}
-.morph .tile{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;opacity:0;transform:translateY(8px) scale(.9);border-radius:18px;padding:4px 0;transition:background .12s}
-.morph .tile.press{background:var(--press)}
-.morph.on .tile{animation:itin .34s cubic-bezier(.3,1.5,.5,1) forwards}
-.morph .tile span{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;background:var(--glass);border:1px solid var(--edge)}
-.morph .tile.prime span{background:var(--pale);color:#140b26}
-.scrim{position:absolute;inset:0;z-index:44;display:none}
-.scrim.on{display:block}
-.toast{position:absolute;left:50%;bottom:96px;z-index:58;transform:translateX(-50%);padding:9px 16px;border-radius:99px;background:var(--menu);border:1px solid var(--edge);font-size:14px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.5);white-space:nowrap}
-/* Appel + vidéo : une goutte du même verre que Retour et ⋮ */
-.goo{position:relative;width:42px;height:42px;flex:none;color:var(--ink);cursor:pointer;border-radius:50%}
-.goo .blobs{position:absolute;inset:-22px -22px -22px -92px;filter:url(#gooF);pointer-events:none}
-.goo .blob{position:absolute;left:91px;top:21px;width:44px;height:44px;border-radius:50%;background:#fff;transition:transform .55s cubic-bezier(.3,1.35,.4,1)}
-.goo .ico{position:absolute;inset:0;display:grid;place-items:center;transition:transform .55s cubic-bezier(.3,1.35,.4,1),opacity .25s;border-radius:50%}
-.goo .ico.v{opacity:0;transform:scale(.6)}
-.top.split .goo .b1,.top.split .goo .ico.p{transform:translateX(-50px)}
-.top.split .goo .ico.v{opacity:1;transform:none}
-/* Profil qui sort de l'avatar */
-.sheet{position:absolute;z-index:55;overflow:hidden;background:var(--menu);border:1px solid var(--edge);box-shadow:0 -10px 60px rgba(0,0,0,.6);transition:left .5s cubic-bezier(.3,1.1,.35,1),top .5s cubic-bezier(.3,1.1,.35,1),width .5s cubic-bezier(.3,1.1,.35,1),height .5s cubic-bezier(.3,1.1,.35,1),border-radius .45s ease,transform .45s cubic-bezier(.3,1.3,.4,1)}
-.sheet.closing{transition-timing-function:cubic-bezier(.5,0,.2,1);transition-duration:.34s}
-.sheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:10px auto 0}
-.sheet .bigav{position:absolute;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ffc2a0,#c85af5 55%,#4a22a8);transition:all .5s cubic-bezier(.3,1.1,.35,1)}
-.sheet .pc{opacity:0;transition:opacity .25s;padding:150px 18px 18px;display:flex;flex-direction:column;gap:14px;text-align:center}
-.sheet.on .pc{opacity:1;transition-delay:.18s}
-.sheet .pc b{font-size:22px}
-.sheet .acts{display:flex;gap:10px;justify-content:center}
-.sheet .acts div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
-.sheet .rows{background:var(--glass);border:1px solid var(--edge);border-radius:20px;text-align:left}
-.sheet .rows div{display:flex;align-items:center;gap:12px;padding:13px 14px;font-size:15px;font-weight:600}
-.sheet .rows div+div{border-top:1px solid var(--edge)}
-.sheet .rows small{margin-left:auto;color:var(--muted);font-weight:500}
-.sheet .rows .ok{color:#8fe3b0}
-/* Icônes animées */
-.play .a-phone g{animation:ring .4s}.play .a-video g{animation:nx .3s}.play .a-search g{animation:sweep .35s}.play .a-user g{animation:nod .3s}.play .a-timer g{animation:spin .35s}
-.play .a-bell g{animation:ring .4s}.play .a-images g{animation:sl .3s}.play .a-trash g{animation:lid .3s}.play .a-camera g{animation:sh .3s}.play .a-file g{animation:wr .35s}
-.play .a-pin g,.play .a-map g,.play .a-home g,.play .a-pinmsg g{animation:hop .3s}.play .a-eye g{animation:bl .3s}.play .a-sticker g,.play .a-msg g{animation:sm .3s}.play .a-clock g{animation:spin .4s}.play .a-back g,.play .a-reply g{animation:nl .3s}
-.play .a-send g{animation:fly .35s}.play .a-plus g{animation:spin .3s}.play .a-dots g,.play .a-lock g{animation:nod .25s}.play .a-chat g{animation:sm .3s}.play .a-copy g{animation:sl .3s}
-.a-phone g,.a-bell g{transform-origin:12px 4px}.a-timer g{transform-origin:12px 14px}.a-clock g,.a-plus g,.a-eye g{transform-origin:12px 12px}.a-camera g{transform-origin:12px 13px}.a-sticker g,.a-chat g,.a-msg g{transform-origin:12px 15px}.a-trash g{transform-origin:4px 6px}
-@keyframes ring{20%{transform:rotate(-14deg)}45%{transform:rotate(12deg)}70%{transform:rotate(-7deg)}}
-@keyframes nx{50%{transform:translateX(2px)}}@keyframes nl{50%{transform:translateX(-2.5px)}}
-@keyframes sweep{30%{transform:translateX(-2px) rotate(8deg)}70%{transform:translateX(2px) rotate(-8deg)}}
-@keyframes nod{50%{transform:translateY(-2px)}}@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes sl{50%{transform:translate(1.5px,-1.5px)}}@keyframes lid{50%{transform:rotate(-18deg)}}
-@keyframes sh{50%{transform:scale(.45)}}@keyframes wr{from{opacity:0;transform:translateX(-3px)}}
-@keyframes hop{50%{transform:translateY(-3px)}}@keyframes bl{50%{transform:scaleY(.15)}}@keyframes sm{50%{transform:scale(1.2) translateY(-1px)}}
-@keyframes fly{45%{transform:translate(8px,-8px);opacity:0}46%{transform:translate(-8px,8px);opacity:0}}
-.home{padding:0 16px;display:flex;flex-direction:column;gap:14px;flex:1;overflow:hidden}
-.hhead{display:flex;justify-content:space-between;align-items:center;padding:6px 2px}
-.hhead b{font-size:26px;font-weight:800}
-.card{position:relative;border-radius:26px;overflow:hidden;flex:none}
-.card canvas{position:absolute;inset:0;width:100%;height:100%}
-.card .ct{position:relative;padding:18px;display:flex;flex-direction:column;height:100%;justify-content:flex-end}
-.card .ct b{font-size:20px}.card .ct small{color:rgba(255,255,255,.8)}
-.call{height:150px;background:#0e0b18}
-.call .ct{justify-content:center;align-items:center;text-align:center;gap:2px}
-.album{height:190px}
-.gps{display:flex;gap:4px;margin:0 -10px}
-.gp{flex:1;height:84px;position:relative;border:0;background:none;padding:0;cursor:pointer;color:#fff;font:700 15px Manrope,system-ui}
-.gp canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.gp > span:not(.fxg):not(.fxe){position:relative;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.25)}
-.tabs{flex:none;margin:8px 16px 18px;height:64px;border-radius:32px;background:rgba(20,15,34,.82);border:1px solid var(--edge);display:flex;position:relative;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-.tabs .sel{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/4);border-radius:26px;background:rgba(217,204,247,.14);border:1px solid rgba(217,204,247,.22);transition:left .45s cubic-bezier(.3,1.35,.45,1),transform .3s cubic-bezier(.3,1.6,.5,1),background .2s}
-.tabs .sel.held{transform:scale(1.08,1.14);background:rgba(217,204,247,.24)}
-.tabs button{border-radius:26px;flex:1;border:0;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;position:relative;font:600 11px Manrope,system-ui}
+@keyframes tp{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+
+/* Composer */
+.bar{display:flex;align-items:flex-end;gap:8px;padding:8px 10px 16px;position:relative;z-index:6}
+.plus{width:44px;height:44px;flex:none;border-radius:50%;background:var(--surface);display:grid;place-items:center;transition:transform var(--small)}
+.plus .ico{transition:transform .22s}
+.plus.chev .ico{transform:rotate(-90deg) scale(.9)}
+.field{flex:1;background:var(--card);border-radius:22px;min-height:44px;display:flex;align-items:flex-end;padding:0 6px 0 14px;transition:border-radius var(--small)}
+.fin{flex:1;outline:none;padding:11px 0;max-height:120px;overflow-y:auto;font-size:16px;line-height:22px}
+.fin:empty::before{content:attr(data-ph);color:var(--mut)}
+.smile{width:34px;height:44px;display:grid;place-items:center;color:var(--mut)}
+.send{width:44px;height:44px;flex:none;border-radius:50%;background:var(--sig);color:var(--onSig);display:grid;place-items:center;position:relative;transition:transform var(--press)}
+.send:active{transform:scale(.94)}
+.send .ring{position:absolute;inset:-4px;width:52px;height:52px;transform:rotate(-90deg);pointer-events:none}
+.send .ring circle{fill:none;stroke:var(--lilac);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:157;stroke-dashoffset:157}
+.ghost{position:absolute;z-index:7;background:var(--mine);color:#141414;border-radius:20px;border-bottom-right-radius:4px;padding:10px 16px;font-size:16px;line-height:1.35;pointer-events:none;transition:all .34s cubic-bezier(.2,.8,.2,1)}
+
+/* Menus qui sortent du bouton */
+.scrim{position:absolute;inset:0;z-index:8;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity var(--small)}
+.scrim.on{opacity:1;pointer-events:auto}
+.menu{position:absolute;z-index:9;background:var(--elev);border-radius:22px;box-shadow:0 18px 48px rgba(0,0,0,.55);padding:6px;min-width:210px;transform-origin:top right;transform:scale(.2);opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.2,.9,.25,1.12),opacity .16s}
+.menu.on{transform:scale(1);opacity:1;pointer-events:auto}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 14px;border-radius:14px;text-align:left;font-size:15px}
+.menu button:hover,.menu button:active{background:var(--elevA)}
+.menu .ico{width:20px;height:20px}
+.menu .red{color:#FF7A7A}
+.calls{position:absolute;z-index:9;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.calls button{width:48px;height:48px;border-radius:50%;background:var(--elev);box-shadow:0 10px 26px rgba(0,0,0,.5);display:grid;place-items:center;transform:translateY(-30px) scale(.4);opacity:0;transition:transform .28s cubic-bezier(.2,.9,.25,1.15),opacity .16s}
+.calls.on{pointer-events:auto}
+.calls.on button{transform:none;opacity:1}
+.calls.on button:nth-child(2){transition-delay:.05s}
+.calls span{position:absolute;right:58px;white-space:nowrap;font-size:13px;background:var(--elev);padding:4px 10px;border-radius:999px;opacity:0;transition:opacity .2s .15s}
+.calls.on span{opacity:1}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;z-index:9;background:var(--elev);border-radius:28px;padding:10px 16px 18px;transform:translateY(110%);transition:transform .3s cubic-bezier(.2,.9,.25,1.05)}
+.sheet.on{transform:none}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--elevA);margin:0 auto 12px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;text-align:center;font-size:12px;color:var(--mut)}
+.tiles div{display:grid;justify-items:center;gap:6px}
+.tiles i{width:54px;height:54px;border-radius:18px;background:var(--surface);display:grid;place-items:center;color:var(--ink)}
+.tiles .pri i{background:var(--sig);color:var(--onSig)}
+.prof{position:absolute;inset:0;z-index:9;background:var(--elev);clip-path:circle(0 at 70px 52px);transition:clip-path .42s cubic-bezier(.3,.8,.2,1);padding:56px 20px 20px;text-align:center}
+.prof.on{clip-path:circle(150% at 70px 52px)}
+.prof .big{width:104px;height:104px;margin:10px auto 12px;font-size:40px}
+.prof .acts{display:flex;justify-content:center;gap:12px;margin:18px 0}
+.prof .acts div{display:grid;justify-items:center;gap:6px;font-size:12px;color:var(--mut)}
+.prof .acts i{width:56px;height:56px;border-radius:50%;background:var(--card);border:1px solid var(--hair);display:grid;place-items:center;color:var(--ink)}
+.prof .close{position:absolute;top:14px;left:10px}
+.row{display:flex;align-items:center;gap:12px;min-height:58px;padding:0 16px;text-align:left;border-top:1px solid var(--hair);width:100%}
+.row:first-child{border-top:0}
+.row small{margin-left:auto;color:var(--mut);font-size:14px}
+.lst{background:var(--card);border-radius:22px;overflow:hidden}
+
+/* À essayer */
+.try{display:grid;gap:10px;margin:18px 0 0;padding:0}
+.try li{list-style:none;display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start;padding:14px 16px;background:var(--surface);border-radius:18px}
+.try li i{width:40px;height:40px;border-radius:50%;background:var(--sig);color:var(--onSig);display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:500}
+.try b{font-weight:500}
+.try span{display:block;color:var(--mut);font-size:15px}
+.try ul{padding:0;margin:0}
+.demo{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
+
+/* Boutons de l'app */
+.gb{position:relative;height:52px;border-radius:26px;padding:0 26px;display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:500;font-size:16px;overflow:hidden;transition:transform var(--press);isolation:isolate}
+.gb:active{transform:scale(.97)}
+.gb.grain{background:var(--grain);color:var(--onGrain);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 8px 20px rgba(40,10,90,.45)}
+.gb.grain::before{content:"";position:absolute;inset:0;background:var(--noise);mix-blend-mode:overlay;opacity:.45;z-index:-1}
+.gb.smoke{background:var(--smoke);color:var(--ink);border:1px solid var(--smokeE)}
+.gb.smoke::before{content:"";position:absolute;inset:0;background:var(--noise);mix-blend-mode:overlay;opacity:.25;z-index:-1}
+.circ{width:48px;height:48px;padding:0;border-radius:50%}
+
+/* Sous le doigt : lueur, balayage, fond qui s'éveille */
+.fx{position:relative;overflow:hidden;isolation:isolate}
+.fx .glow{position:absolute;width:140px;height:140px;left:var(--x,50%);top:var(--y,50%);transform:translate(-50%,-50%) scale(.3);border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.55),transparent);opacity:0;transition:opacity .2s,transform .3s;pointer-events:none;z-index:1;mix-blend-mode:soft-light}
+.fx.dn .glow{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.fx .sweep{position:absolute;inset:-2px;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-110%);pointer-events:none;z-index:1}
+.fx.sw .sweep{transition:transform .55s ease-out;transform:translateX(110%)}
+.wake{position:relative;border-radius:22px;overflow:hidden;background:var(--card);border:1px solid var(--hair);padding:16px;display:flex;align-items:center;gap:12px;cursor:pointer;text-align:left;width:100%}
+.wake .bd{opacity:.35;transition:opacity .35s,transform .5s;transform:scale(1.05)}
+.wake.dn .bd{opacity:.85;transform:scale(1)}
+.wake>*:not(.bd){position:relative}
+.fxgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+@media(max-width:760px){.fxgrid{grid-template-columns:minmax(0,1fr)}}
+.fxc{background:var(--surface);border-radius:22px;padding:22px;display:grid;gap:14px;align-content:start}
+.fxc .stage{height:120px;border-radius:18px;display:grid;place-items:center;background:var(--bg);position:relative;overflow:hidden}
+.gone{background:#120f17;border:1px dashed #3a3442;border-radius:22px;padding:18px 20px;margin-top:22px}
+.gone ul{margin:6px 0 0;padding-left:18px;color:var(--mut)}
+.gone li{margin:4px 0}
+.gone b{color:var(--ink);font-weight:500}
+
+/* Accueil (Nous) */
+.hhead{display:flex;align-items:center;gap:12px;padding:10px 18px 6px;position:relative}
+.hhead .av{width:56px;height:56px;font-size:22px;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #7ee0a0}
+.hhead b{font-size:22px;font-weight:500;display:block;line-height:1.1}
+.hhead small{color:var(--mut);font-size:14px}
+.hhead .ib{margin-left:auto}
+.hbody{position:relative;flex:1;overflow-y:auto;padding:8px 16px 96px;display:grid;gap:16px;align-content:start;scrollbar-width:none}
+.hbody::-webkit-scrollbar{display:none}
+.mcard{border-radius:32px;background:var(--card);padding:14px 14px 14px 20px;display:flex;align-items:center;gap:12px}
+.mcard p{margin:0;font-size:15px}
+.mcard small{color:var(--mut);font-size:13px}
+.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;font-size:12px;color:var(--ink);gap:6px}
+.qa button{display:grid;justify-items:center;gap:6px}
+.qa i{width:56px;height:56px;border-radius:50%;background:var(--card);display:grid;place-items:center;position:relative;overflow:hidden}
+.ttl{font-size:13px;color:var(--mut);margin:0 4px -8px}
+.tabs{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:999px;background:rgba(20,16,28,.94);border:1px solid rgba(255,255,255,.08);box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:4}
+.tabs button{width:64px;height:44px;border-radius:999px;display:grid;place-items:center;position:relative;z-index:1;color:var(--mut);transition:color var(--small)}
 .tabs button.on{color:var(--ink)}
-.cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px;margin-top:22px}
-.cat > div{border-radius:22px;padding:18px;border:1px solid var(--edge);background:rgba(255,255,255,.03)}
-.cat .in{background:linear-gradient(160deg,rgba(122,69,255,.2),rgba(122,69,255,.03));border-color:rgba(185,163,227,.3)}
-.cat p{font-size:15px;margin:0}
-.st{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;margin-bottom:8px;background:rgba(255,255,255,.08);color:var(--muted)}
-.cat .in .st{background:rgba(217,204,247,.16);color:var(--pale)}
-.refs{columns:2 300px;gap:28px;padding-left:18px;margin-top:14px}
-.refs li{break-inside:avoid;margin-bottom:10px}
-footer{padding:24px max(5vw,16px) 40px;color:var(--muted);font-size:14px}
-/* Sous le doigt : lumière, contour qui fait le tour, halo */
-@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
-.fxg{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
-.fxg::before{content:"";position:absolute;left:var(--x,50%);top:var(--y,50%);width:var(--gs,130px);height:var(--gs,130px);margin:calc(var(--gs,130px) / -2) 0 0 calc(var(--gs,130px) / -2);border-radius:50%;
-background:radial-gradient(circle,rgba(255,255,255,.9),rgba(240,232,255,.42) 30%,transparent 68%);opacity:0;transform:scale(.3);mix-blend-mode:plus-lighter;transition:opacity .45s ease,transform .7s cubic-bezier(.2,.9,.3,1)}
-.down > .fxg::before{opacity:1;transform:scale(1);transition:opacity .15s,transform .45s cubic-bezier(.3,1.3,.5,1)}
-.lift-off > .fxg::before{transform:scale(1.7)}
-.fxe{position:absolute;inset:var(--ei,-1px);border-radius:var(--er,inherit);padding:1.6px;pointer-events:none;opacity:0;
-background:conic-gradient(from var(--a),transparent 0deg 230deg,rgba(185,163,227,.5) 290deg,#d9ccf7 330deg,#fff 350deg,transparent 360deg);
--webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.sweep > .fxe{animation:sweepA .8s cubic-bezier(.45,0,.2,1)}
-@keyframes sweepA{0%{--a:0deg;opacity:0}12%{opacity:1}80%{opacity:1}100%{--a:360deg;opacity:0}}
-.halo{transition:box-shadow .45s cubic-bezier(.3,1.2,.5,1)}
-.send.halo.down{box-shadow:inset 0 1px 0 #fff,0 0 0 6px rgba(217,204,247,.16),0 10px 44px rgba(150,100,255,.85)}
-.gbx.halo.down{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 6px rgba(217,204,247,.14),0 14px 50px rgba(150,100,255,.8)}
-.gbx.smoke.halo.down{box-shadow:0 0 0 6px rgba(217,204,247,.1),0 14px 44px rgba(150,100,255,.55)}
-.fxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px;margin-top:22px}
-.fxt{border-radius:24px;padding:22px 16px 18px;border:1px solid var(--edge);display:flex;flex-direction:column;gap:14px;align-items:stretch;
-background:radial-gradient(120% 80% at 80% 120%,#3a1890 0,transparent 60%),linear-gradient(#0d0a22,#07050f);user-select:none;-webkit-user-select:none;touch-action:none}
-.fxt > *{flex:none}
-.fxt p{font-size:14px;margin:0;color:var(--muted)}.fxt h3{font-size:16px;margin:0}
-.fxt .app{font-size:12px;font-weight:700;color:var(--pale)}
-.gbx{height:52px;border-radius:26px;padding:0 22px;border:0;position:relative;overflow:hidden;font:600 15px Manrope,system-ui;cursor:pointer;color:#140b26;
-background:var(--grain),#d9ccf7;background-blend-mode:soft-light,normal;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 30px rgba(40,10,90,.45)}
-.gbx.smoke{color:var(--ink);background:rgba(10,6,20,.42);border:1px solid rgba(255,255,255,.14);box-shadow:none}
-.gbx > span:not(.fxg):not(.fxe){position:relative}
-.gbx:focus-visible{outline:2px solid var(--pale);outline-offset:3px}
-.gpx{height:84px;margin:0 -12px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;transition-duration:1ms!important}}
+.tabs .ind{position:absolute;top:6px;left:6px;width:64px;height:44px;border-radius:999px;background:var(--elevA);transition:transform .28s cubic-bezier(.2,.9,.25,1.1),width .2s,height .2s,top .2s;z-index:0}
+.tabs.held .ind{height:52px;top:2px}
+
+/* Carte d'usage */
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 11px 5px 5px;border-radius:999px;background:var(--surface);white-space:nowrap}
+.chip i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--sig);color:var(--onSig);font-size:12px;font-weight:500}
+.chip.on i{background:var(--lilac);color:var(--onGrain)}
+.filt{display:flex;gap:8px;overflow-x:auto;margin:16px 0 4px;padding-bottom:4px}
+.filt button{flex:none;min-height:40px;padding:0 14px;border-radius:999px;background:var(--surface);font-size:14px}
+.filt button[aria-pressed=true]{background:var(--lilac);color:var(--onGrain)}
+.screens{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px;margin-top:14px}
+.sc{background:var(--surface);border-radius:22px;padding:20px;display:grid;gap:10px;align-content:start}
+.sc header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sc header small{color:var(--mut);font-size:13px}
+.sc .has{color:var(--mut);font-size:15px;margin:0}
+.sc ul{margin:0;padding:0;display:grid;gap:8px}
+.sc li{list-style:none;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:15px;line-height:1.45}
+.sc li i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--sig);color:var(--onSig);display:grid;place-items:center;font-size:12px;font-weight:500}
+.sc li.hot i{background:var(--lilac);color:var(--onGrain)}
+.sc.dim{opacity:.35}
+.cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px;margin-top:18px}
+.cat div{background:var(--surface);border-radius:18px;padding:16px;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px}
+.cat i{font-style:normal;width:34px;height:34px;border-radius:50%;background:var(--sig);color:var(--onSig);display:grid;place-items:center;font-weight:500}
+.cat b{font-weight:500;display:block}
+.cat span{color:var(--mut);font-size:14px;display:block}
+.cat em{font-style:normal;font-size:12px;color:var(--lilac)}
+.counts{display:flex;gap:24px;flex-wrap:wrap;margin-top:18px}
+.counts div b{display:block;font-size:40px;font-weight:500;line-height:1;color:var(--lilac)}
+.counts div span{color:var(--mut);font-size:14px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px;margin-top:14px}
+.board div{font-size:14px;padding:10px 14px;border-radius:14px;background:var(--surface);color:var(--mut)}
+.board b{color:var(--ink);font-weight:500}
+footer{color:var(--mut);font-size:13px;padding:30px max(5vw,16px) 50px;border-top:1px solid var(--border)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <filter id="gooF" x="-20%" y="-40%" width="140%" height="180%">
-    <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/>
-    <feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" result="g"/>
-    <feMorphology in="g" operator="erode" radius="1" result="e"/>
-    <feComposite in="g" in2="e" operator="out" result="edge"/>
-    <feColorMatrix in="g" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .08 0" result="fill"/>
-    <feColorMatrix in="edge" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .1 0" result="ring"/>
-    <feMerge><feMergeNode in="fill"/><feMergeNode in="ring"/></feMerge>
-  </filter>
-</svg>
 
-<header class="band hero">
-  <canvas id="aurora" aria-hidden="true"></canvas>
-  <div class="wrap">
-    <h1>Des boutons qui se transforment, dans la vraie conversation</h1>
-    <p class="lead">Les dégradés, les boutons et l'envoi de photo d'avant, avec les nouveaux gestes : menus qu'on étire, goutte d'appel, profil qui sort de l'avatar, barre qui grandit, date qui colle.</p>
-  </div>
-</header>
+<nav class="nav" aria-label="Sections">
+  <a href="#conversation">Conversation</a><a href="#doigt">Sous le doigt</a><a href="#accueil">Accueil</a><a href="#catalogue">Ce qu'on a créé</a><a href="#ecrans">Écran par écran</a><a href="#deja">Déjà dans l'app</a>
+</nav>
 
-<section class="band">
+<section class="band" id="conversation">
   <div class="wrap duo">
     <div class="phone" id="chat">
-      <div class="status"><span>21:42</span><span>5G · 82 %</span></div>
-      <div class="top" id="top">
-        <button class="rb liq" aria-label="Retour" data-ico="back"></button>
-        <div class="who" id="who" tabindex="0" role="button" aria-label="Voir le profil"><div class="av" id="av"></div><div><b>Ma princesse 💜</b><small>en ligne</small></div></div>
-        <div class="goo" id="goo" tabindex="0" role="button" aria-label="Appeler">
-          <div class="blobs"><div class="blob b1"></div><div class="blob b2"></div></div>
-          <div class="ico v" data-act="video"></div>
-          <div class="ico p" data-act="voice"></div>
-        </div>
-        <button class="rb" id="dotsBtn" aria-label="Menu" data-ico="dots"></button>
+      <div class="status"><span>12:04</span><span>5G ▮▮▮</span></div>
+      <div class="top">
+        <button class="ib" aria-label="Retour"><svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="who" id="who" tabindex="0" role="button" aria-label="Voir le profil"><div class="av">É</div><div><b>Élise</b><small>en ligne</small></div></div>
+        <button class="ib" id="callBtn" aria-label="Appeler"><svg class="ico" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></button>
+        <button class="ib" id="dotsBtn" aria-label="Menu"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
       </div>
-      <div class="list" id="list">
-        <div class="day">Hier</div>
-        <div class="b out">Tu finis à quelle heure demain ?</div>
-        <div class="b in">17 h normalement, pourquoi ?</div>
-        <div class="b out">Surprise 😏</div>
-        <div class="b in">Tu as vu la bande-annonce ?</div>
-        <div class="b out">Oui !! On y va demain ?</div>
-        <div class="b in">Carrément, la séance de 20 h 30</div>
-        <div class="b out">Je prends les places 🎟️</div>
-        <div class="b in">Bonne nuit mon cœur 🌙</div>
-        <div class="b out">Bonne nuit 💜</div>
-        <div class="day">Aujourd'hui</div>
-        <div class="b in">Tu rentres à quelle heure ce soir ?</div>
-        <div class="b out">Vers 20 h, je passe prendre à manger 🍜</div>
-        <div class="b in">Parfait, je lance le film en attendant</div>
-        <div class="b in">Maintiens ce message 👆</div>
-      </div>
-      <div class="stick" id="stick"></div>
+      <div class="stick" id="stick">Hier</div>
+      <div class="list" id="list"></div>
       <div class="bar" id="bar">
-        <button class="rb" id="plusBtn" aria-label="Joindre" data-ico="plus"></button>
-        <div class="field" id="field"><div class="fin" id="fin" contenteditable="true" role="textbox" aria-label="Message" data-ph="Message">Le film commence 😤</div></div>
-        <button class="send" id="sendBtn" aria-label="Envoyer, maintenir pour programmer"><svg class="ring" viewBox="0 0 56 56"><circle cx="28" cy="28" r="26"/></svg></button>
+        <button class="plus" id="plusBtn" aria-label="Joindre"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <div class="field" id="field"><div class="fin" id="fin" contenteditable="true" role="textbox" aria-label="Message" data-ph="Message"></div><span class="smile"><svg class="ico" style="width:20px;height:20px" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></span></div>
+        <button class="send" id="sendBtn" aria-label="Envoyer, maintenir pour programmer"><svg class="ring" viewBox="0 0 52 52"><circle cx="26" cy="26" r="25"/></svg><svg class="ico" style="width:20px;height:20px" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
       </div>
       <div class="scrim" id="scrim"></div>
+      <div class="menu" id="dotsMenu" role="menu"></div>
+      <div class="menu" id="sendMenu" role="menu" style="transform-origin:bottom right"></div>
+      <div class="calls" id="calls"><button aria-label="Appel vocal"><span>Vocal</span><svg class="ico" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></button><button aria-label="Appel vidéo"><span>Vidéo</span><svg class="ico" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button></div>
+      <div class="sheet" id="attach"><div class="grab"></div><div class="tiles" id="tiles"></div></div>
+      <div class="prof" id="prof">
+        <button class="ib close" id="profClose" aria-label="Fermer"><svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="av big">É</div><h3 style="font-size:24px">Élise</h3><div class="mut" style="font-size:14px">en ligne · humeur : sereine</div>
+        <div class="acts" id="profActs"></div>
+        <div class="lst" style="text-align:left" id="profRows"></div>
+      </div>
     </div>
-    <div class="col">
-      <h2>À essayer dans la conversation</h2>
+    <div>
+      <h1>La conversation, dans le style de l'app</h1>
+      <p class="mut">Les lettres sont celles du catalogue plus bas. Mêmes couleurs, mêmes boutons et mêmes bulles que dans Nébula : icônes simples dans l'en-tête, « + » sur fond de surface, champ arrondi, Envoyer en violet signature. Le liquid glass, la goutte d'appel et le halo qui respire sont retirés. Seuls les gestes restent.</p>
       <ul class="try">
-        <li><b>⋮ et +</b> : le bouton rond grandit et devient le menu. Un appui suffit. Tire le menu depuis n'importe où : il s'étire vers ton doigt et revient en rebondissant. Pas de survol : on touche une option pour la choisir.</li>
-        <li><b>Appel</b> : la goutte, du même verre que Retour et ⋮, se sépare en deux, vocal et vidéo.</li>
-        <li><b>Avatar ou nom</b> : le profil sort de l'avatar. Tire-le vers le bas, il y retourne.</li>
-        <li><b>Envoyer</b> : la barre devient la bulle en dégradé, monte dans la conversation, puis la barre revient. Les trois points deviennent sa réponse.</li>
-        <li><b>Long message</b> : la barre grandit en douceur, le + se replie en petite flèche. Touche la flèche pour le retrouver.</li>
-        <li><b>Fais défiler vers le haut</b> : la date colle en haut et se réduit en pastille.</li>
-        <li><b>Maintenir Envoyer</b> : l'anneau se remplit et le bouton devient « Programmer ».</li>
-        <li><b>+ puis Galerie</b> : la photo s'envoie avec la lueur liquide au vrai pourcentage.</li>
-        <li><b>Maintenir un message</b> : il se soulève, réactions et actions sortent ; tire-les, elles s'étirent aussi.</li>
+        <li><i>M</i><div><b>Touche ⋮</b><span>Le menu sort du bouton, sur le fond élevé de l'app. Tire-le vers le bas : il s'étire puis revient.</span></div></li>
+        <li><i>D</i><div><b>Touche le téléphone</b><span>Vocal et Vidéo sortent chacun dans leur propre rond, sans liaison entre eux.</span></div></li>
+        <li><i>P</i><div><b>Touche la photo ou le nom</b><span>La fiche du profil s'ouvre depuis l'avatar.</span></div></li>
+        <li><i>B</i><div><b>Écris un long message</b><span>Le champ grandit ligne par ligne et le « + » se replie en chevron. Touche le chevron pour revenir au « + ».</span></div></li>
+        <li><i>A</i><div><b>Maintiens Envoyer</b><span>Un fin anneau lilas se remplit, puis « Programmer » sort du bouton. Un simple appui envoie : le texte quitte la barre et devient la bulle.</span></div></li>
+        <li><i>S</i><div><b>Fais défiler vers le haut</b><span>La date du jour affiché reste collée en pastille sous l'en-tête.</span></div></li>
       </ul>
-      <button class="demo" id="typeDemo">Taper un long message</button>
-      <p class="muted" style="font-size:14px">Prénoms, messages et photos : exemples.</p>
+      <div class="demo"><button class="gb smoke" id="typeDemo">Taper un long message</button><button class="gb smoke" id="replyDemo">Recevoir une réponse</button><button class="gb smoke" id="photoDemo">Envoyer une photo</button></div>
     </div>
   </div>
 </section>
 
-<section class="band" style="padding-top:0">
+<section class="band" id="doigt" style="padding-top:0">
   <div class="wrap">
     <h2>Ce que fait le bouton sous le doigt</h2>
-    <p class="muted">Appuie, maintiens, glisse un peu. Cinq réactions, toutes faisables dans l'app sans moteur de dessin en plus (pas de poids ajouté à l'APK). Dans les téléphones, elles sont combinées.</p>
+    <p class="mut">Trois réponses discrètes à l'appui, posées sur les vrais boutons de l'app (Grain, Fumé, carte). Rien ne bouge au repos : l'effet n'existe que pendant que le doigt est posé.</p>
     <div class="fxgrid">
-      <div class="fxt"><h3>1. Lumière sous le doigt</h3><button class="gbx" data-fx="glow"><span>Lui écrire</span></button><p>Une lueur naît où tu appuies, suit ton doigt, et s'évanouit en grandissant quand tu lâches.</p><span class="app">Boutons Grain, Fumé, ronds</span></div>
-      <div class="fxt"><h3>2. Contour qui fait le tour</h3><button class="gbx smoke" data-fx="sweep"><span>Lui faire signe</span></button><p>Un filet de lumière lilas fait une fois le tour du bord, comme un éclat sur du verre.</p><span class="app">Boutons ronds, cartes, Fumé</span></div>
-      <div class="fxt"><h3>3. Halo qui respire</h3><button class="gbx" data-fx="halo"><span>Envoyer</span></button><p>Le halo violet autour du bouton gonfle pendant l'appui et se rétracte en douceur.</p><span class="app">Envoyer, action principale</span></div>
-      <div class="fxt"><h3>4. Le dégradé s'éveille</h3><button class="gp gpx" data-k="0" data-fx="wake"><canvas aria-hidden="true"></canvas><span>Notre album</span></button><p>Sous le doigt, le dégradé coule plus vite et s'éclaire, puis se calme.</p><span class="app">Cartes et boutons en dégradé</span></div>
-      <div class="fxt"><h3>5. Onde dans le dégradé</h3><button class="gp gpx" data-k="2" data-fx="ripple"><canvas aria-hidden="true"></canvas><span>Appel en cours</span></button><p>Une onde de lumière part du doigt et traverse le dégradé.</p><span class="app">Carte d'appel, album, fonds</span></div>
+      <div class="fxc"><h3>Lueur</h3><div class="stage"><button class="gb grain fx" data-fx="glow"><span class="glow"></span>Envoyer</button></div><span class="mut">Une tache de lumière douce suit le doigt sur le bouton Grain. Pour les actions principales.</span></div>
+      <div class="fxc"><h3>Balayage</h3><div class="stage"><button class="gb smoke fx" data-fx="sweep"><span class="sweep"></span>Accepter</button></div><span class="mut">Un reflet traverse le bouton une seule fois au lâcher, pour confirmer. Pour Accepter, Mettre à jour, Enregistrer.</span></div>
+      <div class="fxc"><h3>Fond qui s'éveille</h3><div class="stage" style="padding:14px"><button class="wake fx" data-fx="wake"><span class="bd" data-bg="horizon"></span><span class="av" style="width:40px;height:40px">É</span><span><b style="font-weight:500;display:block">Élise</b><small class="mut">Le film commence</small></span></button></div><span class="mut">Le fond à grain de la carte se rallume sous le doigt, puis s'éteint. Pour les cartes et les lignes.</span></div>
     </div>
+    <div class="gone"><b>Retiré de la planche</b><ul><li>Halo qui respire autour d'Envoyer (et de tout autre bouton).</li><li>Boutons ronds en verre (liquid glass) et flou de fond.</li><li>Goutte qui relie Appel et Vidéo.</li><li>Dégradés peints en direct et shader liquide de l'envoi photo, remplacés par les fonds à grain déjà calculés de l'app et un anneau de progression.</li><li>Onde au toucher, déjà écartée.</li></ul></div>
   </div>
 </section>
 
-<section class="band" style="padding-top:0">
+<section class="band" id="accueil" style="padding-top:0">
   <div class="wrap duo">
-    <div class="col">
-      <h2>L'accueil, en dégradés vivants</h2>
+    <div class="phone" id="homeP">
+      <div class="bd" data-bg="horizon"></div>
+      <div class="status"><span>12:04</span><span>5G ▮▮▮</span></div>
+      <div class="hhead"><button class="av" id="hAv" aria-label="Profil d'Élise">É</button><div><b>Élise</b><small>en ligne · à 3 km</small></div><button class="ib" aria-label="Demandes"><svg class="ico" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></button></div>
+      <div class="hbody">
+        <div class="mcard wake fx" data-fx="wake" style="border-radius:32px;padding:14px 14px 14px 20px"><span class="bd" data-bg="amethyste"></span><div style="flex:1"><small>Élise · 12:01</small><p>Le film commence, t'es où ?</p></div><button class="gb grain circ fx" data-fx="glow" aria-label="Répondre"><span class="glow"></span><svg class="ico" style="width:20px;height:20px" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button></div>
+        <div class="qa" id="qa"></div>
+        <div class="ttl">Aujourd'hui</div>
+        <div class="lst" id="today"></div>
+      </div>
+      <div class="tabs" id="tabs"><span class="ind" id="ind"></span></div>
+    </div>
+    <div>
+      <h2>L'accueil, tel qu'il est</h2>
+      <p class="mut">Fond Horizon à grain, photo de l'autre en haut, carte du dernier message, quatre actions rondes, la liste « Aujourd'hui » et la barre d'onglets. Les interactions créées s'y posent sans rien changer au dessin.</p>
       <ul class="try">
-        <li><b>Appel en cours</b> : seuls les bords coulent et ondulent.</li>
-        <li><b>Notre album</b> : le dégradé liquide plein, grain par-dessus.</li>
-        <li><b>Boutons lumineux</b> : liquide dedans, halo autour ; maintiens et glisse-les, ils suivent un peu le doigt.</li>
-        <li><b>Barre d'onglets</b> : maintiens l'onglet actif, la bulle gonfle et suit ton doigt d'un onglet à l'autre.</li>
+        <li><i>E</i><div><b>Appuie sur la carte du message</b><span>Son fond s'éveille sous le doigt. Le bouton Grain rond garde sa lueur.</span></div></li>
+        <li><i>D</i><div><b>Maintiens « Appeler »</b><span>Vocal et Vidéo sortent du rond, comme dans la conversation.</span></div></li>
+        <li><i>P</i><div><b>Touche la photo en haut</b><span>Le profil s'ouvre depuis la photo au lieu de changer de page.</span></div></li>
+        <li><i>O</i><div><b>Maintiens un onglet</b><span>La pastille grossit sous le doigt, puis glisse vers l'onglet lâché.</span></div></li>
       </ul>
     </div>
-    <div class="phone" id="homeP">
-      <div class="status"><span>21:42</span><span>5G · 82 %</span></div>
-      <div class="home">
-        <div class="hhead"><b>Nous</b><button class="rb liq" aria-label="Rechercher" data-ico="search"></button></div>
-        <div class="card call"><canvas id="cCall" aria-hidden="true"></canvas><div class="ct"><small>Appel en cours</small><b>Ma princesse 💜</b><small>12:04</small></div></div>
-        <div class="card album"><canvas id="cAlbum" aria-hidden="true"></canvas><div class="ct"><b>Notre album</b><small>148 photos · 3 nouvelles</small></div></div>
-        <div class="gps">
-          <button class="gp liq" data-k="0"><canvas aria-hidden="true"></canvas><span>Lui écrire</span></button>
-          <button class="gp liq" data-k="2"><canvas aria-hidden="true"></canvas><span>Lui faire signe</span></button>
-        </div>
-      </div>
-      <div class="tabs" id="tabs"><div class="sel" id="sel"></div>
-        <button class="on" data-ico="home">Nous</button><button data-ico="chat">Chat</button><button data-ico="map">Carte</button><button data-ico="user">Profil</button>
-      </div>
-    </div>
   </div>
 </section>
 
-<section class="band" style="background:#0d0a16">
+<section class="band" id="catalogue" style="background:#0f0d13">
   <div class="wrap">
-    <h2>Interactions pour Nébula</h2>
-    <p class="muted">Les violettes sont dans la planche. Les autres sont des idées dans le même esprit.</p>
+    <h2>Tout ce qu'on a créé en interface</h2>
+    <p class="mut">Chaque lettre renvoie à la carte écran par écran plus bas. Les gestes déjà livrés dans l'app sont listés à la fin.</p>
+    <div class="counts"><div><b id="nInt">0</b><span>interactions créées</span></div><div><b id="nScr">0</b><span>écrans décortiqués</span></div><div><b id="nUse">0</b><span>emplacements proposés</span></div></div>
     <div class="cat" id="cat"></div>
-    <h2 style="margin-top:40px">Références</h2>
-    <ul class="refs">
-      <li><a href="https://www.macstories.net/stories/ios-and-ipados-26-the-macstories-review/3">MacStories, iOS 26</a> : les boutons de barre d'outils deviennent le menu lui-même.</li>
-      <li><a href="https://developer.apple.com/videos/play/wwdc2025/323/?time=71">Apple WWDC25</a> : feuilles qui sortent du bouton, contrôles qui réagissent au geste.</li>
-      <li><a href="https://github.com/conorluddy/LiquidGlassReference">LiquidGlassReference</a> : réaction à l'appui et au glisser, éléments proches qui fusionnent.</li>
-      <li><a href="https://www.macstories.net/stories/ios-and-ipados-26-the-macstories-review/6">MacStories, iOS 26</a> : la sélection de la barre d'onglets qu'on maintient.</li>
-      <li><a href="https://talkjs.com/docs/Features/Conversations/Typing_Indicator/">TalkJS, indicateur de saisie</a> : les trois points dans une bulle.</li>
-      <li><a href="https://shaders.paper.design/grain-gradient">Paper Shaders, Grain Gradient</a> : les dégradés à grain qui coulent.</li>
-    </ul>
   </div>
 </section>
-<footer>Dis-moi ce que tu gardes, et je le fais dans l'app une interaction à la fois.</footer>
+
+<section class="band" id="ecrans">
+  <div class="wrap">
+    <h2>Écran par écran : ce qu'il y a, et où poser chaque interaction</h2>
+    <p class="mut">Pour chaque écran : ce qu'on y voit aujourd'hui, puis les emplacements proposés. Les lignes en lilas sont celles qui apportent le plus. Filtre par interaction pour voir où elle peut servir.</p>
+    <div class="filt" id="filt" role="group" aria-label="Filtrer par interaction"></div>
+    <div class="screens" id="screens"></div>
+  </div>
+</section>
+
+<section class="band" id="deja" style="background:#0f0d13">
+  <div class="wrap">
+    <h2>Déjà dans l'app, à ne pas refaire</h2>
+    <p class="mut">Les gestes des planches numérotées qui tournent déjà. Les nouvelles interactions doivent s'accorder avec eux.</p>
+    <div class="board" id="board"></div>
+  </div>
+</section>
+
+<footer>Planche Nébula · couleurs et mesures relevées dans theme.ts, nebula.tsx et les écrans de l'app. Les messages et prénoms sont des exemples.</footer>
 
 <script>
 {
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const $ = (i) => document.getElementById(i);
-
-const IC = {
-  back: ['', '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>'],
-  phone: ['', '<path d="M13.8 16.6a1 1 0 0 0 1.2-.3l.4-.5A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.5.4a1 1 0 0 0-.3 1.2 14 14 0 0 0 6.4 6.4"/>'],
-  video: ['<rect x="2" y="6" width="14" height="12" rx="2"/>', '<path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 10.5"/>'],
-  dots: ['', '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>'],
-  search: ['', '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'],
-  user: ['<path d="M20 21a8 8 0 0 0-16 0"/>', '<circle cx="12" cy="8" r="5"/>'],
-  timer: ['<path d="M10 2h4"/><circle cx="12" cy="14" r="8"/>', '<path d="M12 14l3-3"/>'],
-  bell: ['', '<path d="M10.3 21a2 2 0 0 0 3.4 0"/><path d="M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.7 7.3"/>'],
-  images: ['<path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/>', '<rect x="8" y="2" width="14" height="14" rx="2"/><path d="m22 11-1.3-1.3a2.4 2.4 0 0 0-3.4 0L11 16"/><circle cx="13" cy="7" r="1"/>'],
-  trash: ['<path d="M5 6v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6"/><path d="M10 11v6M14 11v6"/>', '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'],
-  plus: ['', '<path d="M5 12h14"/><path d="M12 5v14"/>'],
-  send: ['', '<path d="M14.5 21.7a.5.5 0 0 0 .9 0l6.5-19a.5.5 0 0 0-.6-.6l-19 6.5a.5.5 0 0 0 0 .9l7.9 3.2a2 2 0 0 1 1.1 1.1z"/><path d="m21.9 2.1-11 11"/>'],
-  camera: ['<path d="M14 4a2 2 0 0 1 1.8 1l.4.9A2 2 0 0 0 18 7h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2a2 2 0 0 0 1.8-1l.4-.9A2 2 0 0 1 10 4z"/>', '<circle cx="12" cy="13" r="3"/>'],
-  file: ['<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.7.7l3.6 3.6A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/>', '<path d="M10 9H8M16 13H8M16 17H8"/>'],
-  pin: ['', '<path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>'],
-  eye: ['', '<path d="M2.1 12.3a1 1 0 0 1 0-.7 10.8 10.8 0 0 1 19.9 0 1 1 0 0 1 0 .7 10.8 10.8 0 0 1-19.9 0"/><circle cx="12" cy="12" r="3"/>'],
-  sticker: ['<path d="M21 9a2.4 2.4 0 0 0-.7-1.7l-3.6-3.6A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M15 3v5a1 1 0 0 0 1 1h5"/>', '<path d="M8 13h.01M16 13h.01"/><path d="M10 16s.8 1 2 1c1.3 0 2-1 2-1"/>'],
-  clock: ['<circle cx="12" cy="12" r="10"/>', '<path d="M12 6v6l4 2"/>'],
-  home: ['', '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],
-  chat: ['', '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/>'],
-  msg: ['', '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/>'],
-  map: ['', '<path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>'],
-  reply: ['<path d="M20 18v-2a4 4 0 0 0-4-4H4"/>', '<path d="m9 17-5-5 5-5"/>'],
-  copy: ['<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>', '<rect width="14" height="14" x="8" y="8" rx="2"/>'],
-  pinmsg: ['<path d="M12 17v5"/>', '<path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>'],
-  lock: ['<rect width="18" height="11" x="3" y="11" rx="2"/>', '<path d="M7 11V7a5 5 0 0 1 10 0v4"/>'],
-  chev: ['', '<path d="m9 18 6-6-6-6"/>'],
+const BG={horizon:'data:image/webp;base64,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',amethyste:'data:image/webp;base64,UklGRsINAABXRUJQVlA4ILYNAABQhQCdASqkAY0DPsFgqVEnpSinIRFJMRAYCWluc/hl797PY/18ti7B0WdU8m08bn706tQBHx3o+bQTXQL//uX1ws09zT+99gAEVQkJdCyrF9HX8q46xquOjpnadxmGQHnT+x0hIy3eBaMm77TAtzpbPbsbun9aJ6sMrF8krL2V30nzTFQveNXofBQMNOgi7mw6UF8sOIKfkboIoYajzu6gVTJlqp8mgn2iJMYEScw96c35MCySzlZ6tZWBaRfaQqozDKvkhuJMCFBBhb9xViq9lYSDWHKNU8lstbubDLWLHh7XBW9WojsnQIHYZV7p/Y5fjcPSW/2mskBBGpaiXQxINNBESQ4BntkYGE5EFdjZbjUE6SMo1TD8ES1DsMt4fDbtvUbBqkJBpyZhlYvjp3Tf1DJpIWbFR9hiQBVEODtEESHj44lrQaxbnsIrClWuCJdCpRSuWdYdKErHVt+BT5xQYlmWEugOsx23iDEkDXjScZaT4IynSr+SvZ9LqncCM3iA8IPKAaVKG2rSAj4/SdJ8nKWzqTmzoqUaowLnIiHuBGcaKF+EzynYBYeQVf3HF59+qQtSDet/263FS2gj9MwqEpLJ7PjTcaOzXUNXvP1+q5BFacn+i+pnW37XjdrucrkRfqvUQKIe1qqAHKDrp+t8zy0vRzqDQCGeU6y9vndoI/QIQqT9ZBic+pxAJ1wz5Guym7Q1bXnEVg2I18OE4xWD25mUVRthOQnSr+usW98mwg2QA0lXMSsr7AJ9LkfIE9zPEtGWN0EWtoxdB2uGR0DboLn0uRsIprdBH63/doD9DIsL4SshPKOlX92gmsq/wRgligPwLsswfhshpwaUynyfdoatSnJ8fu0NWuUFj/AOpoy3JQixD1nljdBH6XI2EA02XPW1UfOIH+57J192gj9LkbAFg8+Pu3LMzfQlzFteAnueVvTPLG5T0+7QECyWSzGdbjGD7huLztBH6XI2EU1mjjH1wnHzGpcpO0EfpcjYRTKoNoXzdlPScrlcrnE9z0PqNTP5E6VtTQR+lyNgLPm/W6KYVCv6tf92hq204aTOI+09tRlp6EQCQCpFqo2we7HSsnlCiEmsLNRxsuj1WzU1vVfrd+K8MWu+g8oprd6y+op8n27rRjscprd6ute1Mw/uKznUgctesj1BuoNzd29ZfUUzTtyYZseLdBSAgVlHMp6L3JfKKa3oR/pr0DQqK9SJ7mkWZCM6bDMkWu/u0NXI1btVG3djVqhO5swXWvcds1/qJ32NKuPKfH35jFBEoWVSBbEO8+ytZV/doJAyANnrQABW7Gq7PzFUmwgLMJGZLItXIa47mzz5GkW5tr5u9BLINuOurI7Ea+PY999p0ZFRDvPsp+lzBaCLiGGGF7gCaPFNK2rFD3YCz01o9GUj2Kwd9d8nbBEGzg5dcq3UMzo/94cgAP7LoP//BBf/aj/+1H+Oo/4Ni/ssZypne2mSaY33nKz5YuHz18kp0y63GwPQXsXqk1rMZpciW15cL7NT9mvjyLJIPeQnb/j6bVIbpPvbprVRJxCwTlTJKHFiBUmYp20JH8RdPGfgBS4W5UXi5XUv+fMQ+8HhIGO93bHV0a9cjjWMJyxcn7usn6LQi+JkuKgnhPClT1jKtgnEsPfoMBA0HgGK6BqWTvEV5QB8EVXOtp3CmkUIr7vovcyPv4Al1EkfPFZ8Kpj3tccBUeGenDTd3ijn0aAT69smKcW+CKHArbS12Gb49fT1C/nR7inoarzG00ry7HvMk338Is4SGa3QK8UoB9QgiXKRaKdI0WH5300gToGukwA/AV6qfWks9tvhLI1AG0wGcvbqOy1LCfDUTMauH62FbptKEEFuM9Rrby7oXnOiEEBAkcjudEBp53iEcIUKQhlhIVU1sRYKx2pjRNzg3/0QsibOXbym8hEinJbVG/AYMGQm7nreArzWFHpYQZ3k0rmJlq4D4WffLTrN3kFmtixazARNPUTGLfKeAEJFhy7CaX8Zt+GvHuALHX4goOj9o3WylYZOxN6Fo7lvPkakOXr464OK/jmAF3TmZ5zByV5DERyB2/i4o8YNaagPkFZEVVPDLrxwlTPcYj6Bn0yH/lWbeSH4HMuleqe62ze2jzjm5ogn5fJ0116H6bOy4YtvVM9RbRKZljbrvR7TUDRLXlqAK0ABm4QyF8dCdnsNuMBg6h7PqtPApxkV9Kmomqyysw0Cn8Wh3v3UGDgdQSpmKgwHdJYyoj7lUma4t86TL2KaKtqvTjezutYZNADRvlkoZLs+O6mquF4ygOwQG3CDKak0R5eanAXHD84GBf0DaGTyfuAF6T5vwK8ybPqTvJcyKGrwwJnlZT1pqaDoUeK7HPzuEgkXckUk/aSiRb6yVTnW66+MNznL/tZIgY22WNnSy3Ft0G2vAiUlzznECR/Tu54+XbpgiXwfDocmRLK98kYWNBA1Aj6FPLcGUpCZXJIR4AKaZQa/BnIu18gqP92+0Div7nMZoHJHMzSlgqhx0Cxh+qre/fyoASFJppS1ASDAbWTMkhjrR7HzEKZbwr00wwTNge+33XkwlphGfOvlyPnIuNuwgNsnPeL4Xp3l7ROmQQiiVWFHjavGNqjeKZHrbG66mK5ZKRtPZNUC1gfL6jpSSWKFbMV2StwTF1kKWhlc1MQkjkdvdnLBYPgPv1tB83FAmkHzlWqbMurwzwVBT26yzeBKGV+UO/APEwS6vbsLgF+7WLNuiW3gd7xaoNRIdvUPpTmQkzLPnlypWB2c21WaSYGsj16+f5IwyymlSb3IpvRfwFdZ1IJ0+H8Roju3jfxirnwiaUFL2nUnKcNZikSUg4gNMlB4pJYMP8Hen2TY2A+2V9cjXXAcDhK9TGFVJNuwNoPvLakTspFDkfH81U+TgIl5eQFIGfCtjS0ETnI422VEG5tpmTyWb4yrnTfFYnzqyMBlSdyNU9k1F8eyaKCwOV8ac/qjXZB1kwGC6MDG3mv/m10aEq/Ll/bzL2WAL8ahZIBqGWDad65yL0X9g6lwFadVHdDxpv11l8wMLl7bsPsAiMc1iZGofx5H83cljK25pyspQmE3wIMJNBLsrOqHK2TNQKEBYHPZeOGXvcW1+uhuglLJxR9Nj0V8aY7BJ+dtfrLIJRuCI2hxCoouLOIyWdX9uhGjtF8Qlm3g42mZbu5P8iaUNi7j0REbTg7R+LGoFjRc/WdQm+YNzkpfH8zW9lcoFJSj8mnaW4m4kivpHYj6FdUcKbOHuf3DtVin4NgdyfD5sVpDD3hYD04KDLESIUmKw27m0rHSa5glwlH9RTFrMGAwxcub1LtoN6SXfhBuOrpNNH5jmOHUeM+FbOxPO27MNI/JYn1qCzHzoV1K9UL4QHA2MNDkUKKcH54bnqNsjQFkgSie5M9fEFIQG2IxDOghHB3lsodvtXBHtf7F5mjcg4yTZzLEdMZzB4/3BFsXPPNHhEagqTYBwgf1jedrnho7ch5p36CRhIU/qSXm87I72WUBZLgWtHySVv/CrDHTAWR13+qC2kSTVukJU5QGwdcLBL7Bc/ARcArXiqwYGnD3kXROn+3r+ZIP1gK/Pzel4PvQdiZdSxT/gVV5xfjOq7d//UTx09xx875IIShF93UlGnnMvPfWKDWxWZYU4SELh3pSIBdrrqPgo7yRPSJX1sxm/WrYB2vcL6bXMD748lAKLcGhQqAQhx4DHV1W9p4l0QRUg6ta9j53kjwggUPee7sK2LRTPdkawpBG5E/GfuWFUHjPWp+PKGI+MYx5gFMqFO8PFOxu5GTb1Q53IsTSDKkOKGMMXY/a//y8+Ek77flt/N/w7YcTS9josDmIL0jCNGakPkgODpx4lEfg3qdEV8ddS7OarSsrZzo3HywCbXyzYcX6fGhcY6sQYKFEn1qAKduxIJSps9jS9KovQ6U9DDVnKPEFJggs8DRKtNFPQHjdsx5pRjtDv8x2zTXxBBptbH9x53bJmgZwGIeeMNp8/+bsXcuIwJT/dF3H2TsZ8ZbA35POmoxPHn7esFgJup2FM12Y8PqB+8MbkvnqtBSyomWnsjKMCpl6Rv2wowaZwZwCTFKdaC5oCgpKdtvyImqOU3nJE9fDykAVKegkyfx/Ug+vfK50wrIQSBFfuXEq44jn0Q5xYFI2iYvUCIXBrQUjVRixId2ltz58slGZXdFTg5Y+PitiTpPuLAbFrMPC311OVI1LVG9wPgCkPiIrQMx1/dPgZuD97EAn3qLE6AcxyvvqiKtT/iHyAeFkc203sJPw1PPm3o4Y3spB+cvtD0Ryp+8+JIpKXtYmlrfIHwqakJaHi2uiwoZeGfqkKI1Me9gpTBkPbA65NPga42nOAp6MCKaEss4i/JqeZ3gsARhdHZOePDN+7fdhKheqpjrrqMMnH+qtv6o2CAb0U2iPCfOfee2DP2fmyN1zVtS9z0WgQAS8r7bs8PtToosiYZDIeUFl41wN47NU4yzTsAeO0Oh9POWHtW0jk6c85toqrMWMXcGjI/8+LY+P6xnfU9SVrHnV3vHu4iOV3kipEUCG0UYmP25XY+QCVKI31l6VUY5bAK0gXp44RADmJNxIjQkEN2QHRUMTdm9B2UWQl9TgW1nJHvaAFC09weJ3v7vS/RcrOpRbCFtCxLZALUAcYytzC8L8ynehUD5PAAAEFcd2qWuvMchSKbho0MIhqgAAAAA='};
+document.querySelectorAll('[data-bg]').forEach(e=>e.style.backgroundImage=`url(${BG[e.dataset.bg]})`);
+const $=id=>document.getElementById(id);
+const I={
+ phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+ pin:'<path d="M12 17v5M9 10.8V5h6v5.8l2 3.2H7z"/>',
+ timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
+ bell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>',
+ img:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+ cam:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
+ file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+ loc:'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+ music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+ sticker:'<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9.5L21 14.5V5a2 2 0 0 0-2-2z"/><path d="M15 21v-5a1 1 0 0 1 1-1h5"/>',
+ mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/>',
+ clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+ heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>',
+ lily:'<path d="M12 21c0-5 0-9 0-12M12 9c-3-1-5-4-5-7 3 0 5 3 5 7zM12 9c3-1 5-4 5-7-3 0-5 3-5 7zM12 13c-2 2-6 2-8 0 2-2 6-2 8 0zM12 13c2 2 6 2 8 0-2-2-6-2-8 0z"/>',
+ smile:'<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
+ drop:'<path d="M12 2.7 6.3 8.3a8 8 0 1 0 11.4 0z"/>',
+ route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+ cal:'<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+ chat:'<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.2a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 8.5-8.5 8.4 8.4 0 0 1 8.5 8z"/>',
+ map:'<path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4z"/><path d="M8 2v16M16 6v16"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+ send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+ video:'<path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/>'
 };
-const icon = (n, cls = '') => `<svg class="i a-${n} ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n][0]}<g>${IC[n][1]}</g></svg>`;
-document.querySelectorAll('[data-ico]').forEach((b) => b.insertAdjacentHTML('afterbegin', icon(b.dataset.ico)));
-$('sendBtn').insertAdjacentHTML('beforeend', icon('send'));
-$('plusBtn').insertAdjacentHTML('beforeend', icon('chev', 'chev'));
-document.querySelector('.goo .ico.p').innerHTML = icon('phone');
-document.querySelector('.goo .ico.v').innerHTML = icon('video');
-const play = (el) => { if (!el) return; el.classList.remove('play'); void el.getBoundingClientRect(); el.classList.add('play'); };
+const ico=(n,s=20)=>`<svg class="ico" style="width:${s}px;height:${s}px" viewBox="0 0 24 24">${I[n]}</svg>`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-// Dégradé liquide + grain (shaders), sans points
-const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-const PAL = ['#1c0d45', '#5b2ad6', '#9c72ff', '#e07bf0', '#ffc2a0'];
-const PILLS = [['#2a0f78', '#6a35f5', '#8f5cff', '#b58cff', '#e3d6ff'], ['#3b2f7a', '#8b78e8', '#b9a3e3', '#d9ccf7', '#ffffff'], ['#5a1240', '#c2337a', '#ff6fa8', '#ff9db8', '#ffd2b0']];
-const FRAG = `precision highp float;
-uniform vec2 R,TP;uniform float T,P,M,RAD,PAD,TA,TR;uniform vec3 C[5];
-float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float sm(vec2 p){float s=0.,a=.55;for(int i=0;i<3;i++){s+=a*n2(p);p=p*1.9+vec2(3.1,7.7);a*=.4;}return s/.86;}
-vec3 pal(float t){t=clamp(t,0.,1.)*4.;vec3 c=mix(C[0],C[1],clamp(t,0.,1.));c=mix(c,C[2],clamp(t-1.,0.,1.));c=mix(c,C[3],clamp(t-2.,0.,1.));return mix(c,C[4],clamp(t-3.,0.,1.));}
-float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
-vec3 flow(vec2 p,float t){vec2 q=vec2(sm(p+vec2(0.,t*.12)),sm(p+vec2(5.2,1.3)-t*.1));vec2 r=vec2(sm(p+1.7*q+vec2(1.7,9.2)+t*.15),sm(p+1.7*q+vec2(8.3,2.8)-t*.12));return pal(smoothstep(.22,.8,sm(p+1.8*r)));}
-float grain(vec2 f,float t){return h(f+fract(t*7.13)*vec2(91.7,37.3))-.5;}
-vec3 touch(vec2 f,float k){float dd=length(f-TP);float gs=55.*k+30.;vec3 c=vec3(1.,.96,1.)*.2*TA*exp(-dd*dd/(2.*gs*gs));
- if(TR>0.){float w=10.*k+5.;c+=mix(C[3],vec3(1.),.55)*.6*exp(-pow((dd-TR)/w,2.))*(1.-smoothstep(0.,max(R.x,R.y)*.9,TR));}return c;}
-void main(){
- vec2 f=gl_FragCoord.xy;vec2 p=f-R*.5;float k=R.y/600.;
- if(M>2.5&&M<3.5){vec2 u=f/R.y;float y=u.y+(sm(vec2(u.x*1.3,T*.07))-.5)*.9;vec3 g=flow(u*.9,T);
-  float bd=exp(-pow((y-.62)*3.2,2.))+exp(-pow((y-.25)*4.,2.))*.6;vec3 col=mix(vec3(.03,.025,.05),g,clamp(bd,0.,1.))*(.35+.65*u.y);
-  gl_FragColor=vec4(col+grain(f,T)*.15,1.);return;}
- vec2 b=R*.5-PAD;
- if(M>3.5){float d=box(p,b,b.y);float ins=1.-smoothstep(-1.,1.,d);vec3 g=flow(f/R.y*.45+vec2(T*.05,0.),T*1.4);
-  vec3 col=mix(g,mix(C[1],C[2],.5),.35);col=mix(col,vec3(1.),smoothstep(b.y*.1,b.y*.95,p.y)*.35);col*=1.+.18*TA;col+=touch(f,k);col+=(1.-smoothstep(0.,5.*k+2.,-d))*.4;col+=grain(f,T)*.12;
-  float og=exp(-max(d,0.)/(5.*k+3.))*(1.-ins)*.8*smoothstep(PAD,PAD*.4,d);gl_FragColor=vec4(col*ins+mix(C[2],C[3],.5)*og,ins+og);return;}
- float d=box(p,b,RAD);float ins=1.-smoothstep(-1.,1.,d);float e=-d;vec3 g=flow(f/R.y*.95,T);float m=1.;
- if(M<.5){float w=(sm(f/(170.*k)+T*.3)-.5)*110.*k*(.6+P);float reach=mix(16.*k,max(b.x,b.y)*1.2,pow(P,1.4));m=clamp(1.-smoothstep(reach*.1,reach+w,e),0.,1.);}
- vec3 col=mix(vec3(.07,.062,.085),g*(1.08+.12*TA),m)+grain(f,T)*.13+touch(f,k)*(.35+.65*m);
- gl_FragColor=vec4(col*ins,ins);}`;
-const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
-const views = [];
-function view(canvas, o) {
-  const gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
-  const v = { canvas, gl, p: 0, seen: true, pal: PAL, rad: 26, pad: 0, seed: 0, time: 0, ta: 0, taT: 0, tr: -1, tp: [0, 0], ...o };
-  if (!gl) return v;
-  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
-  const pr = gl.createProgram();
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  v.u = {}; for (const n of ['R', 'T', 'P', 'M', 'RAD', 'PAD', 'C', 'TP', 'TA', 'TR']) v.u[n] = gl.getUniformLocation(pr, n);
-  new IntersectionObserver(([en]) => { v.seen = en.isIntersecting; }).observe(canvas);
-  views.push(v);
-  return v;
-}
-function draw(v, t) {
-  const { canvas, gl, u } = v;
-  if (!gl) return;
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
-  if (!w || !h) return;
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  gl.viewport(0, 0, w, h);
-  gl.uniform2f(u.R, w, h); gl.uniform1f(u.T, t + v.seed); gl.uniform1f(u.P, v.p); gl.uniform1f(u.M, v.mode);
-  gl.uniform1f(u.RAD, v.rad * dpr); gl.uniform1f(u.PAD, v.pad * dpr);
-  gl.uniform2f(u.TP, v.tp[0] * dpr, h - v.tp[1] * dpr); gl.uniform1f(u.TA, v.ta); gl.uniform1f(u.TR, v.tr * dpr);
-  gl.uniform3fv(u.C, new Float32Array(v.pal.flatMap(hex)));
-  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
-}
-view($('aurora'), { mode: 3 });
-$('cCall').parentNode.fxView = view($('cCall'), { mode: 0, p: 0.14, seed: 9 });
-$('cAlbum').parentNode.fxView = view($('cAlbum'), { mode: 2, seed: 20 });
-document.querySelectorAll('.gp').forEach((b) => { b.fxView = view(b.querySelector('canvas'), { mode: 4, pad: 16, pal: PILLS[b.dataset.k], seed: +b.dataset.k * 7 }); });
-let clock = 0, last = performance.now();
-const tick = (now) => {
-  const dt = Math.min(0.05, (now - last) / 1000); clock += dt; last = now;
-  for (const v of views) {
-    // Sous le doigt, le dégradé coule plus vite et s'éclaire ; l'onde s'élargit puis s'éteint
-    v.ta += (v.taT - v.ta) * (v.taT > v.ta ? 0.2 : 0.06);
-    v.time += dt * (1 + 2.6 * v.ta);
-    if (v.tr >= 0) { v.tr += dt * 420; if (v.tr > 700) v.tr = -1; }
-    if (v.seen) draw(v, still ? 3 : v.time);
-  }
-  requestAnimationFrame(tick);
-};
-requestAnimationFrame(tick);
-
-// Boutons : appui doux, puis ils suivent un peu le doigt et reviennent
-const PRESS = 'scale(.97)';
-function follow(el, dx, dy) {
-  const d = Math.hypot(dx, dy), pull = 1 - Math.exp(-d / 120);
-  const a = Math.atan2(dy, dx) * 180 / Math.PI, s = 0.06 * pull, k = 6 * pull / Math.max(d, 1);
-  el.style.transition = 'none';
-  el.style.transform = `translate(${dx * k}px,${dy * k}px) rotate(${a}deg) scale(${0.97 + s},${0.97 - s * 0.5}) rotate(${-a}deg)`;
-}
-function release(el) { el.style.transition = 'transform .45s cubic-bezier(.3,1.5,.5,1),opacity .15s'; el.style.transform = ''; el.style.opacity = ''; }
-function pressable(el, { tap, hold, holdMs = 600, onDown, onCancel } = {}) {
-  let x0 = 0, y0 = 0, down = false, moved = false, held = false, timer = 0;
-  el.addEventListener('pointerdown', (e) => {
-    down = true; moved = false; held = false; x0 = e.clientX; y0 = e.clientY;
-    try { el.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
-    el.style.transition = 'transform .12s ease,opacity .12s'; el.style.transform = PRESS; el.style.opacity = '.85';
-    if (onDown) onDown(e);
-    if (hold) timer = setTimeout(() => { held = true; release(el); hold(e); }, holdMs);
-  });
-  el.addEventListener('pointermove', (e) => {
-    if (!down || held) return;
-    const dx = e.clientX - x0, dy = e.clientY - y0;
-    if (Math.hypot(dx, dy) > 8 && !moved) { moved = true; clearTimeout(timer); if (onCancel) onCancel(); }
-    if (moved) follow(el, dx, dy);
-  });
-  const up = (e) => {
-    if (!down) return;
-    down = false; clearTimeout(timer); release(el);
-    if (!moved && !held && e.type === 'pointerup') { if (onCancel) onCancel(); if (tap) tap(e); }
-  };
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
-  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (tap) tap(null); } });
-}
-document.querySelectorAll('.liq').forEach((el) => pressable(el, { tap: () => play(el.querySelector('svg.i')) }));
-
-// Sous le doigt : glow (lumière qui suit le doigt), sweep (contour qui fait le tour), halo (halo qui gonfle),
-// wake (le dégradé s'éveille), ripple (onde dans le dégradé)
-function fx(el, kinds, { size, edge } = {}) {
-  const has = (k) => kinds.includes(k);
-  if (has('glow')) { const g = document.createElement('span'); g.className = 'fxg'; el.prepend(g); if (size) el.style.setProperty('--gs', `${size}px`); }
-  if (has('sweep')) { const e = document.createElement('span'); e.className = 'fxe'; if (edge) { e.style.setProperty('--ei', edge.inset); e.style.setProperty('--er', edge.radius); } el.appendChild(e); }
-  if (has('halo')) el.classList.add('halo');
-  const v = el.fxView;
-  const at = (e) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r]; };
-  let on = false, liftT = 0;
-  el.addEventListener('pointerdown', (e) => {
-    on = true;
-    const [x, y, r] = at(e);
-    el.style.setProperty('--x', `${x}px`); el.style.setProperty('--y', `${y}px`);
-    clearTimeout(liftT); el.classList.remove('lift-off');
-    el.classList.add('down');
-    if (has('sweep')) { el.classList.remove('sweep'); void el.offsetWidth; el.classList.add('sweep'); }
-    if (v) {
-      const c = v.canvas.getBoundingClientRect();
-      v.tp = [e.clientX - c.left, e.clientY - c.top];
-      if (has('wake') || has('glowv')) v.taT = 1;
-      if (has('ripple')) v.tr = 0;
-    }
-    void r;
-  });
-  el.addEventListener('pointermove', (e) => {
-    if (!on) return;
-    const [x, y] = at(e);
-    el.style.setProperty('--x', `${x}px`); el.style.setProperty('--y', `${y}px`);
-    if (v) { const c = v.canvas.getBoundingClientRect(); v.tp = [e.clientX - c.left, e.clientY - c.top]; }
-  });
-  const up = () => {
-    if (!on) return;
-    on = false;
-    el.classList.remove('down'); el.classList.add('lift-off');
-    liftT = setTimeout(() => el.classList.remove('lift-off'), 700);
-    if (v) v.taT = 0;
-  };
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
-}
-// Les cinq réactions seules
-document.querySelectorAll('[data-fx]').forEach((el) => {
-  const k = el.dataset.fx;
-  if (k === 'wake') fx(el, ['wake']);
-  else if (k === 'ripple') fx(el, ['ripple']);
-  else fx(el, [k]);
-  pressable(el, {});
-});
-// Combinées dans les téléphones
-document.querySelectorAll('.top .rb, #homeP .rb').forEach((el) => fx(el, ['glow', 'sweep'], { size: 70 }));
-fx($('plusBtn'), ['glow', 'sweep'], { size: 70 });
-fx($('goo'), ['glow'], { size: 70 });
-fx($('sendBtn'), ['glow', 'sweep', 'halo'], { size: 80 });
-document.querySelectorAll('#homeP .gp').forEach((el) => fx(el, ['wake', 'glowv', 'ripple', 'sweep'], { edge: { inset: '15px', radius: '999px' } }));
-document.querySelectorAll('#homeP .card').forEach((el) => { fx(el, ['wake', 'glowv', 'ripple', 'sweep'], { edge: { inset: '0px', radius: '26px' } }); pressable(el, {}); });
-document.querySelectorAll('#tabs button').forEach((el) => fx(el, ['glow'], { size: 64 }));
-
-// Menus étirables : on les tire depuis n'importe où, ils s'étirent vers le doigt et reviennent.
-// Pas de survol : une option se choisit en la touchant.
-function stretchy(el, pick) {
-  let x0 = 0, y0 = 0, on = false, drag = false, pressed = null;
-  el.addEventListener('pointerdown', (e) => {
-    on = true; drag = false; x0 = e.clientX; y0 = e.clientY;
-    try { el.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
-    pressed = e.target.closest('[data-act]');
-    if (pressed) pressed.classList.add('press');
-  });
-  el.addEventListener('pointermove', (e) => {
-    if (!on) return;
-    const dx = e.clientX - x0, dy = e.clientY - y0;
-    if (!drag && Math.hypot(dx, dy) > 6) { drag = true; el.classList.add('drag'); if (pressed) pressed.classList.remove('press'); }
-    if (!drag) return;
-    const rub = (o) => Math.sign(o) * 18 * (1 - Math.exp(-Math.abs(o) / 110));
-    const tx = rub(dx), ty = rub(dy);
-    el.style.transform = `translate(${tx}px,${ty}px) scale(${1 + Math.abs(tx) / 200 - Math.abs(ty) / 600},${1 + Math.abs(ty) / 200 - Math.abs(tx) / 600})`;
-  });
-  const up = (e) => {
-    if (!on) return;
-    on = false; el.classList.remove('drag'); el.style.transform = '';
-    const it = pressed; pressed = null;
-    if (it) setTimeout(() => it.classList.remove('press'), 140);
-    if (drag || !it || e.type !== 'pointerup') return;
-    const r = it.getBoundingClientRect();
-    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) pick(it);
-  };
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
-  el.addEventListener('keydown', (e) => { const it = e.target.closest('[data-act]'); if (it && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(it); } });
-}
-
-// Le bouton devient le menu
-const chatP = $('chat'), scrim = $('scrim');
-const W = () => chatP.clientWidth;
-function rel(el) { const a = el.getBoundingClientRect(), b = chatP.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height }; }
-let menu = null;
-function openMorph(btn, html, w, h, place) {
-  if (menu) { closeMorph(); return; }
-  const r = rel(btn);
-  const m = document.createElement('div');
-  m.className = 'morph';
-  Object.assign(m.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, borderRadius: `${Math.min(r.h / 2, 22)}px` });
-  m.innerHTML = `<div style="width:${w}px">${html}</div>`;
-  chatP.appendChild(m);
-  btn.classList.add('hid');
-  scrim.classList.add('on');
-  const t = place(r);
-  void m.getBoundingClientRect();
-  Object.assign(m.style, { left: `${t.x}px`, top: `${t.y}px`, width: `${w}px`, height: `${h}px`, borderRadius: '24px' });
-  m.classList.add('on');
-  [...m.querySelectorAll('.it,.tile')].forEach((it, i) => { it.tabIndex = 0; it.style.animationDelay = `${120 + i * 35}ms`; setTimeout(() => play(it.querySelector('svg.i')), 220 + i * 40); });
-  menu = { m, btn, r, extra: null };
-  stretchy(m, choose);
-}
-function closeMorph() {
-  if (!menu) return;
-  const { m, btn, r, extra } = menu; menu = null;
-  m.classList.add('closing'); m.classList.remove('on');
-  m.style.transform = '';
-  m.firstChild.style.transition = 'opacity .12s'; m.firstChild.style.opacity = 0;
-  Object.assign(m.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, borderRadius: `${Math.min(r.h / 2, 22)}px` });
-  setTimeout(() => { m.remove(); btn.classList.remove('hid'); }, 320);
-  if (extra) extra();
-  scrim.classList.remove('on');
-}
-function choose(it) {
-  const a = it.dataset.act;
-  play(it.querySelector('svg.i'));
-  setTimeout(() => { closeMorph(); if (actions[a]) actions[a](it); }, 110);
-}
-const item = (ic, label, act, cls = '', val = '') => `<div class="it ${cls}" data-act="${act}">${icon(ic)}<span>${label}</span>${val ? `<small>${val}</small>` : ''}</div>`;
-const tile = (ic, label, act, cls = '') => `<div class="tile ${cls}" data-act="${act}"><span>${icon(ic)}</span>${label}</div>`;
-pressable($('dotsBtn'), { tap: () => openMorph($('dotsBtn'), item('user', 'Voir le profil', 'profile') + item('search', 'Rechercher', 'toast') + item('timer', 'Éphémères', 'toast', '', 'Non') + item('bell', 'Notifications', 'toast', '', 'Toutes') + item('images', 'Médias', 'toast') + '<div class="sep"></div>' + item('trash', 'Vider la conversation', 'toast', 'red'), 250, 6 * 48 + 11, (r) => ({ x: r.x + r.w - 250, y: r.y })) });
-
-function toast(text) {
-  const t = document.createElement('div');
-  t.className = 'toast'; t.textContent = text;
-  chatP.appendChild(t);
-  t.animate([{ opacity: 0, transform: 'translate(-50%,10px) scale(.9)' }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 260, easing: 'cubic-bezier(.3,1.4,.5,1)' });
-  setTimeout(() => { t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).onfinish = () => t.remove(); }, 1400);
-}
-
-// Appel + vidéo : une seule goutte, du même verre que Retour et ⋮, qui se sépare en deux
-const topBar = $('top'), goo = $('goo');
-const splitOpen = () => topBar.classList.contains('split');
-function split(on) { topBar.classList.toggle('split', on); scrim.classList.toggle('on', on); if (on) setTimeout(() => goo.querySelectorAll('svg.i').forEach(play), 150); }
-pressable(goo, {
-  tap: (e) => {
-    if (!splitOpen()) { split(true); return; }
-    const el = e && document.elementFromPoint(e.clientX, e.clientY);
-    const ic = el && el.closest('.goo .ico');
-    if (!ic) { split(false); return; }
-    play(ic.querySelector('svg.i'));
-    setTimeout(() => { split(false); toast(ic.dataset.act === 'video' ? 'Appel vidéo…' : 'Appel vocal…'); }, 150);
-  },
+/* Messages d'exemple */
+const MSG=[['d','Hier'],['in','Tu rentres à quelle heure ?','18:40'],['out','Vers 20 h, je passe prendre du pain','18:42'],['in','Prends des croissants pour demain 🥐','18:43'],['out','Promis','18:43'],['in','Et le film de ce soir, tu l\'as choisi ?','19:10'],['out','Celui avec la musique que tu adores','19:12'],['in','Parfait 💜','19:12'],['d','Aujourd\'hui'],['in','Bien dormi ?','08:02'],['out','Comme un bébé, et toi ?','08:15'],['in','Le film commence, t\'es où ?','12:01']];
+const list=$('list');
+list.innerHTML=MSG.map(m=>m[0]==='d'?`<div class="day" data-day="${esc(m[1])}">${esc(m[1])}</div>`:`<div class="b ${m[0]}">${esc(m[1])}<time>${m[2]}</time></div>`).join('');
+const toEnd=()=>list.scrollTop=list.scrollHeight;
+toEnd();
+const stick=$('stick');
+list.addEventListener('scroll',()=>{
+  const days=[...list.querySelectorAll('.day')];let cur=null;
+  for(const d of days){if(d.offsetTop-list.scrollTop<20)cur=d;}
+  const away=list.scrollHeight-list.clientHeight-list.scrollTop>40;
+  if(cur&&away){stick.textContent=cur.dataset.day;stick.classList.add('on');}else stick.classList.remove('on');
 });
 
-// Le profil sort de l'avatar
-let sheet = null;
-function openProfile() {
-  if (sheet) return;
-  if (menu) closeMorph();
-  const a = rel($('av'));
-  const s = document.createElement('div');
-  s.className = 'sheet';
-  const H = chatP.clientHeight;
-  Object.assign(s.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, height: `${a.h}px`, borderRadius: '50%' });
-  s.innerHTML = `<div class="grab"></div><div class="bigav" style="left:0;top:0;width:${a.w}px;height:${a.h}px"></div>
-  <div class="pc"><div><b>Ma princesse 💜</b><div class="muted">en ligne · liés depuis 2 ans</div></div>
-  <div class="acts"><div><button class="rb" aria-label="Écrire">${icon('msg')}</button>Écrire</div><div><button class="rb" aria-label="Appeler">${icon('phone')}</button>Appeler</div><div><button class="rb" aria-label="Médias">${icon('images')}</button>Médias</div><div><button class="rb" aria-label="Rechercher">${icon('search')}</button>Chercher</div></div>
-  <div class="rows"><div>${icon('lock')}Chiffrement<small class="ok">Vérifié</small></div><div>${icon('timer')}Éphémères<small>Non</small></div><div>${icon('bell')}Notifications<small>Toutes</small></div></div></div>`;
-  chatP.appendChild(s);
-  $('av').classList.add('hid');
-  scrim.classList.add('on');
-  void s.getBoundingClientRect();
-  const top0 = 64;
-  Object.assign(s.style, { left: '0px', top: `${top0}px`, width: `${W()}px`, height: `${H - top0}px`, borderRadius: '28px 28px 0 0' });
-  Object.assign(s.querySelector('.bigav').style, { left: `${W() / 2 - 48}px`, top: '34px', width: '96px', height: '96px' });
-  s.classList.add('on');
-  setTimeout(() => s.querySelectorAll('svg.i').forEach(play), 380);
-  sheet = { s, a };
-  s.querySelectorAll('.acts .rb').forEach((b) => pressable(b, { tap: () => play(b.querySelector('svg.i')) }));
-  let y0 = null, dy = 0;
-  s.addEventListener('pointerdown', (e) => { if (e.target.closest('.rb')) return; y0 = e.clientY; dy = 0; s.style.transition = 'none'; try { s.setPointerCapture(e.pointerId); } catch (err) { /* rien */ } });
-  s.addEventListener('pointermove', (e) => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); s.style.transform = `translateY(${dy * 0.8}px) scale(${1 - Math.min(dy, 300) / 3000})`; });
-  s.addEventListener('pointerup', () => { if (y0 === null) return; y0 = null; s.style.transition = ''; if (dy > 110) closeProfile(); else s.style.transform = ''; });
+/* Menus qui sortent du bouton, étirables */
+const scrim=$('scrim'),chat=$('chat');
+let open=null;
+function place(menu,btn,up){
+  const p=chat.getBoundingClientRect(),b=btn.getBoundingClientRect();
+  menu.style.right=(p.right-b.right-6)+'px';
+  if(up){menu.style.bottom=(p.bottom-b.top+6)+'px';menu.style.top='auto'}else{menu.style.top=(b.bottom-p.top+2)+'px';menu.style.bottom='auto'}
 }
-function closeProfile() {
-  if (!sheet) return;
-  const { s, a } = sheet; sheet = null;
-  s.classList.add('closing'); s.classList.remove('on');
-  s.style.transform = '';
-  Object.assign(s.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, height: `${a.h}px`, borderRadius: '50%' });
-  Object.assign(s.querySelector('.bigav').style, { left: '0px', top: '0px', width: `${a.w}px`, height: `${a.h}px` });
-  setTimeout(() => { s.remove(); $('av').classList.remove('hid'); }, 340);
-  scrim.classList.remove('on');
-}
-$('who').addEventListener('click', openProfile);
-$('who').addEventListener('keydown', (e) => { if (e.key === 'Enter') openProfile(); });
-
-// Barre de saisie qui grandit ; le + se replie en flèche
-const list = $('list'), bar = $('bar'), field = $('field'), fin = $('fin'), sendBtn = $('sendBtn'), plusBtn = $('plusBtn');
-let unfolded = false;
-function fit() {
-  fin.style.height = 'auto';
-  const h = Math.min(fin.scrollHeight, 136);
-  fin.style.height = '';
-  field.style.height = `${h + 2}px`;
-  const text = fin.textContent.trim();
-  bar.classList.toggle('long', !unfolded && (h > 48 || text.length > 34));
-  if (!text) unfolded = false;
-}
-fin.addEventListener('input', () => { unfolded = false; fit(); });
-fin.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); } });
-pressable(plusBtn, {
-  tap: () => {
-    if (bar.classList.contains('long')) { unfolded = true; bar.classList.remove('long'); play(plusBtn.querySelector('.a-plus')); return; }
-    openMorph(plusBtn, `<div class="grid">${tile('images', 'Galerie', 'photo', 'prime')}${tile('camera', 'Appareil', 'toast')}${tile('file', 'Fichier', 'toast')}${tile('pin', 'Position', 'toast')}${tile('eye', 'Vue unique', 'toast')}${tile('sticker', 'Stickers', 'toast')}</div>`, W() - 24, 204, (r) => ({ x: 12, y: r.y - 214 }));
-  },
+function show(el,btn,up){close();if(btn)place(el,btn,up);el.classList.add('on');scrim.classList.add('on');open=el;}
+function close(){if(!open)return;open.classList.remove('on');open.style.transform='';scrim.classList.remove('on');open=null;}
+scrim.addEventListener('click',close);
+const item=(i,t,red)=>`<button role="menuitem" class="${red?'red':''}">${ico(i)}${t}</button>`;
+$('dotsMenu').innerHTML=item('search','Rechercher')+item('img','Médias')+item('pin','Épinglés')+item('timer','Messages éphémères')+item('bell','Notifications')+item('trash','Vider la conversation',1);
+$('sendMenu').innerHTML=item('clock','Programmer')+item('timer','Envoyer en éphémère')+item('send','Envoyer sans son');
+$('dotsBtn').addEventListener('click',()=>show($('dotsMenu'),$('dotsBtn')));
+document.querySelectorAll('.menu').forEach(m=>{
+  m.addEventListener('click',e=>{if(e.target.closest('button'))close()});
+  let y0=null;
+  m.addEventListener('pointerdown',e=>{y0=e.clientY;m.style.transition='none';m.setPointerCapture(e.pointerId)});
+  m.addEventListener('pointermove',e=>{if(y0===null)return;const d=e.clientY-y0;const s=1+Math.sign(d)*Math.min(.12,Math.abs(d)/600);m.style.transform=`scaleY(${s})`});
+  const up=()=>{if(y0===null)return;y0=null;m.style.transition='';m.style.transform=''};
+  m.addEventListener('pointerup',up);m.addEventListener('pointercancel',up);
 });
-const LONG = 'Ok mais du coup on se retrouve devant le ciné à 20 h 30, et tu prends les places en ligne ? Sinon on rate encore le début comme la dernière fois 😅';
-let typing = 0;
-$('typeDemo').addEventListener('click', () => {
+
+/* Appel : deux ronds séparés */
+const calls=$('calls');
+$('callBtn').addEventListener('click',()=>{
+  if(open===calls){close();return}
+  const p=chat.getBoundingClientRect(),b=$('callBtn').getBoundingClientRect();
+  calls.style.left=(b.left-p.left-2)+'px';calls.style.top=(b.bottom-p.top+6)+'px';
+  show(calls);
+});
+calls.addEventListener('click',close);
+
+/* Pièces jointes */
+const T=[['img','Galerie',1],['cam','Caméra'],['file','Fichier'],['loc','Position'],['music','Musique'],['sticker','Stickers'],['mic','Vocal'],['clock','Programmer']];
+$('tiles').innerHTML=T.map(t=>`<div class="${t[2]?'pri':''}"><i>${ico(t[0],22)}</i>${t[1]}</div>`).join('');
+
+/* Profil depuis l'avatar */
+$('profActs').innerHTML=[['chat','Écrire'],['phone','Appeler'],['video','Vidéo'],['loc','Position']].map(a=>`<div><i>${ico(a[0],22)}</i>${a[1]}</div>`).join('');
+$('profRows').innerHTML=[['img','Médias','148'],['pin','Épinglés','3'],['timer','Éphémères','Non'],['bell','Notifications','Toutes']].map(r=>`<button class="row">${ico(r[0])}${r[1]}<small>${r[2]}</small></button>`).join('');
+$('who').addEventListener('click',()=>{close();$('prof').classList.add('on')});
+$('who').addEventListener('keydown',e=>{if(e.key==='Enter')$('who').click()});
+$('profClose').addEventListener('click',()=>$('prof').classList.remove('on'));
+
+/* Saisie qui grandit, + en chevron */
+const fin=$('fin'),plus=$('plusBtn');
+const sync=()=>{const long=fin.textContent.trim().length>0;plus.classList.toggle('chev',long);plus.setAttribute('aria-label',long?'Réduire le champ':'Joindre')};
+fin.addEventListener('input',sync);
+plus.addEventListener('click',()=>{
+  if(plus.classList.contains('chev')){fin.blur();plus.classList.remove('chev');plus.setAttribute('aria-label','Joindre');return}
+  if(open===$('attach')){close();return}
+  show($('attach'));
+});
+let typing=null;
+$('typeDemo').addEventListener('click',()=>{
+  clearInterval(typing);fin.textContent='';sync();
+  const s='Je sors du métro, j\'arrive dans cinq minutes. Garde-moi une place à côté de toi, et des pop-corn si ce n\'est pas trop tard 🍿';let i=0;
+  typing=setInterval(()=>{fin.textContent=s.slice(0,++i);fin.scrollTop=fin.scrollHeight;sync();if(i>=s.length)clearInterval(typing)},28);
+});
+
+/* Envoyer : appui = barre → bulle ; maintien = anneau puis Programmer */
+const send=$('sendBtn'),ring=send.querySelector('.ring circle');
+let hold=null,held=false,t0=0,raf=0;
+const HOLD=550;
+function fill(){const k=Math.min(1,(performance.now()-t0)/HOLD);ring.style.strokeDashoffset=157*(1-k);if(k<1)raf=requestAnimationFrame(fill)}
+function resetRing(){cancelAnimationFrame(raf);ring.style.transition='stroke-dashoffset .2s';ring.style.strokeDashoffset=157;setTimeout(()=>ring.style.transition='',220)}
+send.addEventListener('pointerdown',e=>{held=false;t0=performance.now();ring.style.transition='';raf=requestAnimationFrame(fill);hold=setTimeout(()=>{held=true;resetRing();show($('sendMenu'),send,true)},HOLD)});
+const cancel=()=>{clearTimeout(hold);if(!held)resetRing()};
+send.addEventListener('pointerleave',cancel);send.addEventListener('pointercancel',cancel);
+send.addEventListener('pointerup',()=>{clearTimeout(hold);if(held)return;resetRing();doSend()});
+send.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doSend()}});
+function doSend(){
   clearInterval(typing);
-  chatP.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  fin.textContent = ''; unfolded = false; fit();
-  const chars = [...LONG]; let i = 0;
-  typing = setInterval(() => { fin.textContent += chars[i++]; fit(); fin.scrollTop = fin.scrollHeight; if (i >= chars.length) clearInterval(typing); }, still ? 1 : 32);
-});
-
-// Envoi : la barre devient la bulle
-const ringC = sendBtn.querySelector('.ring circle');
-let sending = false;
-const actions = {
-  toast: (it) => toast(`${(it.querySelector('span') ? it.querySelector('span').textContent : it.textContent).trim()}…`),
-  profile: () => setTimeout(openProfile, 200),
-  photo: () => sendPhoto(),
-  later: (it) => sendText(`⏰ Programmé : ${it.querySelector('span').textContent}`),
-  reply: () => toast('Répondre…'), copy: () => toast('Copié'), pinmsg: () => toast('Épinglé'), del: () => toast('Supprimé'),
-};
-function sendText(override) {
-  const text = override || fin.innerText.trim();
-  if (!text || sending) return;
-  sending = true; clearInterval(typing);
-  const from = rel(field);
-  const b = document.createElement('div');
-  b.className = 'b out'; b.textContent = text; b.style.visibility = 'hidden';
-  list.appendChild(b);
-  list.scrollTop = list.scrollHeight;
-  const to = rel(b);
-  const g = document.createElement('div');
-  g.className = 'ghost'; g.textContent = text;
-  chatP.appendChild(g);
-  bar.classList.add('away');
-  if (!override) { fin.textContent = ''; setTimeout(fit, 200); }
-  const frames = [
-    { left: `${from.x}px`, top: `${from.y}px`, width: `${from.w}px`, height: `${from.h}px`, borderRadius: '24px', padding: '0 16px', opacity: 0.85 },
-    { left: `${to.x - 8}px`, top: `${Math.min(from.y, to.y + 60) - 18}px`, width: `${to.w + 8}px`, height: `${to.h}px`, borderRadius: '22px', padding: '9px 14px', opacity: 1, offset: 0.3 },
-    { left: `${to.x}px`, top: `${to.y - 8}px`, width: `${to.w}px`, height: `${to.h}px`, borderRadius: '20px 20px 6px 20px', padding: '9px 14px', opacity: 1, offset: 0.82 },
-    { left: `${to.x}px`, top: `${to.y}px`, width: `${to.w}px`, height: `${to.h}px`, borderRadius: '20px 20px 6px 20px', padding: '9px 14px', opacity: 1 },
-  ];
-  const anim = g.animate(frames, { duration: still ? 1 : 640, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
-  anim.onfinish = () => {
-    b.style.visibility = ''; g.remove();
-    b.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.3,1.6,.5,1)' });
-    setTimeout(() => { bar.classList.remove('away'); sending = false; }, 80);
-    if (!override) setTimeout(reply, 700);
-  };
-}
-// Les trois points de saisie deviennent la réponse
-const REPLIES = ['Mdrr dépêche-toi alors', 'Je t\'attends pas 😌', 'Ok je mets pause, reviens vite 💜'];
-let ri = 0;
-function reply() {
-  const b = document.createElement('div');
-  b.className = 'b in';
-  b.innerHTML = '<div class="typing"><i></i><i></i><i></i></div>';
-  list.appendChild(b);
-  b.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3,1.5,.5,1)' });
-  list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
-  setTimeout(() => {
-    const w0 = b.offsetWidth, h0 = b.offsetHeight;
-    b.textContent = REPLIES[ri++ % REPLIES.length];
-    const w1 = b.offsetWidth, h1 = b.offsetHeight;
-    b.animate([{ width: `${w0}px`, height: `${h0}px`, color: 'transparent' }, { width: `${w1}px`, height: `${h1}px`, color: 'transparent', offset: 0.6 }, { width: `${w1}px`, height: `${h1}px`, color: '#f1ecff' }], { duration: still ? 1 : 420, easing: 'cubic-bezier(.3,1.2,.4,1)' });
-    list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
-  }, 1500);
-}
-pressable(sendBtn, {
-  tap: () => { if (!fin.textContent.trim()) fin.textContent = 'Encore un message 💌'; play(sendBtn.querySelector('svg.a-send')); sendText(); },
-  hold: () => {
-    ringC.style.transition = 'stroke-dashoffset .15s'; ringC.style.strokeDashoffset = 163;
-    openMorph(sendBtn, item('clock', 'Dans 1 heure', 'later') + item('clock', 'Ce soir, 21 h', 'later') + item('clock', 'Demain, 8 h', 'later'), 210, 154, (r) => ({ x: r.x + r.w - 210, y: r.y + r.h - 154 }));
-  },
-  holdMs: 650,
-  onDown: () => { ringC.style.transition = 'stroke-dashoffset .65s linear'; ringC.style.strokeDashoffset = 0; },
-  onCancel: () => { ringC.style.transition = 'stroke-dashoffset .2s'; ringC.style.strokeDashoffset = 163; },
-});
-
-// Photo : lueur liquide au vrai pourcentage
-function sendPhoto() {
-  const ph = document.createElement('div');
-  ph.className = 'photo';
-  ph.innerHTML = '<canvas aria-hidden="true"></canvas><div class="pic"></div><div class="pct">0 %</div>';
-  list.appendChild(ph);
-  list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
-  ph.animate([{ opacity: 0, transform: 'scale(.6) translateY(40px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,1.4,.5,1)' });
-  const v = view(ph.querySelector('canvas'), { mode: 0, rad: 20, seed: Math.random() * 40 });
-  let target = 0, shown = 0;
-  const step = () => { target = Math.min(1, target + 0.05 + Math.random() * 0.1); if (target < 1) setTimeout(step, 250 + Math.random() * 450); };
-  setTimeout(step, 400);
-  const pct = ph.querySelector('.pct');
-  const go = () => {
-    shown += (target - shown) * 0.08;
-    if (target >= 1 && 1 - shown < 0.004) shown = 1;
-    v.p = shown; pct.textContent = `${Math.round(shown * 100)} %`;
-    if (shown < 1) requestAnimationFrame(go);
-    else setTimeout(() => { ph.classList.add('done'); setTimeout(() => { const i = views.indexOf(v); if (i >= 0) views.splice(i, 1); }, 800); }, 500);
-  };
-  requestAnimationFrame(go);
+  const txt=fin.textContent.trim();if(!txt)return;
+  const p=chat.getBoundingClientRect(),f=$('field').getBoundingClientRect();
+  const g=document.createElement('div');g.className='ghost';g.textContent=txt;
+  Object.assign(g.style,{left:(f.left-p.left)+'px',top:(f.top-p.top)+'px',width:f.width+'px',maxHeight:f.height+'px',overflow:'hidden',background:'var(--card)',color:'var(--ink)'});
+  chat.appendChild(g);
+  fin.textContent='';sync();
+  const b=document.createElement('div');b.className='b out';b.innerHTML=esc(txt)+'<time>12:05</time>';b.style.visibility='hidden';
+  list.appendChild(b);toEnd();
+  requestAnimationFrame(()=>{const r=b.getBoundingClientRect();Object.assign(g.style,{left:(r.left-p.left)+'px',top:(r.top-p.top)+'px',width:r.width+'px',maxHeight:r.height+'px',background:'var(--mine)',color:'#141414'})});
+  setTimeout(()=>{b.style.visibility='';g.remove()},360);
 }
 
-// Maintenir un message : il se soulève, réactions et actions sortent (et s'étirent aussi)
-list.addEventListener('pointerdown', (e) => {
-  const b = e.target.closest('.b');
-  if (!b || menu) return;
-  const x0 = e.clientX, y0 = e.clientY;
-  const t = setTimeout(() => {
-    b.classList.add('lift');
-    const r = rel(b);
-    const mine = b.classList.contains('out');
-    const box = document.createElement('div');
-    box.className = 'reacts';
-    box.innerHTML = ['💜', '😂', '😍', '😮', '😢', '👍'].map((x, i) => `<button style="animation-delay:${i * 35}ms" data-act="react" aria-label="Réagir ${x}">${x}</button>`).join('');
-    chatP.appendChild(box);
-    Object.assign(box.style, { left: `${Math.max(10, Math.min(r.x, W() - 264))}px`, top: `${Math.max(70, r.y - 58)}px` });
-    box.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.3,1.5,.5,1)' });
-    requestAnimationFrame(() => box.classList.add('on'));
-    stretchy(box, (k) => {
-      let rx = b.querySelector('.rx'); if (!rx) { rx = document.createElement('span'); rx.className = 'rx'; b.appendChild(rx); }
-      rx.textContent = k.textContent;
-      rx.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
-      closeMorph();
-    });
-    openMorph(b, item('reply', 'Répondre', 'reply') + item('copy', 'Copier', 'copy') + item('pinmsg', 'Épingler', 'pinmsg') + '<div class="sep"></div>' + item('trash', 'Supprimer', 'del', 'red'), 200, 4 * 48 + 11,
-      () => ({ x: mine ? r.x + r.w - 200 : r.x, y: Math.min(r.y + r.h + 10, chatP.clientHeight - 230) }));
-    b.classList.remove('hid');
-    menu.extra = () => { box.remove(); b.classList.remove('lift'); };
-  }, 420);
-  const cancel = () => { clearTimeout(t); list.removeEventListener('pointermove', mv); };
-  const mv = (ev) => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) cancel(); };
-  list.addEventListener('pointermove', mv);
-  b.addEventListener('pointerup', cancel, { once: true });
-  b.addEventListener('pointerleave', cancel, { once: true });
-  b.addEventListener('pointercancel', cancel, { once: true });
+/* Points d'écriture → réponse */
+$('replyDemo').addEventListener('click',()=>{
+  const t=document.createElement('div');t.className='typing';t.innerHTML='<i></i><i></i><i></i>';list.appendChild(t);toEnd();
+  setTimeout(()=>{t.style.width=t.offsetWidth+'px';t.style.height=t.offsetHeight+'px';t.innerHTML='';
+    requestAnimationFrame(()=>{t.style.width='230px';t.style.height='64px'});
+    setTimeout(()=>{t.className='b in';t.style.width='';t.style.height='';t.innerHTML='J\'ai gardé ta place, dépêche-toi 😘<time>12:06</time>';toEnd()},280)},1600);
 });
-scrim.addEventListener('click', () => { closeMorph(); closeProfile(); split(false); });
 
-// Date qui colle en haut et se réduit en pastille
-const stick = $('stick'), days = [...list.querySelectorAll('.day')];
-let idle = 0;
-function onScroll() {
-  stick.style.top = `${list.offsetTop + 8}px`;
-  let cur = null;
-  for (const d of days) if (d.offsetTop - list.scrollTop < 8) cur = d;
-  days.forEach((d) => { d.style.visibility = d === cur ? 'hidden' : ''; });
-  if (!cur) { stick.classList.remove('on', 'mini'); return; }
-  if (stick.textContent !== cur.textContent) stick.textContent = cur.textContent;
-  stick.classList.add('on'); stick.classList.remove('mini');
-  clearTimeout(idle);
-  idle = setTimeout(() => stick.classList.add('mini'), 1300);
-}
-list.addEventListener('scroll', onScroll, { passive: true });
-fit();
-list.scrollTop = list.scrollHeight;
-onScroll();
-
-// Barre d'onglets : maintenir et glisser la bulle
-const tabs = $('tabs'), sel = $('sel'), tbs = [...tabs.querySelectorAll('button')];
-let cur = 0, held = false, ht = 0;
-const placeSel = (i) => { cur = i; sel.style.left = `calc(6px + ${i} * (100% - 12px) / 4)`; tbs.forEach((b, j) => b.classList.toggle('on', j === i)); play(tbs[i].querySelector('svg.i')); };
-tbs.forEach((b, i) => b.addEventListener('click', () => { if (!held) placeSel(i); }));
-tabs.addEventListener('pointerdown', (e) => {
-  const id = e.pointerId;
-  ht = setTimeout(() => { held = true; sel.classList.add('held'); try { tabs.setPointerCapture(id); } catch (err) { /* rien */ } }, 300);
+/* Photo envoyée : anneau de progression */
+$('photoDemo').addEventListener('click',()=>{
+  const b=document.createElement('div');b.className='b out ph';
+  b.innerHTML='<div class="img"><div class="prog"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20" stroke-dasharray="126" stroke-dashoffset="126"/></svg>'+ico('send',16)+'</div></div>';
+  list.appendChild(b);toEnd();
+  const c=b.querySelector('circle');let k=0;
+  const iv=setInterval(()=>{k=Math.min(1,k+.04);c.setAttribute('stroke-dashoffset',126*(1-k));if(k>=1){clearInterval(iv);const pr=b.querySelector('.prog');pr.style.transition='opacity .25s';pr.style.opacity=0;setTimeout(()=>pr.remove(),260)}},60);
 });
-tabs.addEventListener('pointermove', (e) => {
-  if (!held) return;
-  const r = tabs.getBoundingClientRect();
-  const i = Math.max(0, Math.min(3, Math.floor(((e.clientX - r.left) / r.width) * 4)));
-  if (i !== cur) placeSel(i);
-});
-const endHold = () => { clearTimeout(ht); if (held) { sel.classList.remove('held'); setTimeout(() => { held = false; }, 50); } };
-tabs.addEventListener('pointerup', endHold);
-tabs.addEventListener('pointercancel', endHold);
 
-const CAT = [
-  [1, 'Le bouton devient le menu', 'Le rond grandit en menu au lieu d\'ouvrir une boîte à côté, et redevient rond en se fermant. Un seul appui.', '⋮, +, programmer, actions d\'un message'],
-  [1, 'Menu qu\'on étire', 'On tire le menu depuis n\'importe où : il s\'étire vers le doigt et revient en rebondissant. Pas de survol, on touche l\'option voulue.', 'Tous les menus et les réactions'],
-  [1, 'Deux boutons qui fusionnent', 'Appel et vidéo dans une seule goutte, du même verre que Retour et ⋮, qui se sépare en deux.', 'En-tête du chat'],
-  [1, 'La fiche sort du bouton', 'Le profil s\'ouvre en grandissant depuis l\'avatar, et y retourne quand on le tire vers le bas.', 'Avatar → profil'],
-  [1, 'La barre devient la bulle', 'Le texte quitte la barre, prend le dégradé, rétrécit en bulle et rejoint la conversation ; la barre remonte.', 'Envoi de message'],
-  [1, 'Barre de saisie qui grandit', 'En tapant un long message, la barre s\'agrandit en douceur et le bouton + se replie en flèche.', 'Saisie'],
-  [1, 'Date qui colle et rétrécit', 'La date du jour reste en haut pendant le défilement et se réduit en pastille.', 'Conversation'],
-  [1, 'Les points deviennent la réponse', '« En train d\'écrire » s\'élargit et devient directement le message reçu.', 'Réception'],
-  [1, 'Maintenir pour plus', 'Un anneau se remplit pendant l\'appui, puis le bouton se change en choix.', 'Envoyer → programmer'],
-  [1, 'Lueur liquide au pourcentage', 'Le dégradé coule depuis les bords de la photo et la remplit au vrai pourcentage.', 'Envoi de photos et vidéos'],
-  [1, 'Toutes les icônes bougent', 'Chaque icône d\'un menu joue son petit geste à l\'ouverture.', 'Menus, +, onglets'],
-  [0, 'Glisser pour répondre', 'La bulle suit le doigt ; la flèche de réponse grossit et s\'allume quand c\'est validé.', 'Messages'],
-  [0, 'Nouveaux messages → descendre', 'La pastille « 3 nouveaux » se change en bouton rond « tout en bas » quand on remonte.', 'Conversation'],
-  [0, 'Micro à verrouiller', 'Maintenir pour parler ; glisser vers le cadenas, qui s\'étire comme la goutte d\'appel.', 'Vocaux'],
-  [0, 'Aperçu en maintenant', 'Une photo maintenue flotte en grand, lâcher la repose.', 'Médias, album'],
+/* Sous le doigt */
+document.querySelectorAll('.fx').forEach(el=>{
+  const fx=el.dataset.fx;
+  el.addEventListener('pointerdown',e=>{
+    if(fx==='glow'){const r=el.getBoundingClientRect();el.style.setProperty('--x',(e.clientX-r.left)+'px');el.style.setProperty('--y',(e.clientY-r.top)+'px')}
+    if(fx!=='sweep')el.classList.add('dn');e.stopPropagation();
+  });
+  el.addEventListener('pointermove',e=>{if(fx==='glow'&&el.classList.contains('dn')){const r=el.getBoundingClientRect();el.style.setProperty('--x',(e.clientX-r.left)+'px');el.style.setProperty('--y',(e.clientY-r.top)+'px')}});
+  const up=()=>{el.classList.remove('dn');if(fx==='sweep'){el.classList.remove('sw');void el.offsetWidth;el.classList.add('sw')}};
+  el.addEventListener('pointerup',up);el.addEventListener('pointerleave',()=>el.classList.remove('dn'));el.addEventListener('pointercancel',()=>el.classList.remove('dn'));
+});
+
+/* Accueil */
+const QA=[['lily','Pense à toi'],['phone','Appeler'],['loc','Position'],['cam','Photo']];
+$('qa').innerHTML=QA.map((q,i)=>`<button data-i="${i}" class="fx" data-fx="none"><i>${ico(q[0],22)}</i>${q[1]}</button>`).join('');
+const TD=[['smile','Humeur','Sereine'],['drop','Cycle','Jour 12'],['route','Distance','3 km'],['music','Musique','Nuits d\'été'],['cal','Prochaine fois','dans 4 j']];
+$('today').innerHTML=TD.map(r=>`<button class="row wake fx" data-fx="wake" style="border-radius:0;border:0;border-top:1px solid var(--hair);background:none;padding:0 16px"><span class="bd" data-bg="horizon" style="background-image:url(${BG.horizon})"></span>${ico(r[0])}<span>${r[1]}</span><small>${r[2]}</small></button>`).join('');
+$('today').querySelectorAll('.fx').forEach(el=>{el.addEventListener('pointerdown',()=>el.classList.add('dn'));['pointerup','pointerleave','pointercancel'].forEach(t=>el.addEventListener(t,()=>el.classList.remove('dn')))});
+const homeP=$('homeP');
+const hcalls=calls.cloneNode(true);hcalls.id='hcalls';homeP.appendChild(hcalls);
+const callQ=$('qa').querySelector('[data-i="1"]');
+let hq=null;
+callQ.addEventListener('pointerdown',()=>{hq=setTimeout(()=>{const p=homeP.getBoundingClientRect(),b=callQ.querySelector('i').getBoundingClientRect();hcalls.style.left=(b.left-p.left+4)+'px';hcalls.style.top=(b.bottom-p.top+8)+'px';hcalls.classList.add('on')},420)});
+['pointerup','pointerleave'].forEach(t=>callQ.addEventListener(t,()=>clearTimeout(hq)));
+hcalls.addEventListener('click',()=>hcalls.classList.remove('on'));
+homeP.addEventListener('pointerdown',e=>{if(!e.target.closest('#hcalls')&&!e.target.closest('[data-i="1"]'))hcalls.classList.remove('on')});
+const hprof=$('prof').cloneNode(true);hprof.id='hprof';hprof.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));hprof.style.setProperty('clip-path','circle(0 at 46px 70px)');homeP.appendChild(hprof);
+$('hAv').addEventListener('click',()=>{hprof.style.setProperty('clip-path','circle(150% at 46px 70px)')});
+hprof.querySelector('.close').addEventListener('click',()=>hprof.style.setProperty('clip-path','circle(0 at 46px 70px)'));
+const TABS=[['chat','Messages'],['heart','Nous'],['map','Carte'],['user','Profil']];
+const tabs=$('tabs'),ind=$('ind');
+tabs.insertAdjacentHTML('beforeend',TABS.map((t,i)=>`<button aria-label="${t[1]}" data-i="${i}" class="${i===1?'on':''}">${ico(t[0],22)}</button>`).join(''));
+const goTab=i=>{ind.style.transform=`translateX(${i*68}px)`;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===i))};
+goTab(1);
+let tabT=null;
+tabs.querySelectorAll('button').forEach(b=>{
+  b.addEventListener('pointerdown',()=>{tabT=setTimeout(()=>{tabs.classList.add('held');ind.style.transform=`translateX(${b.dataset.i*68}px) scale(1.06)`},220)});
+  b.addEventListener('pointerup',()=>{clearTimeout(tabT);tabs.classList.remove('held');goTab(+b.dataset.i)});
+  b.addEventListener('pointerleave',()=>{clearTimeout(tabT);tabs.classList.remove('held')});
+});
+
+/* Catalogue des interactions créées */
+const INT=[
+ ['M','Menu qui sort du bouton','Le menu naît du bouton touché et s\'étire si on le tire, au lieu d\'une feuille venue du bas.','Planche, à intégrer'],
+ ['D','Appel qui se dédouble','Le bouton laisse sortir deux ronds séparés (vocal, vidéo), sans liaison.','Planche, à intégrer'],
+ ['P','Profil qui sort de l\'avatar','La fiche s\'ouvre en cercle depuis la photo touchée.','Planche, à intégrer'],
+ ['B','Champ qui grandit','Le champ s\'allonge ligne par ligne ; le bouton voisin se replie en chevron pour le réduire.','Planche, à intégrer'],
+ ['A','Anneau de maintien','Un fin anneau lilas se remplit pendant l\'appui long, puis l\'action cachée sort.','Planche, à intégrer'],
+ ['G','Barre → bulle','Le texte quitte la barre et devient la bulle à sa place dans la liste.','Planche, à intégrer'],
+ ['R','Points → réponse','La bulle « écrit… » s\'élargit et devient le message reçu.','Planche, à intégrer'],
+ ['S','Pastille collante','Le titre de la section affichée (date, mois, groupe) reste collé en pastille en haut.','Planche, à intégrer'],
+ ['O','Onglet maintenu','La pastille d\'onglet grossit sous le doigt et suit le doigt avant de se poser.','Planche, à intégrer'],
+ ['L','Lueur','Lumière douce qui suit le doigt sur un bouton Grain.','Planche, à intégrer'],
+ ['W','Balayage','Un reflet traverse le bouton au lâcher pour confirmer.','Planche, à intégrer'],
+ ['E','Fond qui s\'éveille','Le fond à grain d\'une carte se rallume pendant l\'appui.','Planche, à intégrer'],
+ ['T','Anneau de transfert','La progression d\'un envoi ou d\'un téléchargement en anneau, sans shader.','Planche, à intégrer']
 ];
-$('cat').innerHTML = CAT.map(([on, t, d, w]) => `<div class="${on ? 'in' : ''}"><span class="st">${on ? 'Dans la planche' : 'Idée'}</span><h3>${t}</h3><p>${d}</p><p class="muted" style="margin-top:6px">${w}</p></div>`).join('');
+const NAME=Object.fromEntries(INT.map(i=>[i[0],i[1]]));
+$('cat').innerHTML=INT.map(i=>`<div><i>${i[0]}</i><span><b>${esc(i[1])}</b><span>${esc(i[2])}</span><em>${esc(i[3])}</em></span></div>`).join('');
+
+/* Écrans décortiqués : [nom, d'où, ce qu'il y a, [[lettre, où, fort?]]] */
+const SCR=[
+ ['Nous (accueil)','Onglet Nous · fond Horizon','Photo de l\'autre (56) avec état et distance, cloche des demandes, carte du dernier message (glisser = répondre, appui long = arc de réactions) avec bouton Grain rond, quatre actions rondes (Pense à toi, Appeler, Position, Photo), liste « Aujourd\'hui » (Humeur, Cycle, Distance, Musique, Prochaine fois), grille des médias, barre d\'onglets.',
+  [['E','Carte du dernier message et lignes « Aujourd\'hui » : le fond s\'éveille sous le doigt.',1],['D','Appui long sur « Appeler » : vocal et vidéo sortent du rond.',1],['P','Photo en haut : la fiche de l\'autre s\'ouvre depuis la photo au lieu d\'ouvrir la page Contact.',1],['L','Bouton Grain rond de la carte du message.'],['M','Appui long sur « Position » : les durées de partage sortent du rond (le rail actuel reste pour le glisser).'],['A','Appui long sur « Pense à toi » : anneau puis pensée forte, comme le lys.'],['O','Barre d\'onglets.']]],
+ ['Messages','Onglet Messages','Recherche, catégories à pastille glissante, lignes de conversation (aperçu, « écrit… », transferts), tirer pour rafraîchir, cloche, bouton QR code, résultats de recherche avec le nombre de messages.',
+  [['M','Appui long sur une conversation : épingler, muet, supprimer sortent de la ligne.',1],['E','Ligne pressée.'],['S','Titres « Épinglées » et « Récentes », puis « Messages · N trouvés » collés en haut pendant la recherche.'],['O','Barre d\'onglets.']]],
+ ['Conversation','Depuis Messages ou Nous','En-tête (retour, avatar 38 avec humeur, nom et état, minuteur éphémère, téléphone, ⋮), liste des bulles (les miennes claires, les siennes violet sombre), dates, réponses citées, réactions, vocaux, médias, stickers, barre de saisie (+, champ, émojis, Envoyer ou micro), menus et feuille de pièces jointes, recherche dans la conversation.',
+  [['M','⋮, + et appui long sur une bulle : les menus sortent de leur bouton et s\'étirent.',1],['D','Téléphone de l\'en-tête.',1],['P','Avatar et nom de l\'en-tête.',1],['B','Champ de saisie et + qui se replie en chevron.',1],['A','Maintien d\'Envoyer : programmer, éphémère, sans son.',1],['G','Chaque envoi.'],['R','Quand l\'autre écrit puis envoie.'],['S','Date du jour affiché, collée sous l\'en-tête.'],['T','Photos, vidéos et fichiers envoyés ou reçus.']]],
+ ['Pense à toi','Action ronde de Nous','Le lys (appui = pensée, maintien = pensée forte), lanternes des pensées reçues, pouce contre pouce en bas (le cercle se remplit, ondes toutes les 1,2 s).',
+  [['A','Maintien du lys : montrer l\'anneau qui se remplit avant la pensée forte.',1],['E','Fond qui s\'éveille quand une pensée arrive.'],['L','Lys sous le doigt.']]],
+ ['Cycle','Ligne Cycle de Nous','Anneau du jour du cycle, listes sur surface (règles, fin, douleur, médicaments sur 12 h), calendrier des phases qu\'on glisse de mois en mois.',
+  [['M','Appui long sur un jour du calendrier : règles commencées, fin, douleur sortent du jour.',1],['S','Mois affiché collé en pastille quand on fait défiler le calendrier.'],['A','Maintien de « Règles commencées » pour confirmer sans feuille.'],['E','Lignes des listes.']]],
+ ['Nos dates','Ligne Prochaine fois de Nous','Arc du compte à rebours qui se remplit, petit calendrier lilas, feuille pour la prochaine fois ou une date à ne pas oublier, pastille Date qu\'on dépose sur la semaine.',
+  [['M','Appui long sur une date : modifier, supprimer.',1],['S','Années collées en pastille dans la liste des dates.'],['E','Carte de la prochaine fois.'],['W','« Enregistrer » de la feuille.']]],
+ ['Musique','Ligne Musique de Nous','Pile de pochettes qu\'on jette d\'un revers, fond aux couleurs de la pochette, cœur qui bat avec onde rose (« … le saura »), appui long : écouter ou dire qu\'on aime.',
+  [['M','Appui long sur la pochette : le menu sort de la carte au lieu d\'une feuille.',1],['L','« Lui dire que tu aimes ».']]],
+ ['Carte','Onglet Carte','Carte violette et calme, pastilles des visages, fiche de la position, fil entre les deux, ping, pastille « en direct », positions grisées après la fin.',
+  [['P','Pastille de l\'autre : sa fiche sort de la pastille.',1],['M','Bouton de partage : les durées sortent du bouton.'],['A','Maintien de « Partager » : démarrer en direct tout de suite.'],['O','Barre d\'onglets.']]],
+ ['Contact (profil de l\'autre)','Photo de l\'autre','Fond Horizon, grande photo, cartes d\'action (Écrire…), notifications de la conversation, éphémères.',
+  [['P','Devient la fiche qui sort de l\'avatar (en-tête de la conversation, photo de Nous, pastille de la carte).',1],['E','Cartes d\'action.'],['M','Appui long sur la photo : voir, enregistrer.']]],
+ ['Profil','Onglet Profil','Ma carte (photo et nom) avec crayon qui devient une coche, réglages les plus utiles en groupes, « Tous les réglages », lié à l\'autre.',
+  [['B','Nom en cours d\'écriture : le champ grandit, le crayon se replie en coche.',1],['E','Lignes de réglages.'],['O','Barre d\'onglets.']]],
+ ['Réglages','Profil → Tous les réglages','Groupes de lignes, interrupteurs, langue, fonds par page, sécurité (empreinte ou code), ce que les serveurs voient, diagnostic.',
+  [['M','Petits choix (langue, fond d\'une page) : le menu sort de la ligne au lieu d\'une feuille.',1],['S','Titre du groupe collé en haut.'],['E','Lignes pressées.']]],
+ ['Médias','⋮ → Médias, ou profil','Trois onglets à pastille glissante, grille, visionneuse qui s\'ouvre depuis la vignette, sélection par appui long puis Enregistrer ou Masquer.',
+  [['S','Mois collé en pastille au-dessus de la grille.',1],['M','Appui long sur une vignette : enregistrer, masquer, répondre.'],['O','Pastille des trois onglets maintenue.'],['T','Vignettes en cours de réception.']]],
+ ['Appel','Téléphone ou notification','Fond Horizon, photo du contact au centre, boutons ronds clairs, vidéo plein écran avec vignette, réduction en pastille.',
+  [['M','Haut-parleur : les sorties audio sortent du bouton.',1],['D','Bouton vidéo en audio : bascule et retour.'],['L','Boutons ronds de l\'appel.']]],
+ ['Caméra','+ → Caméra, action Photo','Déclencheur (appui = photo, maintien = vidéo), cadenas à gauche, zoom en glissant vers le haut, retournement à deux doigts.',
+  [['A','Anneau du déclencheur qui montre la durée filmée.',1],['M','Flash et minuteur qui sortent de leur bouton.']]],
+ ['Verrouillage','Ouverture de l\'app','Fond Horizon, code ou empreinte, secousse à l\'erreur, éclosion puis portes qui s\'ouvrent sur l\'accueil.',
+  [['L','Touches du pavé de code.'],['E','Fond qui s\'éveille à l\'empreinte reconnue.']]],
+ ['Bienvenue','Premier lancement','Fond Améthyste, étapes, boutons Grain et Fumé, autorisations, choix du nom et de la photo.',
+  [['W','Bouton Grain principal de chaque étape.',1],['B','Champ du nom.'],['L','Boutons Grain.']]],
+ ['Demandes','Cloche de Nous ou Messages','Fond Améthyste, cartes de demande avec Accepter et Refuser, la carte s\'efface avant de quitter la liste.',
+  [['W','« Accepter ».',1],['M','Appui long sur la carte : bloquer.'],['E','Carte pressée.']]],
+ ['Stockage','Profil → Stockage','Barre par type qui s\'étend à l\'ouverture, liste des conversations avec fine barre et taille, nettoyage automatique.',
+  [['M','Appui long sur une conversation : libérer ses médias.',1],['E','Lignes pressées.'],['T','Nettoyage en cours.']]],
+ ['Notifications','Réglages de la conversation','Un interrupteur par type, toute la ligne se touche, puis les autorisations du téléphone.',
+  [['E','Lignes pressées.']]],
+ ['Scanner','Bouton QR code','Cadre qui cherche, ligne qui balaie, verrouillage en vert, quart de tour qui révèle la poire.',
+  [['E','Fond qui s\'éveille quand le code est lu.'],['W','« Ajouter » après la lecture.']]],
+ ['Mise à jour','Popup après mise à jour, écran de mise à jour','Fond Améthyste, nouveautés, bouton Grain.',
+  [['T','Téléchargement en anneau autour du bouton.',1],['W','« Mettre à jour ».']]],
+ ['Feuilles et dialogues','Partout','Feuille qui monte du bas avec poignée, dialogues, toasts.',
+  [['M','Les petites feuilles de choix deviennent des menus qui sortent de leur bouton.',1],['A','Confirmations sensibles (vider, supprimer) par maintien plutôt que par dialogue.']]]
+];
+let uses=0;SCR.forEach(s=>uses+=s[3].length);
+$('nInt').textContent=INT.length;$('nScr').textContent=SCR.length;$('nUse').textContent=uses;
+const draw=f=>{
+  $('screens').innerHTML=SCR.map(s=>{
+    const has=!f||s[3].some(u=>u[0]===f);
+    const items=s[3].filter(u=>!f||u[0]===f);
+    return `<article class="sc${has?'':' dim'}"><header><h3>${esc(s[0])}</h3><small>${esc(s[1])}</small></header><p class="has">${esc(s[2])}</p><ul>${items.map(u=>`<li class="${u[2]?'hot':''}" title="${esc(NAME[u[0]])}"><i>${u[0]}</i><span>${esc(u[1])}</span></li>`).join('')}</ul></article>`;
+  }).join('');
+};
+$('filt').innerHTML=`<button aria-pressed="true" data-f="">Tout</button>`+INT.map(i=>`<button aria-pressed="false" data-f="${i[0]}">${i[0]} · ${esc(i[1])}</button>`).join('');
+$('filt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('filt').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw(b.dataset.f)});
+draw('');
+
+/* Déjà dans l'app */
+const DONE=[['01','Tirer pour rafraîchir'],['03','Glisser pour répondre, arc de réactions'],['04 · 21','Lanternes de Pense à toi, anneau du pouce, lancer'],['05','Photo qui respire pendant l\'appel'],['06','Rail de durée de la position'],['08','Roue des humeurs'],['09','Anneau du cycle'],['10','Fil et ping de la carte'],['11','Pile de pochettes'],['12','Compte à rebours, date déposée sur la semaine'],['18','Pastille des onglets qui glisse'],['19','Quart de tour du scanner'],['20','Éclosion et portes du verrouillage']];
+$('board').innerHTML=DONE.map(d=>`<div><b>${d[0]}</b> · ${esc(d[1])}</div>`).join('');
+
+addEventListener('claude:export',e=>e.detail.setRows('#screens',SCR.flatMap(s=>s[3].map(u=>({'Écran':s[0],'Interaction':u[0]+' · '+NAME[u[0]],'Où':u[1],'Prioritaire':u[2]?'oui':''})))));
 }
 </script>
 </body>

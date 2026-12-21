@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { noteTouch } from './src/components/touchPoint';
 import { AppState, BackHandler, Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Reanimated, { Easing, LayoutAnimationConfig, makeMutable, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -26,6 +27,7 @@ import { clearNotificationTarget, CYCLE_TARGET, MOOD_TARGET, PENSE_PREFIX, REQUE
 import { chat } from './src/chat/manager';
 import { BottomBar, Tab } from './src/components/BottomBar';
 import { DialogHost, showDialog } from './src/components/dialog';
+import { PopMenuHost } from './src/components/popMenu';
 import { ErrorBoundary, ErrorScreen } from './src/components/ErrorBoundary';
 import { deriveSharedSecret, getVerificationCode, Identity, PairingLink, parsePairingLink } from './src/crypto/pairing';
 import { PairSheet, type PairMode } from './src/components/PairSheet';
@@ -209,7 +211,8 @@ function acceptFromLaunch(initial: InitialNotification | null) {
 export default function Root() {
   return (
     // Racine des gestes (gesture-handler) pour toute l'app : bulles, micro, éditeur…
-    <GestureHandlerRootView style={rootStyle.flex}>
+    // La racine note aussi le dernier point touché : les boîtes de dialogue en sortent (touchPoint).
+    <GestureHandlerRootView style={rootStyle.flex} onTouchStart={(event) => noteTouch(event.nativeEvent.pageX, event.nativeEvent.pageY)}>
       <ErrorBoundary name="app">
         <App />
       </ErrorBoundary>
@@ -797,7 +800,7 @@ function App() {
       );
     }
     if (current.name === 'map') {
-      return <MapScreen contacts={contacts} focus={current.focus} onBack={() => setRoute(parentOf(current) ?? { name: 'home' })} onOpenChat={(publicKey) => setRoute({ name: 'chat', publicKey })} />;
+      return <MapScreen contacts={contacts} focus={current.focus} onBack={() => setRoute(parentOf(current) ?? { name: 'home' })} onOpenChat={(publicKey, intent) => setRoute({ name: 'chat', publicKey, intent })} onProfile={(publicKey) => setRoute({ name: 'contact', publicKey })} onMedia={(publicKey) => setRoute({ name: 'media', publicKey })} />;
     }
     if (current.name === 'settingsPage') {
       const back = () => setRoute({ name: 'profile' });
@@ -928,6 +931,7 @@ function App() {
         onRequests={() => setRoute({ name: 'requests' })}
         onOpenChat={(contact, reply) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: reply ? 'reply' : undefined })}
         onProfile={(contact) => setRoute({ name: 'contact', publicKey: contact.publicKey })}
+        onSearch={(contact) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: 'search' })}
         onMedia={(contact) => setRoute({ name: 'media', publicKey: contact.publicKey })}
         onPense={(contact) => setRoute({ name: 'pense', publicKey: contact.publicKey })}
         onDates={() => setRoute({ name: 'dates' })}
@@ -1129,6 +1133,7 @@ function App() {
         updatedInfo.pages.length > 0 ? <WhatsNew pages={updatedInfo.pages} onClose={closeUpdated} /> : <UpdatedPopup info={updatedInfo} onClose={closeUpdated} />
       )}
       {identity && !error && <ShareReceiver contacts={contacts} ready={!blocked} onSent={(publicKey) => setRoute({ name: 'chat', publicKey })} />}
+      <PopMenuHost />
       <DialogHost />
       {themeFade}
       {locked !== false && <LockScreen waiting={locked === null} onUnlock={() => setLocked(false)} />}

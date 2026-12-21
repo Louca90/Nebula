@@ -8,7 +8,8 @@
       "expo.modules.pearnative.PearCameraModule",
       "expo.modules.pearnative.PearVideoModule",
       "expo.modules.pearnative.PearChronometerModule",
-      "expo.modules.pearnative.NebulaBlurModule"
+      "expo.modules.pearnative.NebulaBlurModule",
+      "expo.modules.pearnative.NebulaLiquidModule"
     ]
   }
 }
