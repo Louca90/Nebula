@@ -12,7 +12,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { haptics } from '../../haptics';
 import * as Sharing from 'expo-sharing';
-import { Bell, Copy, Download, Forward, Images, Pencil, Phone, Pin, PinOff, Reply, Search, Send, Timer, Trash2, UserRound, Video } from 'lucide-react-native';
+import { Bell, Copy, Download, Forward, Images, Pencil, Phone, Pin, PinOff, Reply, Search, Send, Sticker, Timer, Trash2, UserRound, Video } from 'lucide-react-native';
 
 import { deleteMessages, getContactProfile, getLastMessage, getContactRows, getConversationSettings, getMutedKinds, getDraft, getMessagePosition, getMessages, getMessageTimeAt, getNewerMessageTime, getPeerState, getPinnedMessages, isBlocked, Message, setDraft as saveDraft } from '../../chat/database';
 import { formatSize, MAX_FILE_BYTES } from '../../chat/files';
@@ -31,7 +31,7 @@ import { ChatHeader } from './components/ChatHeader';
 import { ChatSearch } from './components/ChatSearch';
 import { ChatMenu, ChatMenuItem } from './components/ChatMenu';
 
-import { BellIcon, CopyIcon, PhoneIcon, PinIcon, SearchIcon, TrashIcon, VideoIcon, SendIcon, ReplyIcon, PencilIcon, DownloadIcon, ForwardIcon, PinOffIcon, UserRoundIcon, TimerIcon, ImagesIcon } from '../../components/AnimatedIcons';
+import { BellIcon, CopyIcon, PhoneIcon, PinIcon, SearchIcon, TrashIcon, VideoIcon, SendIcon, ReplyIcon, PencilIcon, DownloadIcon, ForwardIcon, PinOffIcon, UserRoundIcon, TimerIcon, ImagesIcon, StickerIcon } from '../../components/AnimatedIcons';
 import { LocationSheet, ShareChoice } from './components/LocationSheet';
 import { DraftPreviewCard } from './components/LinkPreview';
 import { PreparingCard } from './components/PreparingCard';
@@ -53,7 +53,8 @@ import { ReactionsSheet } from './components/ReactionsSheet';
 import { ScheduleSheet, scheduleLabel } from './components/ScheduleSheet';
 import { Toast } from './components/Toast';
 import { TypingBubble } from './components/TypingBubble';
-import { dayLabel, ephemeralLabel, nextVoice } from './format';
+import { dayLabel, ephemeralLabel, isMediaDeleted, isSticker, nextVoice } from './format';
+import { addStickerFrom, hasStickerFrom } from '../../chat/stickers';
 import { JUMP_PULSE_DELAY_MS, LIKE } from './constants';
 import { useChatScroll } from './hooks/useChatScroll';
 import { freshLocation } from '../../../modules/pear-native';
@@ -431,6 +432,21 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     }
   };
 
+  const keepSticker = async (message: Message) => {
+    if (hasStickerFrom(message.id)) {
+      setToast({ text: t('stickers.dejaAjoute'), token: Date.now() });
+      return;
+    }
+    try {
+      const plain = await exportCopy(message.file_uri ?? '', `sticker-${message.id}.png`);
+      const added = addStickerFrom(message.id, plain);
+      haptics.select();
+      setToast({ text: t(added ? 'stickers.ajoute' : 'stickers.dejaAjoute'), token: Date.now() });
+    } catch (e) {
+      showDialog(t('stickers.echec'), String(e));
+    }
+  };
+
   const schedule = (time: number) => {
     const text = draft.trim();
     if (!text) return;
@@ -476,6 +492,10 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
       : []),
     ...((message.kind === 'image' || message.kind === 'video') && message.file_uri
       ? [{ label: t('commun.enregistrer'), icon: Download, animated: DownloadIcon, onPress: () => saveMedia(message) }]
+      : []),
+    // Un sticker qu'elle m'a envoyé : je peux le garder dans mes stickers.
+    ...(isSticker(message) && !message.mine && message.file_uri && !isMediaDeleted(message) && message.status !== 'receiving' && message.status !== 'offered'
+      ? [{ label: t('stickers.ajouterAMes'), icon: Sticker, animated: StickerIcon, onPress: () => keepSticker(message) }]
       : []),
     ...(message.kind !== 'text' && (!message.file_uri || message.status === 'offered' || message.status === 'receiving')
       ? []

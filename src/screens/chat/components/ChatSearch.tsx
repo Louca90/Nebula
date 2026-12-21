@@ -4,7 +4,7 @@ import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-
 import { EASE, spring } from '../../../motion';
 import { ArrowLeft } from 'lucide-react-native';
 
-import { searchMessages } from '../../../chat/database';
+import { countMessages, searchMessages } from '../../../chat/database';
 import { MessageHitRow } from '../../../components/MessageHits';
 import { SearchField } from '../../../components/SearchField';
 import { IconButton, useInsets } from '../../../components/ui';
@@ -33,7 +33,9 @@ export function ChatSearch({ contactKey, name, onClose, onPick }: Props) {
   const reveal = useSharedValue(0);
   const barStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, reveal.get() * 2), transform: [{ translateX: (1 - reveal.get()) * 48 }, { scaleX: 0.55 + 0.45 * reveal.get() }] }));
   const backStyle = useAnimatedStyle(() => ({ opacity: Math.max(0, reveal.get() * 2 - 1), transform: [{ translateX: (1 - reveal.get()) * -12 }] }));
-  const hits = useMemo(() => searchMessages(query, contactKey), [query, contactKey]);
+  // Tous les messages trouvés (jusqu'à 500 dans la liste), et leur nombre exact au-dessus.
+  const hits = useMemo(() => searchMessages(query, contactKey, 500), [query, contactKey]);
+  const total = useMemo(() => (query.trim() ? countMessages(query, contactKey) : 0), [query, contactKey]);
 
   useEffect(() => {
     opacity.set(withTiming(1, { duration: motion.small, easing: EASE }));
@@ -66,6 +68,7 @@ export function ChatSearch({ contactKey, name, onClose, onPick }: Props) {
         data={hits}
         keyExtractor={(hit) => hit.id}
         keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={total > 0 ? <Text style={styles.count}>{total === 1 ? t('recherche.unResultat') : t('recherche.resultats', { n: total })}</Text> : undefined}
         ListEmptyComponent={query.trim() ? <Text style={styles.empty}>{t('recherche.aucun')}</Text> : undefined}
         renderItem={({ item }) => <MessageHitRow hit={item} name={name} query={query} onPress={() => close(() => onPick(item.id))} />}
       />
@@ -89,6 +92,14 @@ const useStyles = createStyles((colors) => ({
   },
   fieldOrigin: {
     transformOrigin: 'right center',
+  },
+  count: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: 4,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textMuted,
   },
   empty: {
     padding: spacing.lg,

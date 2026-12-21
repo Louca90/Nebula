@@ -43,6 +43,7 @@ import { rescheduleCycleNotifications } from '../../couple/cycleNotifications';
 import { MoodId, setMyMood } from '../../couple/mood';
 import { addThought } from '../../couple/thoughts';
 import { clearMoodAsk } from '../../couple/moodAsk';
+import { shouldCallThumb } from '../../couple/thumbCall';
 import { acceptCall, acceptCallFromNotification, callKeepsAwake, declineCall, getCall, hangUp, receiveCallPush, startCall, subscribeCall, switchCamera, toggleCamera, toggleMute, toggleSpeaker, chooseOutput, toggleShare } from './calls';
 
 export type { CallEnd, CallPhase, CallState } from './calls';
@@ -768,10 +769,11 @@ class ChatManager extends ChatCore {
 
   // « Pense à toi » : un geste sans texte, livré comme les autres événements chiffrés (direct, push
   // ou réveil), et compté des deux côtés.
-  sendThought(contact: string) {
+  // strong : « pense très fort à toi » (lys maintenu) ; l'autre le lit dans sa notification.
+  sendThought(contact: string, strong = false) {
     const at = Date.now();
     addThought(true, at);
-    sendEvent(this, contact, { action: 'thought', id: '', at });
+    sendEvent(this, contact, strong ? { action: 'thought', id: '', at, strong: true } : { action: 'thought', id: '', at });
   }
 
   // « Pouce contre pouce » : seulement en direct (c'est un geste du moment, jamais stocké ni poussé).
@@ -781,6 +783,14 @@ class ChatManager extends ChatCore {
     if (!peer?.isOpen()) return false;
     peer.send({ type: 'thumb', state: down ? 'down' : 'up' });
     return true;
+  }
+
+  // « Pouce contre pouce » : poser son pouce appelle l'autre par une notification (push compris, même
+  // app fermée), au plus une fois par minute.
+  callThumb(contact: string) {
+    const at = Date.now();
+    if (!shouldCallThumb(at)) return;
+    sendEvent(this, contact, { action: 'thumb-call', id: '', at });
   }
 
   // Le signe de la carte (planche 10) : en direct seulement, comme le pouce. false si injoignable.

@@ -13,6 +13,15 @@ export type MedDose = { med: MedId; at: number };
 export const isMed = (value: unknown): value is MedId => typeof value === 'string' && MEDS.some((med) => med.id === value);
 export const medHours = (id: MedId) => MEDS.find((med) => med.id === id)?.hours ?? 4;
 
+// Une prise reste affichée 12 h : assez pour couvrir le plus long délai (8 h) et un peu après. Au-delà,
+// elle disparaît toute seule de la liste (elle reste dans l'historique du jour, sur le calendrier).
+export const MED_SHOWN_MS = 12 * 3600 * 1000;
+
+// Les dernières prises encore d'actualité (moins de 12 h).
+export function recentDoses(doses: MedDose[], now: number) {
+  return lastDoses(doses).filter((dose) => now - dose.at < MED_SHOWN_MS && dose.at <= now + 60 * 1000);
+}
+
 // La dernière prise de chaque médicament, et quand il peut être repris.
 export function lastDoses(doses: MedDose[]): { med: MedId; at: number; next: number }[] {
   const last = new Map<MedId, number>();

@@ -122,13 +122,13 @@ export function clearPairNotification(contact: string) {
 
 // Nébula : « X pense à toi ». Le texte dit combien de fois aujourd'hui et à quelle heure la dernière ;
 // un appui ouvre l'écran Pense à toi (pas la conversation).
-export async function showThoughtNotification(contact: string, name: string, count: number, last: number) {
+export async function showThoughtNotification(contact: string, name: string, count: number, last: number, strong = false) {
   await ensureChannel();
   const time = new Intl.DateTimeFormat(dateLocale(), { hour: '2-digit', minute: '2-digit' }).format(last);
   await notifee.displayNotification({
     id: `thought:${contact}`,
     title: name,
-    body: count > 1 ? t('pense.notificationCompte', { n: count, heure: time }) : t('pense.notificationUne', { heure: time }),
+    body: strong ? t('pense.notificationFort', { heure: time }) : count > 1 ? t('pense.notificationCompte', { n: count, heure: time }) : t('pense.notificationUne', { heure: time }),
     data: { thought: contact },
     android: {
       channelId: NOTIFICATION_CHANNEL_ID,
@@ -137,6 +137,25 @@ export async function showThoughtNotification(contact: string, name: string, cou
       timestamp: last,
       showTimestamp: true,
       onlyAlertOnce: false,
+      pressAction: { id: 'default' },
+    },
+  });
+}
+
+// Nébula : l'autre a posé son pouce (Pouce contre pouce). L'appui ouvre Pense à toi ; elle s'efface
+// seule au bout de deux minutes (le geste n'a de sens que sur le moment).
+export async function showThumbNotification(contact: string, name: string) {
+  await ensureChannel();
+  await notifee.displayNotification({
+    id: `thumb:${contact}`,
+    title: t('pense.pouceNotifTitre', { nom: name }),
+    body: t('pense.pouceNotifTexte'),
+    data: { thought: contact },
+    android: {
+      channelId: NOTIFICATION_CHANNEL_ID,
+      visibility: AndroidVisibility.PRIVATE,
+      smallIcon: NOTIFICATION_SMALL_ICON,
+      timeoutAfter: 2 * 60 * 1000,
       pressAction: { id: 'default' },
     },
   });

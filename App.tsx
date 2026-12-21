@@ -18,7 +18,8 @@ import { migrateStoredFiles } from './src/chat/media';
 import { handleNotificationEvent } from './src/chat/notificationActions';
 import { clearShownNotifications } from './src/chat/notifications';
 import { handleSpotifyRedirect } from './src/music/spotify';
-import { requestMoodSheet, scheduleMoodAsk } from './src/couple/moodAsk';
+import { lastMoodReset, requestMoodSheet, scheduleMoodAsk } from './src/couple/moodAsk';
+import { getMoods } from './src/couple/mood';
 import { refreshRemoteConfig } from './src/remoteConfig';
 import { deleteMessages, getContactProfile, getSetting, isBlocked, openDatabase, setContactVerified } from './src/chat/database';
 import { clearNotificationTarget, CYCLE_TARGET, MOOD_TARGET, PENSE_PREFIX, REQUESTS_TARGET, setNotificationTarget, targetOf, useNotificationTarget } from './src/chat/notificationTarget';
@@ -388,7 +389,10 @@ function App() {
     // Nébula : la question du matin ouvre l'onglet Nous et le choix de l'humeur.
     if (notificationTarget === MOOD_TARGET) {
       setRoute({ name: 'home' });
-      requestMoodSheet();
+      // Android rend la même notification « touchée » à chaque réouverture de l'app (depuis les apps
+      // récentes) : une fois l'humeur du jour choisie, le choix ne se rouvre plus tout seul.
+      const mine = getMoods().mine;
+      if (!mine || mine.at < lastMoodReset(Date.now())) requestMoodSheet();
       return;
     }
     if (notificationTarget === CYCLE_TARGET) {

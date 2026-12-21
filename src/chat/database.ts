@@ -251,6 +251,32 @@ export type SearchHit = { id: string; contact: string; mine: number; text: strin
 
 // Les messages texte qui contiennent tous les mots cherchés (début de mot, sans casse ni accents), du
 // plus récent au plus ancien. contact : dans une seule conversation.
+// Le nombre total de messages qui contiennent le terme (sans limite), comme searchMessages.
+export function countMessages(query: string, contact?: string): number {
+  const scope = contact ? 'AND m.contact = ?' : '';
+  const scopeArgs = contact ? [contact] : [];
+  const match = ftsQuery(query);
+  if (searchIndexed && match) {
+    try {
+      const row = db().getFirstSync<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM messages_fts f JOIN messages m ON m.rowid = f.rowid WHERE f.text MATCH ? ${scope} AND m.status != 'scheduled'`,
+        match,
+        ...scopeArgs,
+      );
+      return row?.n ?? 0;
+    } catch {
+      // Index illisible : le comptage simple prend le relais.
+    }
+  }
+  if (!query.trim()) return 0;
+  const row = db().getFirstSync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM messages m WHERE m.kind = 'text' AND m.text LIKE ? ESCAPE '\\' ${scope} AND m.status != 'scheduled'`,
+    likePattern(query),
+    ...scopeArgs,
+  );
+  return row?.n ?? 0;
+}
+
 export function searchMessages(query: string, contact?: string, limit = 60): SearchHit[] {
   const columns = 'm.id, m.contact, m.mine, m.text, m.created_at';
   const scope = contact ? 'AND m.contact = ?' : '';
