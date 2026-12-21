@@ -26,6 +26,13 @@ import { t } from '../../../i18n';
 import { useTransferProgress } from '../hooks/useTransferProgress';
 
 // style : la taille d'une case d'album (lot 4.5), à la place du carré de 220 points.
+// Décale le motif liquide d'une bulle à l'autre (deux envois côte à côte ne coulent pas pareil).
+function seedOf(id: string) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
+  return h * 0.37;
+}
+
 export function VideoPreview({ message, style }: { message: Message; style?: StyleProp<ImageStyle> }) {
   const styles = useStyles();
   const colors = useColors();
@@ -218,7 +225,7 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
         // et gagne vers le centre au vrai pourcentage, avec la poire « Envoi » dans le coin ; à la fin il
         // remplit tout, s'efface, et la photo apparaît.
         <View pointerEvents="none" style={styles.liquid}>
-          <LiquidVeil progress={transfer.progress} done={transfer.confirmed} />
+          <LiquidVeil progress={transfer.progress} done={transfer.confirmed} radius={radius.md} seed={seedOf(message.id)} />
         </View>
       )}
       {onMedia && <TransferPear transfer={transfer} />}

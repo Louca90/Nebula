@@ -1,17 +1,10 @@
 import { useEffect } from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import Reanimated, {
-  Easing,
-  cancelAnimation,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import Svg, { Defs, FeGaussianBlur, Filter, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+
+import { NebulaLiquidView } from '../../modules/pear-native/liquid';
 
 import { GrainOverlay } from './nebula';
 import { fixed } from '../theme';
@@ -44,56 +37,25 @@ export function LiquidFill({ grain = 0.35, style }: { grain?: number; style?: St
   );
 }
 
-// Pendant un envoi (planche « Dégradés vivants », shader « Interference ») : le liquide naît sur les bords
-// de la couverture et gagne vers le centre au vrai pourcentage. Le centre sombre est un rectangle arrondi aux bords
-// fondus qui rétrécit jusqu'à disparaître ; la poire « Envoi » (TransferPear) reste posée dans le coin.
-const VEIL_FROM = 1.12;
-const WOBBLE_MS = 1700;
+// Pendant un envoi : le shader de la planche « L'envoi, comme Interference », recopié tel quel et calculé en
+// direct (NebulaLiquidView) : le dégradé coule, le grain fourmille, des poussières scintillent, et la lueur
+// liquide naît sur les bords de la couverture, ondule et gagne vers le centre au vrai pourcentage. À 100 %
+// elle remplit tout, puis s'efface et la photo apparaît. La poire « Envoi » (TransferPear) reste par-dessus.
 const DONE_MS = 520;
 
-export function LiquidVeil({ progress, done }: { progress: number; done: boolean }) {
+export function LiquidVeil({ progress, done, radius = 0, seed = 0 }: { progress: number; done: boolean; radius?: number; seed?: number }) {
   const still = useReducedMotion();
-  const level = useSharedValue(progress);
-  const wobble = useSharedValue(0);
   const gone = useSharedValue(0);
 
   useEffect(() => {
-    level.set(withTiming(progress, { duration: 420, easing: Easing.out(Easing.cubic) }));
-  }, [progress, level]);
-
-  // Les bords ondulent doucement (le centre respire de ±3 %), sauf si les animations sont réduites.
-  useEffect(() => {
-    if (still) return;
-    wobble.set(withRepeat(withSequence(withTiming(1, { duration: WOBBLE_MS, easing: Easing.inOut(Easing.sin) }), withTiming(-1, { duration: WOBBLE_MS, easing: Easing.inOut(Easing.sin) })), -1, true));
-    return () => cancelAnimation(wobble);
-  }, [still, wobble]);
-
-  // À 100 % : le liquide remplit tout, puis s'efface et la photo apparaît.
-  useEffect(() => {
-    gone.set(withTiming(done ? 1 : 0, { duration: DONE_MS, easing: Easing.out(Easing.quad) }));
+    gone.set(withDelay(done ? 380 : 0, withTiming(done ? 1 : 0, { duration: DONE_MS, easing: Easing.out(Easing.quad) })));
   }, [done, gone]);
 
-  const veilStyle = useAnimatedStyle(() => {
-    const p = done ? 1 : level.get();
-    const s = Math.max(0, VEIL_FROM * Math.pow(1 - p, 0.85) * (1 + 0.03 * wobble.get()));
-    return { transform: [{ scaleX: s }, { scaleY: s * (1 - 0.02 * wobble.get()) }] };
-  });
   const allStyle = useAnimatedStyle(() => ({ opacity: 1 - gone.get() }));
 
   return (
     <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, allStyle]}>
-      <LiquidFill grain={0.4} />
-      <Reanimated.View style={[StyleSheet.absoluteFill, veilStyle]}>
-        {/* Un rectangle arrondi flouté (comme le cadre de la planche), pas un rond. */}
-        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
-          <Defs>
-            <Filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
-              <FeGaussianBlur stdDeviation={7} />
-            </Filter>
-          </Defs>
-          <Rect x="11" y="11" width="78" height="78" rx="16" fill={fixed.liquidDark} filter="url(#soft)" />
-        </Svg>
-      </Reanimated.View>
+      <NebulaLiquidView style={StyleSheet.absoluteFill} mode={0} progress={done ? 1 : progress} radius={radius} seed={seed} still={still} />
     </Reanimated.View>
   );
 }
