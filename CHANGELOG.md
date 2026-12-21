@@ -1,5 +1,33 @@
 # Journal des versions
 
+## 1.1.36 (versionCode 38)
+
+### Résumé
+
+- Message spécial : maintenir Envoyer, et le message part en grand sur un dégradé rose.
+- Une couleur par action : violet, rouge pour supprimer, vert pour accepter et appeler, bleu pour partager et télécharger, rose pour l'amour.
+- Les boutons changent de forme et disent ce qui se passe, sans étirement ni rebond ; les fenêtres sont en pleine couleur.
+- Corrigés : l'envoi qui se figeait, l'ancienne pochette en musique, la position et la carte.
+
+### Détails
+
+#### Nouveautés
+
+- Conversation : maintenir Envoyer ouvre deux choix, « Message spécial » (part tout de suite, en grand) ou « Programmer ». Il faut la 1.1.36 sur les deux téléphones pour le voir en grand.
+- Boutons qui changent de forme : envoyer, accepter ou refuser, télécharger (le bouton devient la barre), copier, dire qu'on aime une musique, tenir pour supprimer une date.
+- Appel : raccrocher est un rond rouge tant que ça sonne, puis une barre verte avec la durée.
+- Fenêtres et messages courts dans la couleur de l'action ; menus qui grandissent depuis leur bouton.
+- Onglets, jours, interrupteurs, puces et taille du texte : le dégradé reste en place, seule la forme bouge.
+- Un dégradé par endroit : musique, humeurs, dates, Pense à toi et verrou.
+
+#### Corrections
+
+- Boutons lumineux : le dégradé est calculé en direct, sans carreau visible.
+- Envoi d'une photo ou d'une vidéo : l'animation ne s'arrête plus en route.
+- Musique : l'ancienne pochette ne repasse plus au changement de morceau.
+- Position : mesurée au GPS ; la position précise doit être autorisée sur les deux téléphones.
+- Carte : la zone téléchargée est vérifiée, les chemins sont plus fins et les rues plus nettes. La zone peut se télécharger de nouveau une fois.
+
 ## 1.1.35 (versionCode 37)
 
 ### Résumé
