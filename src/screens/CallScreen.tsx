@@ -25,6 +25,7 @@ import { AnswerPull } from './call/AnswerPull';
 import { ZoomableShare } from './call/ZoomableShare';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
+import { GrainButton } from '../components/nebula';
 
 // L'écran d'un appel (vague 5), par-dessus tout le reste, même l'écran de verrouillage de Pear.
 // Audio : fond blanc, photo du contact au centre avec un anneau qui respire tant que ça sonne.
@@ -267,10 +268,7 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
           <Text style={[styles.offerText, { color: textColor }]} numberOfLines={1}>
             {t('appel.cameraAllumee', { nom: name })}
           </Text>
-          <Pressable onPress={() => chat.toggleCamera()} accessibilityRole="button" style={({ pressed }) => [styles.offerButton, pressed && styles.offerPressed]}>
-            <Video size={16} color={fixed.black} strokeWidth={2} />
-            <Text style={styles.offerLabel}>{t('appel.allumerMienne')}</Text>
-          </Pressable>
+          <GrainButton mini label={t('appel.allumerMienne')} icon={<Video size={16} color={fixed.onGrainButton} strokeWidth={2} />} onPress={() => chat.toggleCamera()} />
         </Reanimated.View>
       )}
 
@@ -647,24 +645,6 @@ const useStyles = createStyles((colors) => ({
   offerText: {
     fontSize: 14,
     fontWeight: '500',
-  },
-  offerButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: radius.full,
-    backgroundColor: fixed.white,
-  },
-  offerPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.97 }],
-  },
-  offerLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: fixed.black,
   },
   controls: {
     paddingHorizontal: spacing.lg,

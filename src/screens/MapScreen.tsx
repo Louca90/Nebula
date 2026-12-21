@@ -28,7 +28,7 @@ import { FRANCE_BOUNDS, getMapDownloads, hasDetailAt, keepMapOffline, MapPack, M
 import { MapColors, mapColorsOf, mapStyleOf } from '../map/pearStyle';
 import { EASE, enterUp, timing } from '../motion';
 import { Contact } from '../storage';
-import { GrainButton } from '../components/nebula';
+import { GrainButton, GrainRound } from '../components/nebula';
 import { createStyles, fixed, Palette, radius, spacing, useIsDark } from '../theme';
 import { useTabSwipeGesture } from '../components/tabSwipeLock';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -524,9 +524,7 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
                 {detail(chosen)}
               </Text>
             </View>
-            <Pressable onPress={() => onOpenChat(chosen.contact.publicKey)} accessibilityRole="button" accessibilityLabel={t('contact.ecrire')} style={({ pressed }) => [styles.write, pressed && styles.pressed]}>
-              <MessageCircle size={19} color={ink.map.background} strokeWidth={1.9} />
-            </Pressable>
+            <GrainRound label={t('contact.ecrire')} icon={<MessageCircle size={19} color={fixed.onGrainButton} strokeWidth={1.9} />} onPress={() => onOpenChat(chosen.contact.publicKey)} />
           </Reanimated.View>
         ) : (
           <Text style={styles.cardText}>{t('carte.personne')}</Text>
@@ -538,10 +536,14 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
               <RollingText text={between.km} style={styles.threadKm} />
               <Text style={styles.cardText}>{t('carte.entreVous')}</Text>
             </View>
-            <Pressable onPress={ping} accessibilityRole="button" accessibilityHint={t('carte.signeAide')} style={({ pressed }) => [styles.signe, pressed && styles.pressed]}>
-              <Hand size={17} color={ink.ink} strokeWidth={1.9} />
-              <Text style={styles.signeLabel}>{pingState === 'sent' ? t('carte.signeEnvoye') : pingState === 'away' ? t('carte.signeLoin') : t('carte.faireSigne')}</Text>
-            </Pressable>
+            <GrainButton
+              mini
+              variant="liquid"
+              style={styles.signe}
+              icon={<Hand size={17} color={fixed.white} strokeWidth={1.9} />}
+              label={pingState === 'sent' ? t('carte.signeEnvoye') : pingState === 'away' ? t('carte.signeLoin') : t('carte.faireSigne')}
+              onPress={ping}
+            />
           </View>
         )}
         {hasMap && (!france || franceProgress !== null) && (
@@ -557,9 +559,7 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
               )}
             </View>
             {franceProgress === null && (
-              <Pressable onPress={getFrance} accessibilityRole="button" accessibilityLabel={t('carte.franceTitre')} style={({ pressed }) => [styles.write, pressed && styles.pressed]}>
-                <Download size={18} color={ink.map.background} strokeWidth={1.9} />
-              </Pressable>
+              <GrainRound label={t('carte.franceTitre')} icon={<Download size={18} color={fixed.onGrainButton} strokeWidth={1.9} />} onPress={getFrance} />
             )}
           </View>
         )}
@@ -582,8 +582,7 @@ const useStyles = createStyles((colors) => {
   thread: { marginTop: 10 },
   threadHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   threadKm: { fontSize: 26, fontWeight: '700', color: p.ink, fontVariant: ['tabular-nums'], lineHeight: 30 },
-  signe: { marginTop: 10, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, height: 38, paddingHorizontal: 16, borderRadius: 19, borderWidth: 1, borderColor: p.ended },
-  signeLabel: { fontSize: 14, fontWeight: '600', color: p.ink },
+  signe: { marginTop: 10, alignSelf: 'flex-start' },
   kmPill: { paddingHorizontal: 12, height: 30, borderRadius: 15, justifyContent: 'center', backgroundColor: p.signature, boxShadow: '0px 4px 12px rgba(0,0,0,0.25)' },
   kmText: { fontSize: 14, fontWeight: '800', color: p.map.background, fontVariant: ['tabular-nums'] },
   screen: { flex: 1, backgroundColor: p.map.background },
@@ -599,7 +598,6 @@ const useStyles = createStyles((colors) => {
   download: { gap: 10 },
   cardTitle: { fontSize: 17, fontWeight: '600', color: p.ink },
   cardText: { fontSize: 13, lineHeight: 18, marginTop: 2, color: p.muted },
-  write: { width: 44, height: 44, borderRadius: radius.full, backgroundColor: p.ink, alignItems: 'center', justifyContent: 'center' },
   progress: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: p.line },
   progressFill: { height: '100%', borderRadius: 3, backgroundColor: p.signature },
   france: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: p.line },
@@ -607,7 +605,6 @@ const useStyles = createStyles((colors) => {
   franceBar: { marginTop: 8 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: p.line },
   footerText: { flex: 1, fontSize: 12, color: p.muted },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   pin: { width: PIN + 40, height: PIN + 24, alignItems: 'center' },
   pinBody: { alignItems: 'center' },
   halo: { position: 'absolute', top: 0, width: PIN, height: PIN, borderRadius: PIN / 2, backgroundColor: p.signature },

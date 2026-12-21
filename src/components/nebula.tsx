@@ -87,6 +87,8 @@ type GrainButtonProps = {
   variant?: "grain" | "smoke" | "liquid" | "danger";
   // Compact : 44 points de haut, pour les panneaux (éditeur) où 52 serait trop.
   compact?: boolean;
+  // Mini : 38 points de haut, pour un bouton dans une carte ou une ligne.
+  mini?: boolean;
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
@@ -105,6 +107,7 @@ export function GrainButton({
   disabled,
   sheen,
   compact,
+  mini,
 }: GrainButtonProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -151,6 +154,7 @@ export function GrainButton({
                   ? styles.danger
                   : styles.smoke,
             compact && styles.compact,
+            mini && styles.mini,
             disabled && styles.disabled,
             pressStyle,
           ]}
@@ -175,6 +179,7 @@ export function GrainButton({
           <Text
             style={[
               styles.label,
+              mini && styles.miniLabel,
               liquid
                 ? styles.liquidLabel
                 : grain
@@ -187,6 +192,70 @@ export function GrainButton({
             {label}
           </Text>
         </Reanimated.View>
+      </Reanimated.View>
+    </Pressable>
+  );
+}
+
+// Le même bouton, rond, pour une icône seule (écrire, télécharger…).
+export function GrainRound({
+  icon,
+  label,
+  onPress,
+  variant = "grain",
+  size = 44,
+}: {
+  icon: ReactNode;
+  label: string;
+  onPress: () => void;
+  variant?: "grain" | "smoke" | "liquid";
+  size?: number;
+}) {
+  const styles = useStyles();
+  const scale = useSharedValue(1);
+  const light = usePressLight();
+  const pressStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
+  const liquid = variant === "liquid";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={4}
+      onPressIn={(event) => {
+        scale.set(timing(0.94, DURATION.press));
+        light.onPressIn(event);
+      }}
+      onPressOut={() => {
+        scale.set(timing(1, DURATION.press));
+        light.onPressOut();
+      }}
+      onPress={() => {
+        haptics.action();
+        onPress();
+      }}
+    >
+      <Reanimated.View
+        ref={light.ref}
+        style={[
+          styles.round,
+          liquid
+            ? styles.liquid
+            : variant === "grain"
+              ? styles.grain
+              : styles.smoke,
+          { width: size, height: size, borderRadius: size / 2 },
+          pressStyle,
+        ]}
+      >
+        {liquid ? (
+          <LiquidFill sheen seed={seedOf(label)} />
+        ) : (
+          <GrainOverlay opacity={variant === "grain" ? 0.45 : 0.25} />
+        )}
+        <PressGlow light={light} size={size * 1.6} color={fixed.white} strength={0.45} />
+        {icon}
       </Reanimated.View>
     </Pressable>
   );
@@ -296,6 +365,19 @@ const useStyles = createStyles((colors) => ({
     height: 44,
     borderRadius: 22,
     paddingHorizontal: 18,
+  },
+  mini: {
+    height: 38,
+    borderRadius: 19,
+    paddingHorizontal: 16,
+  },
+  miniLabel: {
+    fontSize: 14,
+  },
+  round: {
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
   smoke: {
     backgroundColor: fixed.smokeButton,

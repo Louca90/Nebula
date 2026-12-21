@@ -20,6 +20,7 @@ import { HoldRing } from './HoldRing';
 import { AttachButton, AttachScrim, AttachSheet } from './AttachMenu';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
 import { t } from '../../../i18n';
+import { GrainOverlay } from '../../../components/nebula';
 
 type Props = {
   name: string;
@@ -217,6 +218,7 @@ export function Composer({
             hitSlop={0}
             style={[styles.send, !draft.trim() && styles.sendDisabled]}
           >
+            {!!draft.trim() && <GrainOverlay opacity={0.4} />}
             {editing ? <Check size={20} color={colors.onSignature} strokeWidth={2} /> : <SendIcon size={20} color={colors.onSignature} strokeWidth={2} play={sent} />}
           </IconButton>
           </View>
@@ -227,6 +229,7 @@ export function Composer({
             accessibilityLabel={t('chat.enregistrerVocal')}
             style={[styles.send, micStyle]}
           >
+            <GrainOverlay opacity={0.4} />
             <Reanimated.View style={styles.micLayer}>
               <MicIcon size={20} color={colors.onSignature} strokeWidth={2} play={holds} />
             </Reanimated.View>
@@ -362,6 +365,7 @@ const useLocalStyles = createStyles((colors) => ({
     gap: 2,
   },
   send: {
+    overflow: 'hidden',
     width: SEND_SIZE,
     height: SEND_SIZE,
     borderRadius: radius.full,

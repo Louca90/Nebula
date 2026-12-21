@@ -110,9 +110,7 @@ export function LocationSheet({ name, onShare, onClose }: Props) {
           ))}
         </View>
         <GrainButton variant="liquid" label={t('position.partagerDirect')} onPress={share} />
-        <Pressable onPress={() => onShare({ seconds: 0, open: false, once: true })} accessibilityRole="button" hitSlop={6} style={({ pressed }) => [styles.once, pressed && styles.oncePressed]}>
-          <Text style={styles.onceLabel}>{t('position.seulementActuelle')}</Text>
-        </Pressable>
+        <GrainButton compact variant="smoke" label={t('position.seulementActuelle')} onPress={() => onShare({ seconds: 0, open: false, once: true })} />
         <Text style={styles.note}>{t('position.seulVoit', { nom: name })}</Text>
       </Reanimated.View>
     </View>
@@ -156,7 +154,4 @@ const useStyles = createStyles((colors) => ({
   radio: { width: 22, height: 22, borderRadius: radius.full, borderColor: colors.border },
   radioOn: { borderColor: colors.signatureStrong },
   note: { textAlign: 'center', fontSize: 12, color: colors.textMuted },
-  once: { alignSelf: 'center', marginTop: -4, paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.full },
-  oncePressed: { backgroundColor: colors.surface },
-  onceLabel: { fontSize: 14, fontWeight: '600', color: colors.text },
 }));

@@ -21,6 +21,7 @@ import { ContactMedia, useMediaSelection } from './contact/ContactMedia';
 import { Toast } from './chat/components/Toast';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
+import { GrainOverlay } from '../components/nebula';
 
 // Planche « Elvira · Médias et visionneuse » : les photos, vidéos et fichiers échangés, sur fond noir, un
 // sélecteur à trois onglets dont la pastille glisse, puis la grille. Une photo touchée s'agrandit depuis
@@ -217,11 +218,13 @@ export function MediaScreen({ contact, onBack }: { contact: Contact; onBack: () 
         <Reanimated.View entering={enterUp(16, 240)} exiting={exitFade()} style={[styles.actions, { bottom: bottom + 12 }]}>
           {canSave && (
             <Pressable onPress={save} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+            <GrainOverlay opacity={0.25} />
               <Download size={20} color={fixed.white} strokeWidth={1.9} />
               <Text style={styles.actionLabel}>{t('medias.enregistrer')}</Text>
             </Pressable>
           )}
           <Pressable onPress={hide} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+            <GrainOverlay opacity={0.25} />
             {showHidden ? <Eye size={20} color={fixed.white} strokeWidth={1.9} /> : <EyeOff size={20} color={fixed.white} strokeWidth={1.9} />}
             <Text style={styles.actionLabel}>{showHidden ? t('medias.afficher') : t('medias.masquer')}</Text>
           </Pressable>
@@ -259,7 +262,7 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: fixed.thumbFace,
     boxShadow: `0px 12px 30px ${colors.shadow}`,
   },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: 'rgba(255, 255, 255, 0.08)' },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(255, 255, 255, 0.08)' },
   actionLabel: { fontSize: 14, fontWeight: '600', color: fixed.white },
   pressed: { opacity: 0.6 },
   toastPlace: { position: 'absolute', left: 0, right: 0, height: 72 },

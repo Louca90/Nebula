@@ -13,6 +13,7 @@ import { deriveSharedSecret, getVerificationCode, Identity } from '../crypto/pai
 import { t } from '../i18n';
 import { createStyles, radius, spacing, useColors, fixed } from '../theme';
 import { PageBackdrop } from '../components/PageBackdrop';
+import { GrainOverlay } from '../components/nebula';
 
 const ENTER_MS = 260;
 const LEAVE_MS = 200;
@@ -116,14 +117,17 @@ function RequestCard({ request, onAccept, identity }: { request: PairingRequest;
           onPress={() => leave(() => onAccept(request.from_key, name.trim() || request.name || t('app.contact')))}
           style={({ pressed }) => [styles.action, styles.accept, pressed && styles.pressed]}
         >
+          <GrainOverlay opacity={0.45} />
           <Check size={18} color={colors.onAccent} strokeWidth={2} />
           <Text style={[styles.actionLabel, styles.acceptLabel]}>{t('demandes.accepter')}</Text>
         </WakePressable>
         <Pressable onPress={() => leave(() => chat.declineRequest(request.from_key))} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+          <GrainOverlay opacity={0.25} />
           <X size={18} color={colors.text} strokeWidth={2} />
           <Text style={styles.actionLabel}>{t('demandes.refuser')}</Text>
         </Pressable>
-        <Pressable onPress={() => leave(() => chat.blockRequest(request.from_key))} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+        <Pressable onPress={() => leave(() => chat.blockRequest(request.from_key))} style={({ pressed }) => [styles.action, styles.block, pressed && styles.pressed]}>
+          <GrainOverlay opacity={0.25} />
           <Ban size={18} color={colors.danger} strokeWidth={2} />
           <Text style={[styles.actionLabel, styles.danger]}>{t('demandes.bloquer')}</Text>
         </Pressable>
@@ -258,10 +262,18 @@ const useStyles = createStyles((colors) => ({
     gap: 6,
     height: 44,
     borderRadius: radius.full,
-    backgroundColor: colors.elevated,
+    overflow: 'hidden',
+    backgroundColor: fixed.smokeButton,
+    borderWidth: 1,
+    borderColor: fixed.smokeEdge,
   },
   accept: {
     backgroundColor: fixed.grainButton,
+    borderColor: fixed.grainHighlight,
+  },
+  block: {
+    backgroundColor: colors.dangerSoft,
+    borderColor: colors.danger + '40',
   },
   actionLabel: {
     fontSize: 15,

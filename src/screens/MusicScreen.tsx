@@ -16,10 +16,11 @@ import { connectSpotify, isListeningNow, type Track, useMusic, useSpotifyConnect
 import { musicText } from '../music/share';
 import { Contact } from '../storage';
 import { createStyles, fixed } from '../theme';
-import { GrainButton } from '../components/nebula';
+import { GrainButton, GrainOverlay } from '../components/nebula';
 import { IconButton, useInsets } from '../components/ui';
 import { VinylCover } from '../components/gestures/Vinyl';
 import { relativeTime } from './home/listFormat';
+import { LiquidFill } from '../components/liquid';
 
 type Props = { partner: Contact | null; onBack: () => void };
 
@@ -96,7 +97,10 @@ function LikeButton({ liked, disabled, name, onPress }: { liked: boolean; disabl
       accessibilityLabel={liked ? t('musique.elleLeSaura', { nom: name }) : t('musique.direAime')}
     >
       <Reanimated.View style={[styles.likeButton, pressStyle]}>
-        <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.likeTint, tint]} />
+        <GrainOverlay opacity={0.25} />
+        <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.likeTint, tint]}>
+          {liked && <LiquidFill sheen seed={11} />}
+        </Reanimated.View>
         <View style={styles.likeInner}>
           <View style={styles.likeHeart}>
             <Reanimated.View style={[styles.likeWave, waveStyle]} />
@@ -380,13 +384,13 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  likeTint: { borderRadius: 26, backgroundColor: fixed.heartSoft },
+  likeTint: { borderRadius: 26, overflow: 'hidden', backgroundColor: fixed.heartSoft },
   likeHeart: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   likeWave: { position: 'absolute', width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: fixed.heart },
   likeLabelOver: { position: 'absolute', left: 0, right: 0, top: 0 },
   likeInner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   likeLabel: { fontSize: 16, fontWeight: '600', color: fixed.white },
-  likeLabelOn: { color: fixed.heart },
+  likeLabelOn: { color: fixed.white, textShadowColor: fixed.liquidText, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
   mineRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: fixed.frost, borderWidth: StyleSheet.hairlineWidth, borderColor: fixed.frostEdge },
   mineArt: { width: 44, height: 44, borderRadius: 8, backgroundColor: fixed.cardSolid },
   mineLabel: { fontSize: 12, color: fixed.mutedLight },
