@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -197,14 +197,19 @@ export function MusicScreen({ partner, onBack }: Props) {
         const dir = event.translationX + event.velocityX * 0.05 < 0 ? -1 : 1;
         x.set(
           withTiming(dir * width * 1.2, { duration: 220 }, (finished) => {
-            if (!finished) return;
-            scheduleOnRN(next);
-            x.set(0);
+            // La carte reste hors de l'écran : elle ne revient au centre qu'une fois la suivante en
+            // place (voir plus bas). La remettre à 0 ici montrait un instant l'ancienne pochette.
+            if (finished) scheduleOnRN(next);
           }),
         );
       } else x.set(spring(0, 'souple', event.velocityX));
     },
   });
+  // La nouvelle carte du dessus est rendue : la position du geste repart de zéro avant l'affichage, dans
+  // la même image que le changement de carte (sinon la carte d'après, déjà grandie, passait un instant).
+  useLayoutEffect(() => {
+    x.set(0);
+  }, [index, x]);
   const topStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { rotate: `${x.get() * TILT}deg` }, { scale: pressed.get() }] }));
   const underStyle = useAnimatedStyle(() => {
     const k = Math.min(1, Math.abs(x.get()) / (cardWidth * AWAY));

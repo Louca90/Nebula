@@ -1,5 +1,29 @@
 # Journal des versions
 
+## 1.1.34 (versionCode 36)
+
+### Résumé
+
+- Pouce contre pouce : poser son pouce envoie une notification à l'autre, même app fermée.
+- Maintenir le lys de Pense à toi envoie une pensée « très fort » 💛 au lieu d'une pensée normale.
+- On peut garder dans ses stickers un sticker reçu, et la recherche dit combien de messages elle trouve.
+- Corrigés : la question du matin qui revenait à la réouverture, l'ancienne pochette qui clignotait en musique, les médicaments qui restaient affichés des jours.
+
+### Détails
+
+#### Nouveautés
+
+- Pense à toi, Pouce contre pouce : quand tu poses ton pouce, l'autre reçoit « … a posé son pouce 👍 » (une fois par minute au plus) ; la notification ouvre Pense à toi et s'efface seule au bout de deux minutes. Pas de notification si l'écran Pense à toi est déjà ouvert chez l'autre.
+- Pense à toi : maintenir le lys jusqu'au bout de l'anneau doré envoie une pensée « très fort » : trois lanternes partent, le téléphone vibre plus fort, et l'autre lit « pense très fort à toi 💛 ». Un simple appui envoie toujours une pensée normale.
+- Conversation : appui long sur un sticker reçu, « Ajouter à mes stickers » ; il rejoint tes stickers (une seule fois).
+- Recherche : le nombre de messages trouvés s'affiche, dans une conversation comme sur l'accueil ; dans une conversation, la liste montre jusqu'à 500 résultats.
+
+#### Corrections
+
+- Question du matin : après avoir choisi son humeur depuis la notification, rouvrir l'app ne rouvre plus le choix de l'humeur.
+- Musique : en changeant de morceau, l'ancienne pochette ne réapparaît plus un instant.
+- Médicaments : une prise disparaît toute seule de la liste au bout de 12 heures ; une prise d'il y a plusieurs jours ne s'affiche plus comme si elle datait d'aujourd'hui. Elle reste visible dans le détail du jour du calendrier.
+
 ## 1.1.33 (versionCode 35)
 
 ### Résumé

@@ -10,7 +10,7 @@ import { acceptedPairingFrom } from '../chat/database';
 import { addMedDose, cycleOwner, cycleStats, CycleData, cycleSummary, deleteMedDose, deletePeriod, endPeriod, PainLevel, setCycleOwner, setCycleSettings, setPain, startPeriod, useCycle } from '../couple/cycle';
 import { DAY_MS, dayInfo, dayKey, dayStart, MAX_CYCLE, MIN_CYCLE, Phase, sortedPeriods } from '../couple/cycleMath';
 import { painLabel } from '../couple/cycleNotifications';
-import { lastDoses, MEDS } from '../couple/meds';
+import { MEDS, recentDoses } from '../couple/meds';
 import { MoodId, useMoods } from '../couple/mood';
 import { MoodIcon } from '../components/MoodIcon';
 import { haptics } from '../haptics';
@@ -252,7 +252,8 @@ const clock = (at: number) => format(at, { hour: '2-digit', minute: '2-digit' })
 function MedsSection({ data, canEdit, now, onChange }: { data: CycleData; canEdit: boolean; now: number; onChange: (action: () => void) => void }) {
   const styles = useStyles();
   const colors = useColors();
-  const doses = lastDoses(data.meds ?? []);
+  // Seules les prises des 12 dernières heures : une prise ancienne ne reste plus « Tu peux en reprendre ».
+  const doses = recentDoses(data.meds ?? [], now);
   return (
     <>
       <Text style={styles.section}>{canEdit ? t('meds.question') : t('meds.titre')}</Text>

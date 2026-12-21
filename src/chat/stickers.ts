@@ -61,3 +61,45 @@ export function deleteSticker(id: string) {
   removeFile(id);
   setSetting(ORDER_KEY, JSON.stringify(order().filter((other) => other !== id)));
 }
+
+// Stickers reçus gardés dans les miens : le message d'origine de chacun, pour ne pas l'ajouter deux fois.
+const SAVED_KEY = 'stickers.from';
+
+function savedFrom(): Record<string, string> {
+  try {
+    const saved = JSON.parse(getSetting(SAVED_KEY) ?? '{}');
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+// Le sticker de ce message est-il déjà (encore) parmi les miens ?
+export function hasStickerFrom(messageId: string): boolean {
+  const id = savedFrom()[messageId];
+  return !!id && order().includes(id) && fileOf(id).exists;
+}
+
+// Garde le sticker reçu (copie déchiffrée, fichier de passage) parmi les miens. Rend false s'il y était déjà.
+export function addStickerFrom(messageId: string, plainUri: string): boolean {
+  if (hasStickerFrom(messageId)) {
+    removePlain(plainUri);
+    return false;
+  }
+  const sticker = addSticker(plainUri);
+  const map = savedFrom();
+  const kept = new Set(order());
+  for (const key of Object.keys(map)) if (!kept.has(map[key])) delete map[key];
+  map[messageId] = sticker.id;
+  setSetting(SAVED_KEY, JSON.stringify(map));
+  return true;
+}
+
+function removePlain(uri: string) {
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch (e) {
+    log.warn('sticker', e);
+  }
+}

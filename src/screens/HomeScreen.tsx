@@ -18,6 +18,7 @@ import {
   getUnreadCounts,
   markConversationRead,
   Message,
+  countMessages,
   searchMessages,
   setPinned,
 } from '../chat/database';
@@ -266,6 +267,8 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
   // les mots cherchés, toutes conversations confondues.
   const byKey = new Map(items.map(({ contact }) => [contact.publicKey, contact]));
   const messageHits = useMemo(() => (query.trim().length >= 2 ? searchMessages(query) : []), [query]).filter((hit) => byKey.has(hit.contact));
+  // Le nombre exact de messages trouvés, à côté du titre (la liste en montre au plus 60).
+  const messageTotal = useMemo(() => (query.trim().length >= 2 ? countMessages(query) : 0), [query]);
   const emptyLabel = messageHits.length > 0 ? '' : query.trim()
     ? t('liste.aucunTrouve')
     : { all: t('accueil.aucunMessage'), unread: t('liste.aucunNonLu'), pinned: t('liste.aucunEpingle'), pending: t('liste.aucunEnAttente'), online: t('liste.aucunEnLigne') }[filter];
@@ -384,7 +387,9 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
         ListFooterComponent={
           messageHits.length > 0 ? (
             <View>
-              <Text style={styles.hitsTitle}>{t('recherche.messages')}</Text>
+              <Text style={styles.hitsTitle}>
+                {t('recherche.messages')} · {messageTotal === 1 ? t('recherche.unResultat') : t('recherche.resultats', { n: messageTotal })}
+              </Text>
               {messageHits.map((hit) => {
                 const contact = byKey.get(hit.contact);
                 return contact ? <MessageHitRow key={`${hit.contact}:${hit.id}`} hit={hit} name={contact.name} query={query} onPress={() => onOpen(contact, hit.id)} /> : null;

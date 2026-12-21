@@ -35,7 +35,8 @@ import { deleteRelay } from '../../network/relay';
 import { encodeMeta, sanitizeMeta } from '../meta';
 
 import { ChatCore } from './core';
-import { showCoupleNotification, showStatusNotification, showThoughtNotification } from '../notifications';
+import { showCoupleNotification, showStatusNotification, showThoughtNotification, showThumbNotification } from '../notifications';
+import { isFreshThumbCall, isPenseOpen } from '../../couple/thumbCall';
 import { t } from '../../i18n';
 import { isSharedAction, receiveShared } from '../../couple/shared';
 import { addThought, theirThoughtsToday } from '../../couple/thoughts';
@@ -209,9 +210,19 @@ function receiveEvent(core: ChatCore, contact: string, data: Payload) {
   } else if (data.action === 'thought') {
     // Nébula : « pense à toi ». Une seule fois par événement, et une notification si l'app est en fond.
     const at = isCount(data.at) ? Math.min(data.at, Date.now()) : Date.now();
-    if (addThought(false, at, data.eventId) && AppState.currentState !== 'active') {
-      const today = theirThoughtsToday();
-      showThoughtNotification(contact, getDisplayName(contact, core.names.get(contact) ?? 'Nébula'), today.count, today.last ?? at).catch((e) => log.warn('notification', e));
+    const strong = data.strong === true;
+    if (addThought(false, at, data.eventId)) {
+      if (AppState.currentState !== 'active') {
+        const today = theirThoughtsToday();
+        showThoughtNotification(contact, getDisplayName(contact, core.names.get(contact) ?? 'Nébula'), today.count, today.last ?? at, strong).catch((e) => log.warn('notification', e));
+      } else if (strong) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    }
+  } else if (data.action === 'thumb-call') {
+    // Nébula : l'autre a posé son pouce. Une notification l'annonce, sauf si l'écran Pense à toi est
+    // déjà ouvert ici (le pouce y arrive en direct) ou si l'appel est trop vieux.
+    const at = isCount(data.at) ? data.at : Date.now();
+    if (isFreshThumbCall(at, Date.now()) && !(AppState.currentState === 'active' && isPenseOpen())) {
+      showThumbNotification(contact, getDisplayName(contact, core.names.get(contact) ?? 'Nébula')).catch((e) => log.warn('notification', e));
     }
   } else if (data.action === 'music-ask') {
     // Nébula : l'autre a ouvert l'app et veut savoir ce que j'écoute. Même app fermée, on relit

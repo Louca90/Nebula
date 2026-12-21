@@ -1,6 +1,6 @@
 {
-  "version": "1.1.33",
-  "versionCode": 35,
-  "summary": "- Retour à l'apparence et aux gestes de la version 1.1.29.\n- Les ajouts des versions 1.1.30 à 1.1.32 sont retirés : lueur et halo sous le doigt, fonds qui bougent, menus qu'on étire, boutons d'appel séparés, profil qui sort de l'avatar, nouvelle barre de saisie, bulles violettes.\n- Tes conversations, réglages et fichiers ne changent pas.",
+  "version": "1.1.34",
+  "versionCode": 36,
+  "summary": "- Pouce contre pouce : poser son pouce envoie une notification à l'autre, même app fermée.\n- Maintenir le lys de Pense à toi envoie une pensée « très fort » 💛 au lieu d'une pensée normale.\n- On peut garder dans ses stickers un sticker reçu, et la recherche dit combien de messages elle trouve.\n- Corrigés : la question du matin qui revenait à la réouverture, l'ancienne pochette qui clignotait en musique, les médicaments qui restaient affichés des jours.",
   "pages": {}
 }

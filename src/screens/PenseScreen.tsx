@@ -6,6 +6,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { ArrowLeft } from 'lucide-react-native';
 
+import { setPenseOpen } from '../couple/thumbCall';
 import { chat } from '../chat/manager';
 import { clearThoughtNotification } from '../chat/notifications';
 import { useThoughtStats } from '../couple/thoughts';
@@ -100,7 +101,7 @@ export function PenseScreen({ contact, onBack }: Props) {
   const name = getDisplayName(contact.publicKey, contact.name);
   const stats = useThoughtStats();
   const [wave, setWave] = useState(0);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<false | 'normal' | 'strong'>(false);
   const open = useSharedValue(1);
   const beat = useSharedValue(1);
   const count = stats.mineToday + stats.theirsToday;
@@ -119,13 +120,18 @@ export function PenseScreen({ contact, onBack }: Props) {
   }, [stats.theirsToday]);
   const dropLantern = (id: number) => setLanterns((current) => current.filter((item) => item.id !== id));
 
-  const send = () => {
+  // strong : le lys a été maintenu jusqu'au bout de l'anneau doré, la pensée part « très fort » : trois
+  // lanternes s'envolent, les vibrations montent, et l'autre lit « pense très fort à toi ».
+  const send = (strong = false) => {
     haptics.success();
-    chat.sendThought(contact.publicKey);
-    setWave((value) => value + 1);
-    setSent(true);
-    setLanterns((current) => [...current.slice(-4), { id: Date.now(), mode: 'part', delay: 0 }]);
-    beat.set(withSequence(...BEAT.map((value) => withTiming(value, { duration: 220, easing: EASE }))));
+    chat.sendThought(contact.publicKey, strong);
+    setWave((value) => value + (strong ? 3 : 1));
+    setSent(strong ? 'strong' : 'normal');
+    const now = Date.now();
+    const parting = Array.from({ length: strong ? 3 : 1 }, (_, index) => ({ id: now + index, mode: 'part' as const, delay: index * 160 }));
+    setLanterns((current) => [...current.slice(-4), ...parting]);
+    beat.set(withSequence(...BEAT.map((value) => withTiming(strong ? 1 + (value - 1) * 1.6 : value, { duration: 220, easing: EASE }))));
+    if (strong) [180, 360].forEach((at) => setTimeout(() => haptics.success(), at));
   };
   const lift = useSharedValue(0);
   const beatStyle = useAnimatedStyle(() => ({ transform: [{ scale: beat.get() }, { translateY: lift.get() }] }));
@@ -181,9 +187,16 @@ export function PenseScreen({ contact, onBack }: Props) {
     setUnreachable(down && !reached);
     if (down) {
       haptics.select();
+      // L'autre est prévenu par une notification, même app fermée (une fois par minute au plus).
+      chat.callThumb(contact.publicKey);
       refresh.current = setInterval(() => chat.sendThumb(contact.publicKey, true), THUMB_REFRESH_MS);
     }
   };
+  // Écran ouvert : un appel du pouce reçu ici ne fait pas de notification (il arrive en direct).
+  useEffect(() => {
+    setPenseOpen(true);
+    return () => setPenseOpen(false);
+  }, []);
   useEffect(() => () => {
     if (refresh.current) clearInterval(refresh.current);
     chat.sendThumb(contact.publicKey, false);
@@ -222,7 +235,7 @@ export function PenseScreen({ contact, onBack }: Props) {
   const bloomStyle = useAnimatedStyle(() => ({ opacity: bloom.get(), transform: [{ scale: (0.6 + 0.4 * bloom.get()) * pulse.get() }] }));
 
   const thumbText = unreachable ? t('pense.pouceHorsLigne', { nom: name }) : together ? t('pense.pouceEnsemble') : mine ? t('pense.pouceAttente') : t('pense.pouceAide');
-  const caption = sent ? t('pense.envoyee', { nom: name }) : stats.theirsToday > 0 ? t('pense.recues', { nom: name, n: stats.theirsToday }) : t('pense.aujourdhui');
+  const caption = sent === 'strong' ? t('pense.envoyeeFort', { nom: name }) : sent ? t('pense.envoyee', { nom: name }) : stats.theirsToday > 0 ? t('pense.recues', { nom: name, n: stats.theirsToday }) : t('pense.aujourdhui');
 
   return (
     <View style={[styles.screen, { paddingTop: top }]}>
@@ -250,12 +263,12 @@ export function PenseScreen({ contact, onBack }: Props) {
           </Svg>
           <GestureDetector gesture={flingGesture}>
             <Pressable
-              onPress={send}
+              onPress={() => send()}
               onPressIn={holdIn}
               onPressOut={holdOut}
               onLongPress={() => {
                 clearHold();
-                send();
+                send(true);
               }}
               delayLongPress={HOLD_MS}
               accessibilityRole="button"
