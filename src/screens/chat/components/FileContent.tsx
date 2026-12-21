@@ -213,15 +213,14 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
           </Pressable>
         </View>
       )}
-      {liquid ? (
-        // Planche « Dégradés vivants » : ma photo ou ma vidéo part sous un liquide qui naît sur les bords
-        // et gagne vers le centre au vrai pourcentage ; à la fin il remplit tout, puis la photo apparaît.
+      {liquid && (
+        // Planche « Dégradés vivants » : ma photo ou ma vidéo part sous le dégradé liquide, qui remplit
+        // son intérieur ; la poire « Envoi » garde la progression dans le coin. À la fin, la photo apparaît.
         <View pointerEvents="none" style={styles.liquid}>
-          <LiquidVeil progress={transfer.progress} done={transfer.confirmed} label={t('chat.transfert', { pourcent: Math.round(transfer.progress * 100) })} />
+          <LiquidVeil done={transfer.confirmed} />
         </View>
-      ) : (
-        onMedia && <TransferPear transfer={transfer} />
       )}
+      {onMedia && <TransferPear transfer={transfer} />}
       {likeable && <LikeBurst token={heart} size={72} style={StyleSheet.absoluteFill} />}
     </Pressable>
   );

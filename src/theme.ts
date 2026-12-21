@@ -163,10 +163,7 @@ export const fixed = {
   pressGlow: '#D9CCF7',
   wake: 'rgba(185, 163, 227, 0.1)',
   dropShadow: 'rgba(0, 0, 0, 0.5)',
-  // Planche « Dégradés vivants » : le centre sombre qui recule pendant un envoi, la pastille du
-  // pourcentage, et la pilule lumineuse (liseré clair, lueur violette fixe, texte blanc).
-  liquidDark: '#0E0B13',
-  liquidChip: 'rgba(14, 11, 19, 0.55)',
+  // Planche « Dégradés vivants » : la pilule lumineuse (liseré clair, lueur violette fixe, texte blanc).
   liquidEdge: 'rgba(255, 255, 255, 0.5)',
   liquidGlow: 'rgba(124, 82, 240, 0.55)',
   liquidText: 'rgba(30, 10, 70, 0.45)',
