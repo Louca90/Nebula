@@ -268,7 +268,9 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
 
     const val VERTEX = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"
 
-    // Le shader de la planche (docs/pistes-contours, commit 2cdc2ec), sans aucune retouche.
+    // Le shader de la planche (docs/pistes-contours, commit 2cdc2ec). Une seule retouche : au tout début
+    // de l'envoi, l'ondulation pouvait inverser les bornes du smoothstep (résultat indéfini en GLSL) et
+    // faisait apparaître des taches nettes au milieu ; la borne haute reste maintenant au-dessus de la basse.
     const val FRAGMENT = """precision highp float;
 uniform vec2 R;uniform float T,P,M,RAD,PAD;uniform vec3 C[5];
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -295,7 +297,7 @@ void main(){
   gl_FragColor=vec4(col*ins+mix(C[2],C[3],.5)*og,ins+og);return;}
  vec2 b=R*.5-PAD;float d=box(p,b,RAD);float ins=1.-smoothstep(-1.,1.,d);float e=-d;
  vec3 g=flow(f/R.y*.95,T);float m;
- if(M<.5){float w=(sm(f/(170.*k)+T*.3)-.5)*110.*k*(.6+P);float reach=mix(16.*k,max(b.x,b.y)*1.2,pow(P,1.4));m=1.-smoothstep(reach*.1,reach+w,e);}
+ if(M<.5){float w=(sm(f/(170.*k)+T*.3)-.5)*110.*k*(.6+P);float reach=mix(16.*k,max(b.x,b.y)*1.2,pow(P,1.4));m=1.-smoothstep(reach*.1,max(reach+w,reach*.1+1.),e);}
  else if(M<1.5){vec2 o=vec2(-b.x,b.y)*.95+vec2(sin(T*.5),cos(T*.4))*30.*k;float w=(sm(f/(150.*k)+T*.3)-.5)*140.*k;m=1.-smoothstep(20.*k,280.*k+w,length(p-o));m=max(m,(1.-smoothstep(0.,22.*k,e))*.25);}
  else m=1.;
  m=clamp(m,0.,1.);vec3 col=mix(base,g*1.08,m);
