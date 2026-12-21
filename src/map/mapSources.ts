@@ -5,9 +5,8 @@ import { tileAt } from './region';
 
 // D'où viennent les tuiles gardées sur le téléphone. Le serveur de cartes date ses tuiles : leur adresse
 // change à chaque mise à jour de la carte du monde. MapLibre ne retient qu'une seule adresse à la fois ;
-// un nouveau téléchargement pouvait donc rendre invisibles toutes les tuiles déjà là (routes disparues),
-// ou en demander d'une version que le serveur n'a plus (tuiles vides). Ici, la carte est dessinée à partir
-// des adresses réellement présentes dans la base, toutes versions confondues.
+// un nouveau téléchargement pouvait donc rendre invisibles toutes les tuiles déjà là. Ici, la carte est
+// dessinée à partir des adresses réellement présentes dans la base, toutes versions confondues.
 export type TileSource = { url: string; maxZoom: number };
 
 const KEY = 'map_tile_sources';
