@@ -123,7 +123,7 @@ export function WhatsNew({ pages, initial = 0, kicker, onClose }: Props) {
               <Dot key={i} active={i === index} />
             ))}
           </View>
-          <GrainButton variant={last ? 'liquid' : 'grain'} label={last ? t('nouveautes.cestParti') : t('nouveautes.suivant')} onPress={next} />
+          <GrainButton variant={last ? 'liquid' : 'smoke'} label={last ? t('nouveautes.cestParti') : t('nouveautes.suivant')} onPress={next} />
         </View>
       </Reanimated.View>
     </Modal>

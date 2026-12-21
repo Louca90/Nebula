@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PermissionsAndroid, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Navigation } from 'lucide-react-native';
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, Easing, type EntryExitAnimationFunction } from 'react-native-reanimated';
 
 import { lastKnownLocation } from '../../../../modules/pear-native';
@@ -13,8 +14,9 @@ import { useSheetDrag } from '../../../components/sheetDrag';
 import { isMapped } from '../../../map/offlineMap';
 import { DURATION, exitFade, timing } from '../../../motion';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
+import { SendButton } from '../../../components/morph';
 import { GrainButton } from '../../../components/nebula';
-import { createStyles, radius, spacing } from '../../../theme';
+import { createStyles, fixed, radius, spacing } from '../../../theme';
 
 // Le choix : une durée (en secondes), « tant que l'app est ouverte », ou seulement la position actuelle.
 export type ShareChoice = { seconds: number; open: boolean; once?: boolean };
@@ -63,10 +65,11 @@ type Props = { name: string; onShare: (choice: ShareChoice) => void; onClose: ()
 
 // « Partager ma position » (planche Position) : la mini-carte de l'endroit où je suis (si la zone est
 // téléchargée), le choix de la durée, puis « Partager en direct ».
-export function LocationSheet({ name, onShare, onClose }: Props) {
+export function LocationSheet({ name, onShare, onClose: onDismiss }: Props) {
   const styles = useStyles();
   const bottom = useNavigationBarHeight();
   const window = useWindowDimensions();
+  const onClose = () => (sending.current ? share() : onDismiss());
   useBackInterceptor(true, onClose);
   // Nébula : la poignée se tire vers le bas pour fermer (voir sheetDrag.ts).
   const { drag, handlers: dragHandlers } = useSheetDrag(onClose);
@@ -84,6 +87,8 @@ export function LocationSheet({ name, onShare, onClose }: Props) {
     haptics.select();
     setChosen(id);
   };
+  // « Partager » est déjà choisi : fermer la feuille avant la fin du bouton partage quand même.
+  const sending = useRef(false);
   const share = () => {
     const choice = CHOICES.find(({ id }) => id === chosen)?.choice;
     if (choice) onShare(choice);
@@ -109,10 +114,17 @@ export function LocationSheet({ name, onShare, onClose }: Props) {
             <ChoiceRow key={id} label={label} sub={sub} selected={id === chosen} onPress={() => pick(id)} />
           ))}
         </View>
-        <GrainButton variant="liquid" label={t('position.partagerDirect')} onPress={share} />
-        <Pressable onPress={() => onShare({ seconds: 0, open: false, once: true })} accessibilityRole="button" hitSlop={6} style={({ pressed }) => [styles.once, pressed && styles.oncePressed]}>
-          <Text style={styles.onceLabel}>{t('position.seulementActuelle')}</Text>
-        </Pressable>
+        <SendButton
+          tone="bleu"
+          label={t('position.partagerDirect')}
+          done={t('boutons.envoye')}
+          icon={<Navigation size={18} color={fixed.white} strokeWidth={2} />}
+          onPress={() => {
+            sending.current = true;
+          }}
+          onDone={share}
+        />
+        <GrainButton compact variant="smoke" label={t('position.seulementActuelle')} onPress={() => onShare({ seconds: 0, open: false, once: true })} />
         <Text style={styles.note}>{t('position.seulVoit', { nom: name })}</Text>
       </Reanimated.View>
     </View>
@@ -156,7 +168,4 @@ const useStyles = createStyles((colors) => ({
   radio: { width: 22, height: 22, borderRadius: radius.full, borderColor: colors.border },
   radioOn: { borderColor: colors.signatureStrong },
   note: { textAlign: 'center', fontSize: 12, color: colors.textMuted },
-  once: { alignSelf: 'center', marginTop: -4, paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.full },
-  oncePressed: { backgroundColor: colors.surface },
-  onceLabel: { fontSize: 14, fontWeight: '600', color: colors.text },
 }));

@@ -15,9 +15,9 @@ import Reanimated, {
 
 import { haptics } from "../haptics";
 import { DURATION, timing } from "../motion";
-import { createStyles, fixed, useColors } from "../theme";
-import { useFollow } from "./follow";
-import { LiquidFill, LiquidSheen } from "./liquid";
+import { createStyles, fixed } from "../theme";
+import { toneMid, toneSolid, type Tone } from "../tones";
+import { LiquidFill, type Look } from "./liquid";
 import {
   PressGlow,
   PressSheen,
@@ -74,16 +74,30 @@ export function GrainOverlay({ opacity }: { opacity: number }) {
   );
 }
 
+// Deux pilules sur le même écran ne coulent pas pareil.
+const seedOf = (label: string) => (label.length * 7.3) % 60;
+
+// Le fond et la lueur d'un bouton vivant suivent la couleur de l'action.
+const toneStyle = (tone: Tone) =>
+  tone === "violet"
+    ? null
+    : { backgroundColor: toneSolid(tone), boxShadow: `0px 0px 20px ${toneMid(tone)}73` };
+
 type GrainButtonProps = {
   label: string;
   onPress: () => void;
-  // Grain : l'action principale (lilas uni + grain). Fumé : l'action d'à côté (sombre, translucide).
+  // Sans précision : Liquide, l'action principale. Grain : le même en lilas uni. Fumé : l'action d'à côté (sombre, translucide).
   // Liquide : la pilule lumineuse (planche « Dégradés vivants ») : le dégradé qui coule dedans, givre,
   // liseré clair et lueur violette fixe. Pour l'action phare d'un écran, une seule à la fois.
-  // Danger : l'action destructrice (fond rouge sombre, grain, libellé rouge).
+  // Danger : l'action destructrice, le même bouton vivant en rouge.
   variant?: "grain" | "smoke" | "liquid" | "danger";
+  // La couleur de l'action (voir tones.ts), et le dessin du dégradé (voir liquid.tsx), pour Liquide.
+  tone?: Tone;
+  look?: Look;
   // Compact : 44 points de haut, pour les panneaux (éditeur) où 52 serait trop.
   compact?: boolean;
+  // Mini : 38 points de haut, pour un bouton dans une carte ou une ligne.
+  mini?: boolean;
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
@@ -96,25 +110,25 @@ type GrainButtonProps = {
 export function GrainButton({
   label,
   onPress,
-  variant = "grain",
+  variant = "liquid",
   icon,
   style,
   disabled,
   sheen,
   compact,
+  mini,
+  tone = variant === "danger" ? "rouge" : "violet",
+  look,
 }: GrainButtonProps) {
   const styles = useStyles();
-  const colors = useColors();
   const scale = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.get() }],
   }));
   const grain = variant === "grain";
-  const liquid = variant === "liquid";
-  const danger = variant === "danger";
+  const liquid = variant === "liquid" || variant === "danger";
   const light = usePressLight();
   const { size, onLayout } = useSize();
-  const follow = useFollow();
   return (
     <Pressable
       disabled={disabled}
@@ -134,57 +148,118 @@ export function GrainButton({
       }}
       style={style}
     >
-      <Reanimated.View {...follow.handlers} style={follow.style}>
-        <Reanimated.View
-          ref={light.ref}
-          onLayout={onLayout}
+      <Reanimated.View
+        ref={light.ref}
+        onLayout={onLayout}
+        style={[
+          styles.button,
+          liquid
+            ? [styles.liquid, toneStyle(tone)]
+            : grain
+              ? styles.grain
+              : styles.smoke,
+          compact && styles.compact,
+          mini && styles.mini,
+          disabled && styles.disabled,
+          pressStyle,
+        ]}
+      >
+        {liquid ? (
+          <LiquidFill sheen look={look} tone={tone} seed={seedOf(label)} />
+        ) : (
+          <GrainOverlay opacity={grain ? 0.45 : 0.25} />
+        )}
+        {(grain || liquid) && !disabled && (
+          <PressGlow
+            light={light}
+            size={150}
+            color={fixed.white}
+            strength={liquid ? 0.45 : 0.6}
+          />
+        )}
+        {(!grain || sheen) && !liquid && !disabled && (
+          <PressSheen light={light} width={size.width} height={size.height} />
+        )}
+        {icon}
+        <Text
           style={[
-            styles.button,
+            styles.label,
+            mini && styles.miniLabel,
             liquid
-              ? styles.liquid
+              ? styles.liquidLabel
               : grain
-                ? styles.grain
-                : danger
-                  ? styles.danger
-                  : styles.smoke,
-            compact && styles.compact,
-            disabled && styles.disabled,
-            pressStyle,
+                ? styles.grainLabel
+                : styles.smokeLabel,
           ]}
         >
-          {liquid ? (
-            <LiquidFill grain={0.45} />
-          ) : (
-            <GrainOverlay opacity={grain ? 0.45 : 0.25} />
-          )}
-          {liquid && <LiquidSheen />}
-          {(grain || liquid || danger) && !disabled && (
-            <PressGlow
-              light={light}
-              size={150}
-              color={danger ? colors.danger : fixed.white}
-              strength={liquid ? 0.45 : danger ? 0.35 : 0.6}
-            />
-          )}
-          {(!grain || sheen) && !liquid && !danger && !disabled && (
-            <PressSheen light={light} width={size.width} height={size.height} />
-          )}
-          {icon}
-          <Text
-            style={[
-              styles.label,
-              liquid
-                ? styles.liquidLabel
-                : grain
-                  ? styles.grainLabel
-                  : danger
-                    ? styles.dangerLabel
-                    : styles.smokeLabel,
-            ]}
-          >
-            {label}
-          </Text>
-        </Reanimated.View>
+          {label}
+        </Text>
+      </Reanimated.View>
+    </Pressable>
+  );
+}
+
+// Le même bouton, rond, pour une icône seule (écrire, télécharger…).
+export function GrainRound({
+  icon,
+  label,
+  onPress,
+  variant = "liquid",
+  size = 44,
+  tone = "violet",
+}: {
+  icon: ReactNode;
+  label: string;
+  onPress: () => void;
+  variant?: "grain" | "smoke" | "liquid";
+  size?: number;
+  tone?: Tone;
+}) {
+  const styles = useStyles();
+  const scale = useSharedValue(1);
+  const light = usePressLight();
+  const pressStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
+  const liquid = variant === "liquid";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={4}
+      onPressIn={(event) => {
+        scale.set(timing(0.94, DURATION.press));
+        light.onPressIn(event);
+      }}
+      onPressOut={() => {
+        scale.set(timing(1, DURATION.press));
+        light.onPressOut();
+      }}
+      onPress={() => {
+        haptics.action();
+        onPress();
+      }}
+    >
+      <Reanimated.View
+        ref={light.ref}
+        style={[
+          styles.round,
+          liquid
+            ? [styles.liquid, toneStyle(tone)]
+            : variant === "grain"
+              ? styles.grain
+              : styles.smoke,
+          { width: size, height: size, borderRadius: size / 2 },
+          pressStyle,
+        ]}
+      >
+        {liquid ? (
+          <LiquidFill sheen tone={tone} seed={seedOf(label)} />
+        ) : (
+          <GrainOverlay opacity={variant === "grain" ? 0.45 : 0.25} />
+        )}
+        <PressGlow light={light} size={size * 1.6} color={fixed.white} strength={0.45} />
+        {icon}
       </Reanimated.View>
     </Pressable>
   );
@@ -281,19 +356,23 @@ const useStyles = createStyles((colors) => ({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 6,
   },
-  danger: {
-    backgroundColor: colors.dangerSoft,
-    borderWidth: 1,
-    borderColor: colors.danger + "40",
-  },
-  dangerLabel: {
-    color: colors.danger,
-    fontWeight: "700",
-  },
   compact: {
     height: 44,
     borderRadius: 22,
     paddingHorizontal: 18,
+  },
+  mini: {
+    height: 38,
+    borderRadius: 19,
+    paddingHorizontal: 16,
+  },
+  miniLabel: {
+    fontSize: 14,
+  },
+  round: {
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
   smoke: {
     backgroundColor: fixed.smokeButton,

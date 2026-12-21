@@ -6,7 +6,9 @@ import { ChevronUp, Phone, Video } from 'lucide-react-native';
 import { haptics } from '../../haptics';
 import { t } from '../../i18n';
 import { spring } from '../../motion';
+import { LiquidFill } from '../../components/liquid';
 import { fixed } from '../../theme';
+import { toneSolid } from '../../tones';
 
 // Planche 05 : décrocher comme on tire une ficelle. La pilule suit le doigt vers le haut et s'étire
 // (hauteur = traction) ; au-delà de 120 points elle résiste, et la lâcher là décroche.
@@ -42,9 +44,9 @@ export function AnswerPull({ video, onAnswer }: { video: boolean; onAnswer: () =
           haptics.action();
           pull.set(spring(PULL * 1.4, 'vif'));
           latest.current.onAnswer();
-        } else pull.set(spring(0, 'rebond'));
+        } else pull.set(spring(0, 'souple'));
       },
-      onPanResponderTerminate: () => pull.set(spring(0, 'rebond')),
+      onPanResponderTerminate: () => pull.set(spring(0, 'souple')),
     }),
   ).current;
 
@@ -59,6 +61,10 @@ export function AnswerPull({ video, onAnswer }: { video: boolean; onAnswer: () =
       </Reanimated.View>
       <View style={styles.track}>
         <Reanimated.View {...responder.panHandlers} accessible={false} style={[styles.pill, pill]}>
+          {/* Le dégradé a la taille de la pilule la plus longue : la tirer le découvre, sans l'étirer. */}
+          <View pointerEvents="none" style={styles.liquid}>
+            <LiquidFill look="liquide" tone="vert" unit={BASE} />
+          </View>
           <Icon size={26} color={fixed.white} strokeWidth={2} />
         </Reanimated.View>
       </View>
@@ -71,5 +77,6 @@ const styles = StyleSheet.create({
   hint: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   hintLabel: { fontSize: 13, color: fixed.mutedLight },
   track: { height: BASE, justifyContent: 'flex-end', alignItems: 'center' },
-  pill: { position: 'absolute', bottom: 0, width: BASE, borderRadius: BASE / 2, backgroundColor: fixed.liveGreen, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 19 },
+  liquid: { position: 'absolute', left: 0, bottom: 0, width: BASE, height: BASE + PULL * 2 },
+  pill: { position: 'absolute', bottom: 0, width: BASE, borderRadius: BASE / 2, backgroundColor: toneSolid('vert'), overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-start', paddingTop: 19 },
 });

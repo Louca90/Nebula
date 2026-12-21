@@ -19,17 +19,16 @@ import Reanimated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withSpring,
   withTiming,
   type EntryExitAnimationFunction,
 } from "react-native-reanimated";
-import { CircleAlert, Info } from "lucide-react-native";
+import { CircleAlert, CircleHelp, Info } from "lucide-react-native";
 
 import { haptics } from "../haptics";
-import { EASE } from "../motion";
-import { createStyles, radius, spacing, useColors } from "../theme";
-import { GrainButton } from "./nebula";
-import { Stretchy } from "./Stretchy";
+import { EASE, morph } from "../motion";
+import { createStyles, fixed, spacing } from "../theme";
+import { toneSolid, type Tone } from "../tones";
+import { LiquidWindow } from "./LiquidWindow";
 import { recentTouch } from "./touchPoint";
 import { useNavigationBarHeight } from "./ui";
 
@@ -39,10 +38,12 @@ export type DialogButton = {
   style?: "default" | "danger" | "cancel";
 };
 
-// icon : une icône pour la pastille du haut (sinon une icône d'alerte si un bouton est destructeur, une
-// icône d'information s'il n'y a qu'un bouton, aucune pour une liste de choix).
+// icon : l'icône du haut (sinon une alerte si un bouton est destructeur, une information s'il n'y a qu'un
+// bouton, une question pour un choix). tone : la couleur de l'action (sinon rouge si un bouton est destructeur,
+// violet partout ailleurs).
 export type DialogOptions = {
   icon?: ComponentType<{ size: number; color: string; strokeWidth: number }>;
+  tone?: Tone;
 };
 
 type Dialog = {
@@ -86,23 +87,6 @@ function config(duration: number) {
   return { duration, easing: EASE, reduceMotion: ReduceMotion.System };
 }
 
-// La carte sort du point touché en rebondissant (POP) ; la pastille d'icône suit, de 0,6 à 1.
-const POP = {
-  damping: 15,
-  stiffness: 190,
-  mass: 0.8,
-  reduceMotion: ReduceMotion.System,
-};
-const iconIn: EntryExitAnimationFunction = () => {
-  "worklet";
-  return {
-    initialValues: { opacity: 0, transform: [{ scale: 0.6 }] },
-    animations: {
-      opacity: withDelay(80, withTiming(1, config(280))),
-      transform: [{ scale: withDelay(80, withTiming(1, config(280))) }],
-    },
-  };
-};
 function rowIn(index: number): EntryExitAnimationFunction {
   return () => {
     "worklet";
@@ -116,7 +100,6 @@ function rowIn(index: number): EntryExitAnimationFunction {
 }
 
 function DialogBox({ dialog }: { dialog: Dialog }) {
-  const colors = useColors();
   const styles = useStyles();
   const bottom = useNavigationBarHeight();
   const shown = useSharedValue(1);
@@ -129,7 +112,8 @@ function DialogBox({ dialog }: { dialog: Dialog }) {
   const choices = actions.length > 2;
   const Icon =
     dialog.options.icon ??
-    (choices ? null : danger ? CircleAlert : actions.length <= 1 ? Info : null);
+    (danger ? CircleAlert : actions.length <= 1 ? Info : CircleHelp);
+  const tone = dialog.options.tone ?? (danger ? "rouge" : "violet");
 
   useEffect(() => {
     if (danger) haptics.action();
@@ -148,7 +132,7 @@ function DialogBox({ dialog }: { dialog: Dialog }) {
   const fade = useAnimatedStyle(() => ({ opacity: shown.get() }));
 
   // La boîte sort du point touché (le bouton qui l'a ouverte) : petite et décalée vers lui, elle
-  // grandit jusqu'à sa place en rebondissant. Tant qu'elle n'est pas mesurée, elle reste invisible.
+  // grandit jusqu'à sa place, sans rebond. Tant qu'elle n'est pas mesurée, elle reste invisible.
   const still = useReducedMotion();
   const [origin] = useState(recentTouch);
   const fromX = useSharedValue(0);
@@ -161,7 +145,7 @@ function DialogBox({ dialog }: { dialog: Dialog }) {
     fromX.set(origin.x - (x + width / 2));
     fromY.set(origin.y - (y + height / 2));
     placed.set(1);
-    grow.set(still ? 1 : withSpring(1, POP));
+    grow.set(still ? 1 : morph(1));
   };
   const pop = useAnimatedStyle(() => {
     const g = grow.get();
@@ -200,100 +184,56 @@ function DialogBox({ dialog }: { dialog: Dialog }) {
             onLayout={place}
             style={[styles.place, { bottom: bottom + 34 }, pop]}
           >
-            {/* On peut la tirer : elle s'étire un peu vers le doigt et revient (comme les menus). */}
-            <Stretchy>
-              <View
-                style={[styles.card, choices && styles.cardChoices]}
-                accessibilityRole="alert"
-                accessibilityViewIsModal
-              >
-                {Icon && (
-                  <Reanimated.View
-                    entering={iconIn}
-                    style={[
-                      styles.icon,
-                      danger ? styles.iconDanger : styles.iconInfo,
-                    ]}
-                  >
-                    <Icon
-                      size={26}
-                      color={danger ? colors.danger : colors.onSignature}
-                      strokeWidth={1.8}
-                    />
-                  </Reanimated.View>
-                )}
-                <Text style={[styles.title, choices && styles.left]}>
-                  {dialog.title}
-                </Text>
-                {!!dialog.message && (
-                  <Text style={[styles.message, choices && styles.left]}>
-                    {dialog.message}
-                  </Text>
-                )}
-                {choices ? (
-                  <View style={styles.rows}>
-                    {actions.map((button, index) => (
-                      <Reanimated.View
-                        key={button.label}
-                        entering={rowIn(index)}
+            <LiquidWindow
+              tone={tone}
+              icon={Icon}
+              title={dialog.title}
+              message={dialog.message}
+            >
+              <View style={styles.buttons}>
+                {/* Une seule action en blanc plein : la première. Dans une liste de choix, aucune ne domine. */}
+                {actions.map((button, index) => {
+                  const solid = !choices && index === 0;
+                  return (
+                    <Reanimated.View key={button.label} entering={rowIn(index)}>
+                      <Pressable
+                        onPress={() => {
+                          haptics.select();
+                          close(button.onPress);
+                        }}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [
+                          styles.button,
+                          solid ? styles.solid : styles.soft,
+                          pressed && (solid ? styles.pressed : styles.softOn),
+                        ]}
                       >
-                        <Pressable
-                          onPress={() => close(button.onPress)}
-                          accessibilityRole="button"
-                          style={({ pressed }) => [
-                            styles.row,
-                            pressed && styles.rowPressed,
+                        <Text
+                          style={[
+                            styles.label,
+                            solid && { color: toneSolid(tone) },
                           ]}
                         >
-                          <Text
-                            style={[
-                              styles.rowLabel,
-                              button.style === "danger" && {
-                                color: colors.danger,
-                              },
-                            ]}
-                          >
-                            {button.label}
-                          </Text>
-                        </Pressable>
-                      </Reanimated.View>
-                    ))}
-                  </View>
-                ) : (
-                  <View style={styles.buttons}>
-                    {/* Nébula : l'action principale est un bouton Grain ; la destructrice, le « Supprimer » de la planche Mouvement. */}
-                    {actions.map((button) =>
-                      button.style === "danger" ? (
-                        <GrainButton
-                          key={button.label}
-                          variant="danger"
-                          label={button.label}
-                          onPress={() => close(button.onPress)}
-                        />
-                      ) : (
-                        <GrainButton
-                          key={button.label}
-                          label={button.label}
-                          onPress={() => close(button.onPress)}
-                        />
-                      ),
-                    )}
-                  </View>
-                )}
-                {cancel && (
-                  <Pressable
-                    onPress={() => close(cancel.onPress)}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      styles.cancel,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.cancelLabel}>{cancel.label}</Text>
-                  </Pressable>
-                )}
+                          {button.label}
+                        </Text>
+                      </Pressable>
+                    </Reanimated.View>
+                  );
+                })}
               </View>
-            </Stretchy>
+              {cancel && (
+                <Pressable
+                  onPress={() => close(cancel.onPress)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.cancel,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.label}>{cancel.label}</Text>
+                </Pressable>
+              )}
+            </LiquidWindow>
           </Reanimated.View>
         </Reanimated.View>
       </GestureHandlerRootView>
@@ -324,88 +264,41 @@ const useStyles = createStyles((colors) => ({
     left: 20,
     right: 20,
   },
-  card: {
-    alignItems: "center",
-    gap: 10,
-    paddingTop: 26,
-    paddingHorizontal: 22,
-    paddingBottom: 14,
-    borderRadius: 30,
-    backgroundColor: colors.elevated,
+  buttons: {
+    gap: spacing.sm,
+    marginTop: 20,
   },
-  cardChoices: {
-    alignItems: "stretch",
-    paddingTop: 22,
-    paddingHorizontal: 14,
-  },
-  icon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  button: {
+    minHeight: 52,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 26,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 6,
   },
-  iconDanger: {
-    backgroundColor: colors.dangerSoft,
+  solid: {
+    backgroundColor: fixed.white,
   },
-  iconInfo: {
-    backgroundColor: colors.signature,
+  soft: {
+    backgroundColor: fixed.onLiquidSoft,
   },
-  title: {
-    fontSize: 19,
+  softOn: {
+    backgroundColor: fixed.onLiquidPressed,
+  },
+  label: {
+    fontSize: 15,
     fontWeight: "700",
     textAlign: "center",
-    color: colors.text,
-  },
-  message: {
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: "center",
-    color: colors.textMuted,
-  },
-  left: {
-    textAlign: "left",
-    marginHorizontal: 8,
-  },
-  buttons: {
-    alignSelf: "stretch",
-    gap: spacing.sm,
-    marginTop: 12,
-  },
-  rows: {
-    gap: 6,
-    marginTop: 8,
-  },
-  row: {
-    minHeight: 52,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    justifyContent: "center",
-    backgroundColor: colors.surface,
-  },
-  rowPressed: {
-    backgroundColor: colors.elevatedActive,
-  },
-  rowLabel: {
-    fontSize: 15,
-    color: colors.text,
+    color: fixed.white,
   },
   cancel: {
-    alignSelf: "stretch",
     height: 48,
     marginTop: 2,
-    borderRadius: radius.full,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
   },
-  cancelLabel: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.text,
-  },
   pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.75,
   },
 }));

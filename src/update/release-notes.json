@@ -1,6 +1,6 @@
 {
-  "version": "1.1.35",
-  "versionCode": 37,
-  "summary": "- Envoi d'une photo ou d'une vidéo : un dégradé liquide à grain naît sur les bords et gagne le centre au vrai pourcentage.\n- Nouveaux boutons partout : des pilules lumineuses pour les actions principales, et des boutons qui s'étirent vers le doigt.\n- Les menus sortent du bouton touché, et les boîtes de dialogue jaillissent du doigt.\n- Stockage : appui long sur une conversation pour libérer sa place.",
+  "version": "1.1.36",
+  "versionCode": 38,
+  "summary": "- Message spécial : maintenir Envoyer, et le message part en grand sur un dégradé rose.\n- Une couleur par action : violet, rouge pour supprimer, vert pour accepter et appeler, bleu pour partager et télécharger, rose pour l'amour.\n- Les boutons changent de forme et disent ce qui se passe, sans étirement ni rebond ; les fenêtres sont en pleine couleur.\n- Corrigés : l'envoi qui se figeait, l'ancienne pochette en musique, la position et la carte.",
   "pages": {}
 }

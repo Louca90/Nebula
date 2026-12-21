@@ -438,6 +438,20 @@ export const es: Dictionary = {
     titre: 'Mi código',
     aide: 'Tu contacto lo escanea con Pear para añadirte.',
   },
+  // Boutons qui changent de forme : ce qu'ils disent une fois l'action faite, et le menu d'Envoyer.
+  boutons: {
+    envoye: 'Enviado',
+    copie: 'Copiado',
+    garder: 'Cancelar',
+    accepte: 'Aceptada',
+    refuse: 'Rechazada',
+    recevoir: 'En camino',
+    refuseFichier: 'Rechazado',
+    tenir: 'Mantén para eliminar',
+    special: 'Mensaje especial',
+    programmer: 'Programar',
+    bloquerQuestion: '¿Bloquear a esta persona?',
+  },
   demandes: {
     titre: 'Solicitudes',
     cloche: '{n} solicitudes pendientes',

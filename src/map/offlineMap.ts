@@ -3,6 +3,7 @@ import { NetworkManager, OfflineManager } from '@maplibre/maplibre-react-native'
 import { getSetting, setSetting } from '../chat/database';
 import { clearMapDownload, showMapDownload } from '../chat/notifications';
 import { log } from '../log';
+import { forgetTileVersion, isDetailReadable, refreshTileSources } from './mapSources';
 import { insideRegion, regionBounds, RegionBounds } from './region';
 
 // La carte de Pear est hors ligne (choix du 13 nov.) : une zone est téléchargée une seule fois, à la
@@ -271,7 +272,9 @@ function cleanStale() {
 function track<T>(kind: keyof MapDownloads, task: () => Promise<T>): Promise<T> {
   const existing = running.get(kind);
   if (existing) return existing as Promise<T>;
-  const promise = task().finally(() => {
+  const promise = task().finally(async () => {
+    // Les nouvelles tuiles (peut-être d'une autre version) sont ajoutées à la carte avant de l'annoncer.
+    await refreshTileSources();
     running.delete(kind);
     setDownloads({ [kind]: null } as Partial<MapDownloads>);
     cleanStale();
@@ -284,6 +287,7 @@ export function startRegionDownload(center: Point): Promise<MapRegion> {
   writePending((pending) => ({ ...pending, region: { center } }));
   setDownloads({ region: 0 });
   return track('region', async () => {
+    await forgetTileVersion();
     const region = await downloadRegion(center, (fraction) => setDownloads({ region: fraction }));
     writePending(({ region: _done, ...rest }) => rest);
     return region;
@@ -294,6 +298,7 @@ export function startFranceDownload(): Promise<MapPack> {
   writePending((pending) => ({ ...pending, france: true }));
   setDownloads({ france: 0 });
   return track('france', async () => {
+    await forgetTileVersion();
     const pack = await downloadFrance((fraction) => setDownloads({ france: fraction }));
     writePending(({ france: _done, ...rest }) => rest);
     return pack;
@@ -304,10 +309,24 @@ export function startZoneDownload(center: Point, name: string): Promise<MapRegio
   writePending((pending) => ({ ...pending, zone: { center, name } }));
   setDownloads({ zone: { name, progress: 0 } });
   return track('zone', async () => {
+    await forgetTileVersion();
     const zone = await downloadZoneAround(center, (fraction) => setDownloads({ zone: { name, progress: fraction } }));
     writePending(({ zone: _done, ...rest }) => rest);
     return zone;
   });
+}
+
+// Ma zone est notée comme gardée, mais ses rues ne se lisent plus (tuiles vides d'une version retirée du
+// serveur) : elle est retéléchargée, une fois par lancement.
+let repaired = false;
+export async function repairRegion() {
+  const region = savedRegion();
+  if (!region || repaired || running.has('region')) return;
+  const [west, south, east, north] = region.bounds;
+  const center = { latitude: (south + north) / 2, longitude: (west + east) / 2 };
+  if (await isDetailReadable(center)) return;
+  repaired = true;
+  await startRegionDownload(center);
 }
 
 // Au lancement et au retour dans l'app : les téléchargements coupés reprennent.

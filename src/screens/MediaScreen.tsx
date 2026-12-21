@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { LayoutChangeEvent, Pressable, ScrollView, Text, View } from 'react-native';
-import Reanimated, { SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { ArrowLeft, Download, Eye, EyeOff, X } from 'lucide-react-native';
@@ -21,6 +21,8 @@ import { ContactMedia, useMediaSelection } from './contact/ContactMedia';
 import { Toast } from './chat/components/Toast';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
+import { CropTabs } from '../components/CropTabs';
+import { GrainOverlay } from '../components/nebula';
 
 // Planche « Elvira · Médias et visionneuse » : les photos, vidéos et fichiers échangés, sur fond noir, un
 // sélecteur à trois onglets dont la pastille glisse, puis la grille. Une photo touchée s'agrandit depuis
@@ -35,34 +37,6 @@ const PAGE_FLING = 600;
 const PAGE_TURN = { duration: SLIDE_MS, easing: EASE };
 
 const ofTab = (tab: Tab) => (message: Message) => (tab === 'photos' ? message.kind === 'image' : tab === 'videos' ? message.kind === 'video' : message.kind === 'file');
-
-function Tabs({ position, value, onChange }: { position: SharedValue<number>; value: Tab; onChange: (index: number) => void }) {
-  const styles = useStyles();
-  const colors = useColors();
-  const [width, setWidth] = useState(0);
-  const slot = (width - 6) / TABS.length;
-  const pill = useAnimatedStyle(() => ({ width: slot, transform: [{ translateX: position.get() * slot }] }));
-  return (
-    <View style={styles.tabs} onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)} accessibilityRole="tablist">
-      {width > 0 && <Reanimated.View style={[styles.pill, pill]} />}
-      {TABS.map((tab, index) => (
-        <Pressable
-          key={tab}
-          onPress={() => {
-            if (tab === value) return;
-            haptics.select();
-            onChange(index);
-          }}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: tab === value }}
-          style={styles.tab}
-        >
-          <Text style={[styles.tabLabel, { color: tab === value ? colors.text : colors.textMuted }]}>{t(`medias.${tab}`)}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
 
 export function MediaScreen({ contact, onBack }: { contact: Contact; onBack: () => void }) {
   const styles = useStyles();
@@ -191,7 +165,18 @@ export function MediaScreen({ contact, onBack }: { contact: Contact; onBack: () 
           </IconButton>
         )}
       </View>
-      <Tabs position={position} value={tab} onChange={go} />
+      <CropTabs
+        options={TABS.map((value) => ({ value, label: t(`medias.${value}`) }))}
+        value={tab}
+        position={position}
+        height={44}
+        onChange={(next) => {
+          if (next === tab) return;
+          haptics.select();
+          go(TABS.indexOf(next));
+        }}
+        style={styles.tabs}
+      />
       <GestureDetector gesture={pan}>
         <View
           style={styles.pager}
@@ -217,11 +202,13 @@ export function MediaScreen({ contact, onBack }: { contact: Contact; onBack: () 
         <Reanimated.View entering={enterUp(16, 240)} exiting={exitFade()} style={[styles.actions, { bottom: bottom + 12 }]}>
           {canSave && (
             <Pressable onPress={save} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+            <GrainOverlay opacity={0.25} />
               <Download size={20} color={fixed.white} strokeWidth={1.9} />
               <Text style={styles.actionLabel}>{t('medias.enregistrer')}</Text>
             </Pressable>
           )}
           <Pressable onPress={hide} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+            <GrainOverlay opacity={0.25} />
             {showHidden ? <Eye size={20} color={fixed.white} strokeWidth={1.9} /> : <EyeOff size={20} color={fixed.white} strokeWidth={1.9} />}
             <Text style={styles.actionLabel}>{showHidden ? t('medias.afficher') : t('medias.masquer')}</Text>
           </Pressable>
@@ -242,10 +229,7 @@ const useStyles = createStyles((colors) => ({
   headerText: { flex: 1, minWidth: 0 },
   title: { fontSize: 17, fontWeight: '600', color: colors.text },
   subtitle: { fontSize: 12, color: fixed.lilac },
-  tabs: { flexDirection: 'row', marginTop: 4, marginHorizontal: 12, marginBottom: 12, padding: 3, height: 38, borderRadius: 14, backgroundColor: colors.surface },
-  pill: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 11, backgroundColor: fixed.segment },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  tabLabel: { fontSize: 13, fontWeight: '600' },
+  tabs: { marginTop: 4, marginHorizontal: 12, marginBottom: 12 },
   pager: { flex: 1, overflow: 'hidden' },
   ribbon: { flex: 1, flexDirection: 'row' },
   content: { paddingHorizontal: 0 },
@@ -259,7 +243,7 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: fixed.thumbFace,
     boxShadow: `0px 12px 30px ${colors.shadow}`,
   },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: 'rgba(255, 255, 255, 0.08)' },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(255, 255, 255, 0.08)' },
   actionLabel: { fontSize: 14, fontWeight: '600', color: fixed.white },
   pressed: { opacity: 0.6 },
   toastPlace: { position: 'absolute', left: 0, right: 0, height: 72 },

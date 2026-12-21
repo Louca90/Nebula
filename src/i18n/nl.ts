@@ -438,6 +438,20 @@ export const nl: Dictionary = {
     titre: 'Mijn code',
     aide: 'Je contact scant hem met Pear om je toe te voegen.',
   },
+  // Boutons qui changent de forme : ce qu'ils disent une fois l'action faite, et le menu d'Envoyer.
+  boutons: {
+    envoye: 'Verzonden',
+    copie: 'Gekopieerd',
+    garder: 'Annuleren',
+    accepte: 'Geaccepteerd',
+    refuse: 'Geweigerd',
+    recevoir: 'Onderweg',
+    refuseFichier: 'Geweigerd',
+    tenir: 'Houd vast om te verwijderen',
+    special: 'Bijzonder bericht',
+    programmer: 'Plannen',
+    bloquerQuestion: 'Deze persoon blokkeren?',
+  },
   demandes: {
     titre: 'Verzoeken',
     cloche: '{n} openstaande verzoeken',

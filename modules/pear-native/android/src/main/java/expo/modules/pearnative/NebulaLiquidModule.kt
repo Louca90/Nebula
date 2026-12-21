@@ -14,6 +14,10 @@ class NebulaLiquidModule : Module() {
       Prop("radius") { view: NebulaLiquidView, value: Double -> view.setRadius(value) }
       Prop("seed") { view: NebulaLiquidView, value: Double -> view.setSeed(value) }
       Prop("still") { view: NebulaLiquidView, value: Boolean -> view.setStill(value) }
+      Prop("palette") { view: NebulaLiquidView, value: List<Double> -> view.setPalette(value) }
+      Prop("unit") { view: NebulaLiquidView, value: Double -> view.setUnit(value) }
+      Prop("text") { view: NebulaLiquidView, value: String -> view.setText(value) }
+      Prop("lift") { view: NebulaLiquidView, value: Double -> view.setLift(value) }
       OnViewDestroys { view: NebulaLiquidView -> view.release() }
     }
   }

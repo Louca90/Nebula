@@ -75,6 +75,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
+// Une mesure de position assez bonne pour ne pas attendre mieux (en mètres).
+private const val GOOD_ACCURACY_M = 20f
 private const val DOWNLOAD_TIMEOUT_MS = 20_000
 private const val DOWNLOAD_PROGRESS_MS = 250L
 private const val DOWNLOAD_ATTEMPTS = 3
@@ -472,7 +474,9 @@ class PearNativeModule : Module() {
       val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
       val best = manager.getProviders(true)
         .mapNotNull { provider -> try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null } }
-        .maxByOrNull { it.time }
+        // La plus récente, mais un mètre d'imprécision compte comme une seconde de retard : une position
+        // GPS d'il y a 20 s vaut mieux qu'une position réseau toute fraîche à 500 m près.
+        .maxByOrNull { it.time - (if (it.hasAccuracy()) it.accuracy else 1000f).toLong() * 1000L }
         ?: return@Function null
       mapOf("latitude" to best.latitude, "longitude" to best.longitude)
     }
@@ -481,6 +485,41 @@ class PearNativeModule : Module() {
     // la position : lastKnownLocation rend null). Réseau et GPS en même temps, la première réponse gagne ;
     // null au bout de timeoutMs, sans autorisation ou localisation coupée. Lue sur l'appareil, jamais envoyée.
     AsyncFunction("currentLocation") { timeoutMs: Int, promise: Promise -> currentLocation(timeoutMs, promise) }.runOnQueue(Queues.MAIN)
+
+    // Les tuiles de carte vraiment gardées sur le téléphone, par version du serveur (l'adresse des tuiles
+    // contient une date) : adresse et zoom le plus fin. null si la base ne se lit pas.
+    AsyncFunction("mapTileSources") {
+      withMapDatabase(false) { database ->
+        database.rawQuery("SELECT url_template, MAX(z) FROM tiles WHERE data IS NOT NULL GROUP BY url_template", null).use { cursor ->
+          val found = mutableListOf<Map<String, Any>>()
+          while (cursor.moveToNext()) found.add(mapOf("url" to cursor.getString(0), "maxZoom" to cursor.getInt(1)))
+          found
+        }
+      }
+    }
+
+    // Cette tuile est-elle gardée, et pas vide ? null si la base ne se lit pas.
+    AsyncFunction("hasMapTile") { z: Int, x: Int, y: Int ->
+      withMapDatabase(false) { database ->
+        database.rawQuery("SELECT 1 FROM tiles WHERE z = ? AND x = ? AND y = ? AND data IS NOT NULL LIMIT 1", arrayOf(z.toString(), x.toString(), y.toString())).use { it.moveToFirst() }
+      }
+    }
+
+    // Oublie la description des tuiles gardée par MapLibre : le prochain téléchargement redemande la version
+    // du jour, au lieu de viser une version que le serveur n'a plus (tuiles vides).
+    AsyncFunction("forgetMapResource") { url: String ->
+      withMapDatabase(true) { database ->
+        database.beginTransaction()
+        try {
+          database.execSQL("DELETE FROM region_resources WHERE resource_id IN (SELECT id FROM resources WHERE url = ?)", arrayOf(url))
+          database.execSQL("DELETE FROM resources WHERE url = ?", arrayOf(url))
+          database.setTransactionSuccessful()
+        } finally {
+          database.endTransaction()
+        }
+        true
+      } ?: false
+    }
 
     // Nébula : la place totale prise par l'app, comme dans les réglages d'Android (l'app elle-même, ses
     // données, cartes hors ligne comprises, et son cache). Pour sa propre app, aucune autorisation.
@@ -626,7 +665,9 @@ class PearNativeModule : Module() {
       return
     }
     val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
-    val providers = listOf(android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.GPS_PROVIDER)
+    // Sans la position précise, le GPS refuse : le réseau seul répond.
+    val precise = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val providers = (if (precise) listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER) else listOf(android.location.LocationManager.NETWORK_PROVIDER))
       .filter { provider -> try { manager.isProviderEnabled(provider) } catch (_: Exception) { false } }
     if (providers.isEmpty()) {
       promise.resolve(null)
@@ -634,40 +675,54 @@ class PearNativeModule : Module() {
     }
     val done = java.util.concurrent.atomic.AtomicBoolean(false)
     val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    val cancel = CancellationSignal()
-    var listener: android.location.LocationListener? = null
-    fun finish(location: android.location.Location?) {
+    var best: android.location.Location? = null
+    val listeners = mutableListOf<android.location.LocationListener>()
+    fun finish() {
       if (!done.compareAndSet(false, true)) return
       handler.removeCallbacksAndMessages(null)
-      try { cancel.cancel() } catch (_: Exception) {}
-      listener?.let { try { manager.removeUpdates(it) } catch (_: Exception) {} }
-      promise.resolve(location?.let { mapOf("latitude" to it.latitude, "longitude" to it.longitude) })
+      listeners.forEach { try { manager.removeUpdates(it) } catch (_: Exception) {} }
+      promise.resolve(best?.let { mapOf("latitude" to it.latitude, "longitude" to it.longitude) })
     }
-    handler.postDelayed({ finish(null) }, timeoutMs.toLong())
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-      for (provider in providers) {
-        // Sans la position précise, le GPS refuse : le réseau suffit.
-        try {
-          manager.getCurrentLocation(provider, cancel, context.mainExecutor) { location -> if (location != null) finish(location) }
-        } catch (e: SecurityException) {
-          Log.w("PearNative", "position $provider", e)
-        }
-      }
-    } else {
-      val single = object : android.location.LocationListener {
-        override fun onLocationChanged(location: android.location.Location) = finish(location)
+    // La meilleure mesure gagne, pas la première : on s'arrête dès qu'elle est précise à GOOD_ACCURACY_M
+    // près, sinon au bout de timeoutMs. Sans la position précise, la première réponse suffit.
+    fun note(location: android.location.Location) {
+      if (done.get()) return
+      val current = best
+      if (current == null || !current.hasAccuracy() || (location.hasAccuracy() && location.accuracy <= current.accuracy)) best = location
+      if (!precise || (location.hasAccuracy() && location.accuracy <= GOOD_ACCURACY_M)) finish()
+    }
+    handler.postDelayed({ finish() }, timeoutMs.toLong())
+    for (provider in providers) {
+      val listener = object : android.location.LocationListener {
+        override fun onLocationChanged(location: android.location.Location) = note(location)
         override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
         override fun onProviderEnabled(provider: String) = Unit
         override fun onProviderDisabled(provider: String) = Unit
       }
-      listener = single
-      for (provider in providers) {
-        try {
-          manager.requestSingleUpdate(provider, single, android.os.Looper.getMainLooper())
-        } catch (e: SecurityException) {
-          Log.w("PearNative", "position $provider", e)
-        }
+      try {
+        manager.requestLocationUpdates(provider, 500L, 0f, listener, android.os.Looper.getMainLooper())
+        listeners.add(listener)
+      } catch (e: Exception) {
+        Log.w("PearNative", "position $provider", e)
       }
+    }
+    if (listeners.isEmpty()) finish()
+  }
+
+  // La base des cartes hors ligne de MapLibre, ouverte à côté de lui. Un fichier abîmé n'est jamais effacé
+  // d'ici (le comportement par défaut d'Android), et aucune table n'y est ajoutée.
+  private fun <T> withMapDatabase(write: Boolean, block: (android.database.sqlite.SQLiteDatabase) -> T): T? {
+    val context = appContext.reactContext ?: return null
+    val file = java.io.File(context.filesDir, "mbgl-offline.db")
+    if (!file.exists()) return null
+    val mode = if (write) android.database.sqlite.SQLiteDatabase.OPEN_READWRITE else android.database.sqlite.SQLiteDatabase.OPEN_READONLY
+    val flags = mode or android.database.sqlite.SQLiteDatabase.NO_LOCALIZED_COLLATORS
+    return try {
+      val database = android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, flags, android.database.DatabaseErrorHandler { Log.w("PearNative", "base des cartes illisible") })
+      try { block(database) } finally { database.close() }
+    } catch (e: Exception) {
+      Log.w("PearNative", "base des cartes", e)
+      null
     }
   }
 

@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import Reanimated, { FadeIn, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { AppState, BackHandler, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { ArrowRight, Download, ExternalLink, LogOut, RotateCw, Settings } from 'lucide-react-native';
 
@@ -7,11 +6,11 @@ import { formatSize } from '../chat/files';
 import { LilyFill } from '../components/Lily';
 import { Button, Screen, useNavigationBarHeight } from '../components/ui';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
+import { DownloadButton } from '../components/morph';
 import { Backdrop } from '../components/nebula';
 import { Release } from './release';
 import { canSkipUpdate, getInstallPermission, previewUpdateScreen, requestInstallPermission, skipUpdateOnce, startUpdate, useUpdateState } from './updates';
 import { t } from '../i18n';
-import { DURATION, EASE, timing } from '../motion';
 
 // Plein écran et bloquant : ni le bouton retour ni le geste ne le ferment. On met à jour, ou on quitte.
 export function UpdateScreen({ release }: { release: Release }) {
@@ -69,16 +68,20 @@ export function UpdateScreen({ release }: { release: Release }) {
         </Pressable>
 
         {status && <Text style={[styles.status, phase === 'failed' && styles.statusError]}>{status}</Text>}
-        {(busy || phase === 'installing') && <DownloadBar progress={phase === 'downloading' ? progress : 1} />}
-
-
         <View style={styles.actions}>
           {phase === 'permission' ? (
             <Button label={t('commun.ouvrirReglages')} icon={Settings} onPress={requestInstallPermission} />
           ) : phase === 'failed' ? (
             <Button label={t('maj.reessayer')} icon={RotateCw} onPress={startUpdate} />
           ) : (
-            <Button label={busy ? t('maj.enCours') : phase === 'installing' ? t('maj.installer') : t('maj.mettreAJour')} icon={Download} onPress={startUpdate} />
+            // Le bouton s'aplatit en barre pendant le téléchargement et la vérification, puis dit « Installer ».
+            <DownloadButton
+              label={phase === 'installing' ? t('maj.installer') : t('maj.mettreAJour')}
+              progress={busy ? (phase === 'downloading' ? progress : 1) : null}
+              tone={phase === 'installing' ? 'vert' : 'bleu'}
+              icon={<Download size={18} color={fixed.white} strokeWidth={2} />}
+              onPress={startUpdate}
+            />
           )}
           {phase === 'failed' && canSkipUpdate(update) && (
             <Button label={t('maj.continuer')} icon={ArrowRight} variant="secondary" onPress={skipUpdateOnce} />
@@ -92,22 +95,6 @@ export function UpdateScreen({ release }: { release: Release }) {
         </View>
       </View>
     </Screen>
-  );
-}
-
-// La barre du téléchargement : elle suit le pourcentage en glissant (jamais par à-coups), et reste
-// pleine pendant la vérification et l'installation.
-function DownloadBar({ progress }: { progress: number }) {
-  const styles = useStyles();
-  const level = useSharedValue(progress);
-  useEffect(() => {
-    level.set(timing(Math.min(1, Math.max(0, progress)), 240));
-  }, [progress, level]);
-  const fill = useAnimatedStyle(() => ({ width: `${level.get() * 100}%` }));
-  return (
-    <Reanimated.View entering={FadeIn.duration(DURATION.small).easing(EASE)} style={styles.track}>
-      <Reanimated.View style={[styles.fill, fill]} />
-    </Reanimated.View>
   );
 }
 
@@ -166,18 +153,6 @@ const useStyles = createStyles((colors) => ({
   },
   statusError: {
     color: colors.danger,
-  },
-  track: {
-    height: 6,
-    borderRadius: radius.full,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    marginBottom: spacing.md,
-  },
-  fill: {
-    height: '100%',
-    borderRadius: radius.full,
-    backgroundColor: colors.signatureStrong,
   },
 
   actions: {

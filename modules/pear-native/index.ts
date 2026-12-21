@@ -28,6 +28,9 @@ declare class PearNativeModule extends NativeModule<{ onBack: (event: BackEvent)
   appVersionName(): string | null;
   isIgnoringBatteryOptimizations(): boolean;
   batteryStatus?(): { level: number; charging: boolean } | null;
+  mapTileSources?(): Promise<{ url: string; maxZoom: number }[] | null>;
+  hasMapTile?(z: number, x: number, y: number): Promise<boolean | null>;
+  forgetMapResource?(url: string): Promise<boolean>;
   lastKnownLocation?(): { latitude: number; longitude: number } | null;
   currentLocation?(timeoutMs: number): Promise<{ latitude: number; longitude: number } | null>;
   requestIgnoreBatteryOptimizations(): boolean;
@@ -105,7 +108,18 @@ export function batteryStatus(): { level: number; charging: boolean } | null {
   return PearNative.batteryStatus?.() ?? null;
 }
 
-// Dernière position connue, approximative. null sans autorisation ou avec un ancien APK.
+// Les cartes hors ligne vues de près (voir src/map/mapSources.ts). null : base illisible ou ancien APK.
+export async function mapTileSources() {
+  return (await PearNative.mapTileSources?.()) ?? null;
+}
+export async function hasMapTile(z: number, x: number, y: number) {
+  return (await PearNative.hasMapTile?.(z, x, y)) ?? null;
+}
+export async function forgetMapResource(url: string) {
+  return (await PearNative.forgetMapResource?.(url)) ?? false;
+}
+
+// Dernière position connue, la plus sûre (récente et précise). null sans autorisation ou avec un ancien APK.
 export function lastKnownLocation(): { latitude: number; longitude: number } | null {
   return PearNative.lastKnownLocation?.() ?? null;
 }

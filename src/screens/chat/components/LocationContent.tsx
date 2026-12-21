@@ -15,6 +15,7 @@ import { log } from '../../../log';
 import { BubblePalette, createStyles, radius, spacing } from '../../../theme';
 
 import { useChatStyles } from '../styles';
+import { GrainOverlay } from '../../../components/nebula';
 
 // L'heure avance sans nouveau message : « il y a 30 s », « encore 12 min » sont recalculés toutes les 15 s.
 const TICK_MS = 15 * 1000;
@@ -105,11 +106,13 @@ export function LocationContent({ message, palette }: { message: Message; palett
       {mine ? (
         live && (
           <Pressable onPress={() => chat.stopLocation(message.contact)} accessibilityRole="button" style={[styles.button, { backgroundColor: palette.track }]}>
+            <GrainOverlay opacity={0.3} />
             <Text style={[styles.buttonLabel, { color: palette.text }]}>{t('position.arreter')}</Text>
           </Pressable>
         )
       ) : (
         <Pressable onPress={() => openMap(message.contact)} accessibilityRole="button" style={[styles.button, { backgroundColor: palette.track }]}>
+            <GrainOverlay opacity={0.3} />
           <Text style={[styles.buttonLabel, { color: palette.text }]}>{t('carte.voir')}</Text>
         </Pressable>
       )}
@@ -147,7 +150,8 @@ const useLocalStyles = createStyles(() => ({
     lineHeight: 18,
   },
   button: {
-    height: 36,
+    overflow: 'hidden',
+    height: 40,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',

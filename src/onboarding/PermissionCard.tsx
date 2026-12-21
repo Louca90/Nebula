@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { enterUp, timing } from '../motion';
 import { createStyles, radius, readableOn, useColors, fixed } from '../theme';
 import { PermissionState } from './permissions';
+import { GrainOverlay } from '../components/nebula';
 
 const AnimatedPath = Reanimated.createAnimatedComponent(Path);
 
@@ -100,6 +101,7 @@ export function PermissionCard({ index, icon: Icon, title, why, state, onPress, 
             accessibilityLabel={`${t('priseEnMain.autoriser')} : ${title}`}
           >
             <Reanimated.View style={[styles.allow, feedback.style]}>
+              <GrainOverlay opacity={0.45} />
               <Text style={styles.allowLabel}>{state === 'blocked' ? t('priseEnMain.reglages') : t('priseEnMain.autoriser')}</Text>
             </Reanimated.View>
           </Pressable>
@@ -153,6 +155,8 @@ const useStyles = createStyles((colors) => ({
     minWidth: 44,
   },
   allow: {
+    overflow: 'hidden',
+    boxShadow: `inset 0px 1px 0px ${fixed.grainHighlight}`,
     height: 36,
     paddingHorizontal: 12,
     borderRadius: radius.full,

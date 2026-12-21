@@ -20,7 +20,7 @@ export function PreparingCard({ progress }: { progress: number }) {
       <View style={styles.icon}>
         {/* Planche « Dégradés vivants », coin irisé : le liquide tourne dans la pastille pendant l'attente. */}
         <View style={styles.orb}>
-          <LiquidFill grain={0.3} />
+          <LiquidFill />
           <Film size={16} color={fixed.white} strokeWidth={1.9} />
         </View>
         <ProgressRing size={40} progress={progress} color={fixed.lilac} track={colors.surface} />

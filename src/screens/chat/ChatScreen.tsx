@@ -1,5 +1,5 @@
 import { ComponentRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { FlatList, Image, Keyboard, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Reanimated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { EASE, spring } from '../../motion';
 import { BlurTargetView } from 'expo-blur';
@@ -26,6 +26,7 @@ import { MediaPicker } from '../../components/MediaPicker';
 import { LilyMark } from '../../components/Lily';
 import { Screen } from '../../components/ui';
 import { bubblePalette, createStyles, fixed, motion, radius, spacing, useColors } from '../../theme';
+import type { Tone } from '../../tones';
 
 import { ChatHeader } from './components/ChatHeader';
 import { ChatSearch } from './components/ChatSearch';
@@ -59,7 +60,8 @@ import { dayLabel, ephemeralLabel, isMediaDeleted, isSticker, nextVoice } from '
 import { addStickerFrom, hasStickerFrom } from '../../chat/stickers';
 import { JUMP_PULSE_DELAY_MS, LIKE } from './constants';
 import { useChatScroll } from './hooks/useChatScroll';
-import { freshLocation } from '../../../modules/pear-native';
+import { requestLocation } from '../../locationPermission';
+import { freshLocation, measureLocation } from '../../../modules/pear-native';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { useChatStyles } from './styles';
 import { Action, Palettes, Rect, ViewRef } from './types';
@@ -109,7 +111,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const [attachOpen, setAttachOpen] = useState(false);
   // 'once' : ouverte par la tuile « Une fois », vue unique déjà choisie.
   const [galleryOpen, setGalleryOpen] = useState<boolean | 'once'>(false);
-  const [toast, setToast] = useState<{ text: string; token: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; token: number; tone?: Tone } | null>(null);
   const [forwarding, setForwarding] = useState<Message | null>(null);
   const [showingReactions, setShowingReactions] = useState<Message | null>(null);
   const [scheduling, setScheduling] = useState(false);
@@ -317,7 +319,8 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     open();
   };
 
-  const send = () => {
+  // special : le message part en grand, sur le dégradé rose (choix d'un appui long sur Envoyer).
+  const send = (special = false) => {
     const text = draft.trim();
     if (!text) return;
     if (editing) {
@@ -326,7 +329,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     } else {
       // L'aperçu part avec le message s'il est prêt ; sinon le lien part seul, sans attendre.
       const preview = draftPreview.current?.preview;
-      chat.send(contactKey, text, replyingTo?.id ?? null, false, preview ? { preview } : null);
+      chat.send(contactKey, text, replyingTo?.id ?? null, false, preview || special ? { ...(preview ? { preview } : {}), ...(special ? { special: true } : {}) } : null);
       setReplyingTo(null);
       scroll.followSent();
     }
@@ -448,7 +451,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
 
   const keepSticker = async (message: Message) => {
     if (hasStickerFrom(message.id)) {
-      setToast({ text: t('stickers.dejaAjoute'), token: Date.now() });
+      setToast({ text: t('stickers.dejaAjoute'), token: Date.now(), tone: 'gris' });
       return;
     }
     try {
@@ -468,7 +471,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     setReplyingTo(null);
     setDraft('');
     chat.sendTyping(contactKey, false);
-    setToast({ text: t('programme.programmeToast', { quand: scheduleLabel(time) }), token: Date.now() });
+    setToast({ text: t('programme.programmeToast', { quand: scheduleLabel(time) }), token: Date.now(), tone: 'violet' });
   };
 
   // Un message programmé n'est pas encore parti : l'envoyer tout de suite, le copier ou l'annuler.
@@ -583,7 +586,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const startSharing = async ({ seconds, open, once }: ShareChoice) => {
     setLocationOpen(false);
     try {
-      const granted = (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION)) === PermissionsAndroid.RESULTS.GRANTED;
+      const granted = (await requestLocation()) === 'granted';
       if (!granted) {
         showDialog(t('position.refusee'), t('position.refuseeAide'), [
           { label: t('commun.ouvrirReglages'), onPress: () => Linking.openSettings() },
@@ -591,9 +594,8 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
         ]);
         return;
       }
-      // Sur un téléphone où rien n'a encore demandé la position, Android n'en a aucune en mémoire : on en
-      // demande une fraîche avant de partager (elle devient la dernière position connue).
-      await freshLocation();
+      // Une mesure fraîche avant de partager (elle devient la dernière position connue), sinon la dernière connue.
+      if (!(await measureLocation(6000))) await freshLocation();
       if (once ? chat.sendCurrentLocation(contactKey) : chat.startLocation(contactKey, seconds, open)) scroll.followSent();
       else showDialog(t('position.indisponible'), t('position.indisponibleAide'));
     } catch (e) {
@@ -808,7 +810,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
           <NewMessagesButton count={scroll.newCount} far={scroll.far} onPress={scroll.scrollToBottom} />
           {/* Menu des pièces jointes ouvert : un appui dans la conversation le referme seulement. */}
           {attachOpen && <AttachScrim onClose={() => setAttachOpen(false)} />}
-          {toast && <Toast text={toast.text} token={toast.token} />}
+          {toast && <Toast text={toast.text} token={toast.token} tone={toast.tone} />}
           {scheduling && <ScheduleSheet onSchedule={schedule} onClose={() => setScheduling(false)} />}
           {showingReactions && (
             <ReactionsSheet
@@ -865,7 +867,8 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
               editing={editing}
               onCancelMode={cancelComposerMode}
               onJump={(id) => jumpTo(id)}
-              onSend={send}
+              onSend={() => send()}
+              onSendSpecial={() => send(true)}
               onSchedule={() => draft.trim() && setScheduling(true)}
               input={input}
               keyboardHeight={keyboard.height}
@@ -911,7 +914,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
                 setReplyingTo(null);
                 return sendPicked({ uri, name: `vocal-${seconds}s.m4a`, size: 0, mime: 'audio/mp4', kind: 'audio', replyTo, ...(wave ? { meta: { wave } } : {}) });
               }}
-              onVoiceTooShort={() => setToast({ text: t('chat.maintenirMicro'), token: Date.now() })}
+              onVoiceTooShort={() => setToast({ text: t('chat.maintenirMicro'), token: Date.now(), tone: 'gris' })}
               onRecordingChange={setRecordingVoice}
             />
             </>

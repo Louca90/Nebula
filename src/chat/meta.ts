@@ -19,6 +19,8 @@ export type MessageMeta = {
   preview?: LinkPreview;
   // Sticker maison (lot 4.9) : image affichée sans cadre.
   sticker?: boolean;
+  // Message spécial : une bulle rose vivante, plus grande. Une ancienne version l'affiche comme un texte normal.
+  special?: boolean;
 };
 
 export const WAVE_BARS = 32;
@@ -51,6 +53,7 @@ export function sanitizeMeta(value: unknown): MessageMeta | null {
   const preview = sanitizePreview(input.preview);
   if (preview) meta.preview = preview;
   if (input.sticker === true) meta.sticker = true;
+  if (input.special === true) meta.special = true;
   return Object.keys(meta).length > 0 ? meta : null;
 }
 

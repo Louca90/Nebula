@@ -1,7 +1,7 @@
 import { ComponentRef, RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { findNodeHandle, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Reanimated, { cancelAnimation, Easing, SharedValue, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { EASE, spring } from '../../../motion';
+import { EASE } from '../../../motion';
 import { setIncognitoKeyboard } from '../../../../modules/pear-native';
 import { Check, Smile } from 'lucide-react-native';
 
@@ -20,6 +20,9 @@ import { HoldRing } from './HoldRing';
 import { AttachButton, AttachScrim, AttachSheet } from './AttachMenu';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
 import { t } from '../../../i18n';
+import { LiquidFill } from '../../../components/liquid';
+import { GrainOverlay } from '../../../components/nebula';
+import { showSendMenu } from '../../../components/popMenu';
 
 type Props = {
   name: string;
@@ -30,7 +33,8 @@ type Props = {
   onCancelMode: () => void;
   onJump: (id: string) => void;
   onSend: () => void;
-  // Appui long sur Envoyer : programmer le message.
+  // Appui long sur Envoyer : l'envoyer en message spécial, ou le programmer.
+  onSendSpecial: () => void;
   onSchedule: () => void;
   input: RefObject<ComponentRef<typeof TextInput> | null>;
   // Hauteur du clavier, suivie sur le fil de l'interface (useAnimatedKeyboard).
@@ -63,6 +67,7 @@ export function Composer({
   onCancelMode,
   onJump,
   onSend,
+  onSendSpecial,
   onSchedule,
   input,
   keyboardHeight,
@@ -109,8 +114,8 @@ export function Composer({
 
   // Sous la saisie : la barre de navigation, que le clavier recouvre peu à peu en montant (sans saut à la
   // fin de son ouverture, quand l'événement JS arrivait).
-  // Barre de saisie qui grandit (planche « Saisie ») : la pilule suit en douceur la hauteur du texte,
-  // ses coins se resserrent un peu sur plusieurs lignes, et le « + » se replie en flèche pour laisser
+  // Barre de saisie qui grandit (planche « Saisie ») : la pilule prend la hauteur du texte, jusqu'à
+  // MAX_BOX (environ 7 lignes, puis il défile), et le « + » se replie en flèche pour laisser
   // la place au message. Un appui sur la flèche le déplie jusqu'à ce que le brouillon soit vidé.
   const [lines, setLines] = useState(1);
   const [unfolded, setUnfolded] = useState(false);
@@ -119,14 +124,21 @@ export function Composer({
   }, [draft]);
   const long = lines > 1 || draft.length > LONG_DRAFT || draft.includes('\n');
   const folded = long && !unfolded && !attachOpen;
-  const boxHeight = useSharedValue(MIN_BOX);
-  const boxStyle = useAnimatedStyle(() => ({ height: boxHeight.get() }));
 
-  // Maintenir Envoyer pour programmer : un anneau lilas se remplit pendant le maintien.
+  // Maintenir Envoyer pour choisir (message spécial, programmer) : un anneau lilas se remplit pendant le maintien.
   const hold = useSharedValue(0);
   const holdIn = () => {
     if (editing || !draft.trim()) return;
     hold.set(withDelay(HOLD_START_MS, withTiming(1, { duration: HOLD_MS - HOLD_START_MS, easing: Easing.linear })));
+  };
+  const sendButton = useRef<ComponentRef<typeof View>>(null);
+  const launch = (go: () => void) => {
+    // La bulle du message partira du champ de saisie (pas pour une modification).
+    cancelAnimation(hold);
+    hold.set(0);
+    if (!editing) inputBox.current?.measureInWindow((x, y, width, height) => setSendOrigin({ x, y, width, height }));
+    setSent((count) => count + 1);
+    go();
   };
   const holdOut = () => {
     cancelAnimation(hold);
@@ -159,14 +171,12 @@ export function Composer({
         {(
           <Reanimated.View style={[styles.field, fieldStyle]} pointerEvents={voice.phase === 'idle' ? 'auto' : 'none'}>
             <AttachButton open={attachOpen} onToggle={onToggleAttach} folded={folded} onUnfold={() => setUnfolded(true)} />
-            <Reanimated.View ref={inputBox} collapsable={false} style={[styles.inputBox, boxStyle]}>
+            <View ref={inputBox} collapsable={false} style={styles.inputBox}>
             <TextInput
               ref={input}
               onLayout={(event) => {
-                // Le champ prend sa hauteur naturelle (la pilule ne le contraint pas) : la pilule la suit.
-                const height = event.nativeEvent.layout.height;
-                setLines(height > MIN_BOX + 8 ? 2 : 1);
-                boxHeight.set(spring(Math.min(MAX_BOX, Math.max(MIN_BOX, height)), 'doux'));
+                // La pilule n'a pas de hauteur imposée : fixée à l'avance, elle bloquait le texte sur une ligne.
+                setLines(event.nativeEvent.layout.height > MIN_BOX + 8 ? 2 : 1);
                 const tag = findNodeHandle(input.current);
                 if (tag) setIncognitoKeyboard(tag).catch(() => {});
               }}
@@ -183,7 +193,7 @@ export function Composer({
                 <Smile size={20} color={colors.textMuted} strokeWidth={1.75} />
               </IconButton>
             )}
-            </Reanimated.View>
+            </View>
           </Reanimated.View>
         )}
         {voice.phase !== 'idle' ? (
@@ -194,23 +204,16 @@ export function Composer({
             </View>
           </>
         ) : (draft.trim() || editing) ? (
-          <View>
+          <View ref={sendButton} collapsable={false}>
           <HoldRing size={SEND_SIZE} progress={hold} />
           <IconButton
-            onPress={() => {
-              // La bulle du message partira du champ de saisie (pas pour une modification).
-              cancelAnimation(hold);
-              hold.set(0);
-              if (!editing) inputBox.current?.measureInWindow((x, y, width, height) => setSendOrigin({ x, y, width, height }));
-              setSent((count) => count + 1);
-              onSend();
-            }}
+            onPress={() => launch(onSend)}
             onLongPress={
               editing
                 ? undefined
                 : () => {
                     holdOut();
-                    onSchedule();
+                    sendButton.current?.measureInWindow((x, y, width, height) => showSendMenu({ x, y, width, height }, () => launch(onSendSpecial), onSchedule));
                   }
             }
             delayLongPress={HOLD_MS}
@@ -221,7 +224,8 @@ export function Composer({
             hitSlop={0}
             style={[styles.send, !draft.trim() && styles.sendDisabled]}
           >
-            {editing ? <Check size={20} color={colors.onSignature} strokeWidth={2} /> : <SendIcon size={20} color={colors.onSignature} strokeWidth={2} play={sent} />}
+            {!!draft.trim() && <LiquidFill look="liquide" tone={editing ? 'vert' : 'violet'} />}
+            {editing ? <Check size={20} color={fixed.white} strokeWidth={2} /> : <SendIcon size={20} color={fixed.white} strokeWidth={2} play={sent} />}
           </IconButton>
           </View>
         ) : (
@@ -231,6 +235,7 @@ export function Composer({
             accessibilityLabel={t('chat.enregistrerVocal')}
             style={[styles.send, micStyle]}
           >
+            <GrainOverlay opacity={0.4} />
             <Reanimated.View style={styles.micLayer}>
               <MicIcon size={20} color={colors.onSignature} strokeWidth={2} play={holds} />
             </Reanimated.View>
@@ -254,7 +259,7 @@ export function Composer({
 const LONG_DRAFT = 30;
 const MIN_BOX = 44;
 const SEND_SIZE = 44;
-const MAX_BOX = 120;
+const MAX_BOX = 164;
 // Maintien d'Envoyer : l'anneau attend un instant (simple appui) puis se remplit jusqu'à la programmation.
 const HOLD_START_MS = 120;
 const HOLD_MS = 650;
@@ -340,7 +345,7 @@ const useLocalStyles = createStyles((colors) => ({
   },
   input: {
     flex: 1,
-    maxHeight: 120,
+    maxHeight: MAX_BOX,
     paddingVertical: 11,
     fontSize: 16,
     color: colors.text,
@@ -366,6 +371,7 @@ const useLocalStyles = createStyles((colors) => ({
     gap: 2,
   },
   send: {
+    overflow: 'hidden',
     width: SEND_SIZE,
     height: SEND_SIZE,
     borderRadius: radius.full,

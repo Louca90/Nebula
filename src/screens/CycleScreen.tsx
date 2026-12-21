@@ -510,7 +510,7 @@ export function CycleScreen({ partner, onBack }: Props) {
             <View style={styles.actions}>
               <GrainButton
                 label={summary.current ? t('cycle.terminees') : t('cycle.ontCommence')}
-                icon={summary.current ? undefined : <Droplet size={18} color={fixed.onGrainButton} strokeWidth={1.9} />}
+                icon={summary.current ? undefined : <Droplet size={18} color={fixed.white} strokeWidth={1.9} />}
                 onPress={() => change(() => (summary.current ? endPeriod(now) : startPeriod(now, 'me')))}
               />
               <GrainButton variant="smoke" label={t('cycle.autreJour')} onPress={() => setSheet(summary.current ? 'end' : 'start')} />

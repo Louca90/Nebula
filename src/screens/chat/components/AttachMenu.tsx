@@ -1,18 +1,19 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View, StyleProp, ViewStyle } from 'react-native';
 import * as MediaLibrary from 'expo-media-library/legacy';
-import Reanimated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
+import Reanimated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import { Camera, ChevronRight, Eye, FileText, Images, LucideIcon, MapPin, Plus, Sticker } from 'lucide-react-native';
 import { CameraIcon, type AnimatedIconProps, ImagesIcon, FileTextIcon, MapPinIcon, EyeIcon, StickerIcon } from '../../../components/AnimatedIcons';
 
 import { PickedFile } from '../../../chat/manager';
 import { Thumbnail, toPickedFile } from '../../../components/MediaPicker';
+import { LiquidFill } from '../../../components/liquid';
+import { Reveal } from '../../../components/Reveal';
 import { usePressFeedback } from '../../../components/ui';
-import { Stretchy } from '../../../components/Stretchy';
 import { haptics } from '../../../haptics';
 import { t } from '../../../i18n';
 import { DURATION, EASE, exitFade, spring, timing } from '../../../motion';
-import { createStyles, radius, spacing, useColors } from '../../../theme';
+import { createStyles, fixed, radius, spacing, useColors } from '../../../theme';
 import { log } from '../../../log';
 
 const BUTTON = 44;
@@ -32,17 +33,6 @@ function config(duration: number) {
   'worklet';
   return { duration, easing: EASE, reduceMotion: ReduceMotion.System };
 }
-
-// Le bouton « + » devient la feuille (planche « Le bouton devient le menu ») : partie petite et ronde du
-// coin du bouton, elle s'étire vers le haut puis en largeur, avec un ressort doux.
-const sheetIn: EntryExitAnimationFunction = () => {
-  'worklet';
-  const soft = { damping: 16, stiffness: 170, mass: 1, reduceMotion: ReduceMotion.System };
-  return {
-    initialValues: { opacity: 0, transform: [{ scaleX: 0.14 }, { scaleY: 0.16 }] },
-    animations: { opacity: withTiming(1, config(120)), transform: [{ scaleX: withDelay(50, withSpring(1, soft)) }, { scaleY: withSpring(1, soft) }] },
-  };
-};
 
 // Chaque tuile part du coin du bouton et se pose à sa place, l'une après l'autre.
 function tileIn(index: number): EntryExitAnimationFunction {
@@ -147,10 +137,11 @@ function Tile({ icon: Icon, animated: Animated, label, primary, index, onPress }
       <Pressable onPress={onPress} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} accessibilityRole="button" accessibilityLabel={label}>
         <Reanimated.View style={[styles.tile, feedback.style]}>
           <View style={[styles.bubble, primary && styles.bubblePrimary]}>
+            {primary && <LiquidFill look="liquide" />}
             {Animated ? (
-              <Animated size={22} color={primary ? colors.onSignature : colors.text} strokeWidth={1.8} autoPlay delay={220 + index * 40} />
+              <Animated size={22} color={primary ? fixed.white : colors.text} strokeWidth={1.8} autoPlay delay={220 + index * 40} />
             ) : (
-              <Icon size={22} color={primary ? colors.onSignature : colors.text} strokeWidth={1.8} />
+              <Icon size={22} color={primary ? fixed.white : colors.text} strokeWidth={1.8} />
             )}
           </View>
           <Text style={styles.tileLabel} numberOfLines={1}>
@@ -242,8 +233,9 @@ export function AttachSheet({ onPhotos, onFile, onLocation, onStickers, onCamera
   ];
 
   return (
-    <Stretchy style={styles.sheetPlace}>
-    <Reanimated.View entering={sheetIn} exiting={exitFade(DURATION.small)} style={styles.sheet} accessibilityLabel={t('chat.joindre')}>
+    // Le bouton « + » grandit jusqu'à la taille de la feuille, depuis son coin, et la découvre.
+    <Reanimated.View exiting={exitFade(DURATION.small)} style={styles.sheetPlace}>
+    <Reveal side="left" edge="bottom" from={BUTTON} radius={28} style={styles.sheet} contentStyle={styles.sheetContent} label={t('chat.joindre')}>
       {recent.length > 0 && (
         <>
           <View style={styles.sheetHeader}>
@@ -264,8 +256,8 @@ export function AttachSheet({ onPhotos, onFile, onLocation, onStickers, onCamera
           <Tile key={tile.label} index={index} {...tile} />
         ))}
       </View>
+    </Reveal>
     </Reanimated.View>
-    </Stretchy>
   );
 }
 
@@ -298,13 +290,12 @@ const useStyles = createStyles((colors) => ({
     marginBottom: spacing.sm,
   },
   sheet: {
-    borderRadius: 28,
     backgroundColor: colors.elevated,
+    boxShadow: `0px 8px 24px ${colors.shadow}`,
+  },
+  sheetContent: {
     padding: spacing.lg,
     gap: spacing.lg,
-    boxShadow: `0px 8px 24px ${colors.shadow}`,
-    // La feuille grandit depuis le coin du bouton « + ».
-    transformOrigin: '22px 100%',
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -373,6 +364,7 @@ const useStyles = createStyles((colors) => ({
     width: 54,
     height: 54,
     borderRadius: 18,
+    overflow: 'hidden',
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',

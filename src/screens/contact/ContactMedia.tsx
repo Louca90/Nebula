@@ -14,8 +14,9 @@ import { showDialog } from '../../components/dialog';
 import { PlayIcon } from '../../components/PlayIcon';
 import { usePressFeedback } from '../../components/ui';
 import { dateLocale, t } from '../../i18n';
+import { LiquidFill } from '../../components/liquid';
 import { EmptyState } from '../../components/EmptyState';
-import { DURATION, EASE, enterUp, spring, timing } from '../../motion';
+import { DURATION, EASE, enterUp, morph, spring, timing } from '../../motion';
 import { createStyles, fixed, radius, spacing, useColors } from '../../theme';
 import { haptics } from '../../haptics';
 import { browsable, loadViewerMedia, MediaViewer, Viewing } from '../chat/components/MediaViewer';
@@ -124,21 +125,23 @@ function Tile({ message, size, index, onOpen, selection }: { message: Message; s
   );
 }
 
-// Un sous-filtre (« Photos et vidéos », « Fichiers ») : le fond et le texte changent en fondu.
+// Un sous-filtre (« Photos et vidéos », « Fichiers ») : carré au repos, il s'arrondit et se remplit une fois choisi.
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const colors = useColors();
   const styles = useStyles();
   const feedback = usePressFeedback();
   const progress = useSharedValue(on ? 1 : 0);
   useEffect(() => {
-    progress.set(timing(on ? 1 : 0, DURATION.small));
+    progress.set(morph(on ? 1 : 0));
   }, [on, progress]);
-  const { surface, text, textMuted, background } = colors;
-  const chipStyle = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(progress.get(), [0, 1], [surface, text]) }));
-  const labelStyle = useAnimatedStyle(() => ({ color: interpolateColor(progress.get(), [0, 1], [textMuted, background]) }));
+  const { textMuted } = colors;
+  const chipStyle = useAnimatedStyle(() => ({ borderRadius: 10 + 9 * progress.get() }));
+  const fillStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
+  const labelStyle = useAnimatedStyle(() => ({ color: interpolateColor(progress.get(), [0, 1], [textMuted, fixed.white]) }));
   return (
     <Pressable onPress={onPress} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} accessibilityRole="button" accessibilityState={{ selected: on }}>
       <Reanimated.View style={[styles.chip, chipStyle, feedback.style]}>
+        <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, fillStyle]}>{on && <LiquidFill sheen seed={label.length} />}</Reanimated.View>
         <Reanimated.Text style={[styles.chipLabel, labelStyle]}>{label}</Reanimated.Text>
       </Reanimated.View>
     </Pressable>
@@ -350,7 +353,8 @@ const useStyles = createStyles((colors) => ({
   chip: {
     height: 34,
     paddingHorizontal: 14,
-    borderRadius: radius.full,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
     justifyContent: 'center',
   },
   chipLabel: {

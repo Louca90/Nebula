@@ -6,11 +6,14 @@ import { Plus } from 'lucide-react-native';
 
 import { haptics } from '../../haptics';
 import { dateLocale, t } from '../../i18n';
-import { spring } from '../../motion';
+import { morph, spring } from '../../motion';
+import { LiquidFill } from '../../components/liquid';
 import { fixed } from '../../theme';
 
 const DAY_MS = 24 * 3600 * 1000;
 const BAND = 60;
+const DAY_WIDTH = 42;
+const DAY_HEIGHT = 58;
 
 type ViewRef = ComponentRef<typeof View> | null;
 
@@ -21,24 +24,20 @@ export function dayUnder(x: number, y: number, strip: { x: number; y: number; wi
   return index >= 0 && index < 7 ? index : null;
 }
 
-function Day({ at, lit, next, hovered }: { at: number; lit: boolean; next: boolean; hovered: boolean }) {
-  const grow = useSharedValue(1);
-  useEffect(() => {
-    grow.set(spring(hovered ? 1.12 : 1, 'vif'));
-  }, [hovered, grow]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: grow.get() }] }));
+function Day({ at, lit, under }: { at: number; lit: boolean; under: boolean }) {
   const date = new Date(at);
   const weekday = new Intl.DateTimeFormat(dateLocale(), { weekday: 'narrow' }).format(date);
   return (
-    <Reanimated.View style={[styles.day, lit && styles.dayLit, next && styles.dayNext, hovered && styles.dayHover, style]}>
-      <Text style={[styles.weekday, (lit || hovered) && styles.textOnLit]}>{weekday}</Text>
-      <Text style={[styles.number, (lit || hovered) && styles.textOnLit]}>{date.getDate()}</Text>
-    </Reanimated.View>
+    <View style={[styles.day, !under && lit && styles.dayLit]}>
+      <Text style={[styles.weekday, under && styles.weekdayOn]}>{weekday}</Text>
+      <Text style={styles.number}>{date.getDate()}</Text>
+    </View>
   );
 }
 
-// Planche 12 : la semaine qui vient, et la pastille « Date » qu'on fait glisser sur un jour. Le jour
-// survolé grossit (tic) ; lâcher dessus ouvre la feuille de la date, déjà réglée sur ce jour. Un simple
+// Planche 12 : la semaine qui vient, et la pastille « Date » qu'on fait glisser sur un jour. Un seul dégradé
+// fait toute la semaine et ne bouge pas ; la case du jour n'en est que la découpe : posée sur la prochaine
+// date, elle glisse en ligne droite sous le jour survolé (tic) ; lâcher dessus ouvre la feuille de la date, déjà réglée sur ce jour. Un simple
 // appui sur la pastille ouvre la feuille comme avant.
 export function WeekDrop({ today, litDays, nextDay, onDrop, onAdd }: { today: number; litDays: Set<number>; nextDay: number | null; onDrop: (day: number) => void; onAdd: () => void }) {
   const strip = useRef<ViewRef>(null);
@@ -86,11 +85,35 @@ export function WeekDrop({ today, litDays, nextDay, onDrop, onAdd }: { today: nu
   });
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: dx.get() }, { translateY: dy.get() }, { scale: lifted.get() }] }));
 
+  // La découpe : sous le doigt pendant qu'on glisse, sinon sur la prochaine date de la semaine.
+  const [width, setWidth] = useState(0);
+  const nextIndex = nextDay === null ? -1 : days.indexOf(nextDay);
+  const index = hovered ?? nextIndex;
+  const place = useSharedValue(Math.max(0, index));
+  const seen = useSharedValue(index >= 0 ? 1 : 0);
+  useEffect(() => {
+    if (index >= 0) {
+      if (seen.get() < 0.05) place.set(index);
+      else place.set(morph(index));
+    }
+    seen.set(morph(index >= 0 ? 1 : 0));
+  }, [index, place, seen]);
+  const slot = (width - DAY_WIDTH) / 6;
+  const clip = useAnimatedStyle(() => ({ opacity: seen.get(), transform: [{ translateX: place.get() * slot }] }));
+  const counter = useAnimatedStyle(() => ({ transform: [{ translateX: -place.get() * slot }] }));
+
   return (
     <View style={styles.wrap}>
-      <View ref={strip} collapsable={false} style={styles.strip}>
-        {days.map((at, index) => (
-          <Day key={at} at={at} lit={litDays.has(at)} next={nextDay === at} hovered={hovered === index} />
+      <View ref={strip} collapsable={false} onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.strip}>
+        {width > 0 && (
+          <Reanimated.View pointerEvents="none" style={[styles.clip, clip]}>
+            <Reanimated.View style={[styles.fill, { width }, counter]}>
+              <LiquidFill look="marbre" unit={58} />
+            </Reanimated.View>
+          </Reanimated.View>
+        )}
+        {days.map((at, day) => (
+          <Day key={at} at={at} lit={litDays.has(at)} under={day === index} />
         ))}
       </View>
       <View style={styles.footer}>
@@ -110,14 +133,14 @@ export function WeekDrop({ today, litDays, nextDay, onDrop, onAdd }: { today: nu
 
 const styles = StyleSheet.create({
   wrap: { marginHorizontal: 12, gap: 14 },
-  strip: { flexDirection: 'row', justifyContent: 'space-between' },
-  day: { width: 42, height: 58, borderRadius: 16, backgroundColor: fixed.card, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  dayLit: { backgroundColor: fixed.lilac },
-  dayNext: { borderWidth: 1.5, borderColor: fixed.heart },
-  dayHover: { backgroundColor: fixed.lilac },
+  strip: { flexDirection: 'row', justifyContent: 'space-between', borderRadius: 16, backgroundColor: fixed.card },
+  clip: { position: 'absolute', left: 0, top: 0, width: DAY_WIDTH, height: DAY_HEIGHT, borderRadius: 16, overflow: 'hidden' },
+  fill: { position: 'absolute', left: 0, top: 0, height: DAY_HEIGHT },
+  day: { width: DAY_WIDTH, height: DAY_HEIGHT, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  dayLit: { backgroundColor: fixed.onLiquidSoft },
   weekday: { fontSize: 11, color: fixed.mutedLight, textTransform: 'uppercase' },
   number: { fontSize: 16, fontWeight: '700', color: fixed.white },
-  textOnLit: { color: fixed.black },
+  weekdayOn: { color: fixed.windowText },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pillWrap: { zIndex: 2 },
   pill: { height: 38, paddingHorizontal: 16, borderRadius: 19, backgroundColor: fixed.onSignatureSoft, flexDirection: 'row', alignItems: 'center', gap: 6 },

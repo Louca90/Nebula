@@ -7,7 +7,6 @@ import { SmilePlus } from 'lucide-react-native';
 import { Message } from '../../../chat/database';
 import { QUICK_REACTIONS } from '../../../chat/emojis';
 import { GroupPosition } from '../../../chat/grouping';
-import { Stretchy } from '../../../components/Stretchy';
 import { IconButton } from '../../../components/ui';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
 import { createStyles, radius, spacing, useColors } from '../../../theme';
@@ -212,8 +211,7 @@ export function MessageSelection({ message, name, palettes, position, avatar, re
         </Timed>
       </Timed>
 
-      {/* Le menu des actions s'étire quand on le tire (Stretchy), sans rien choisir. */}
-      <Stretchy style={[styles.actionsPlace, edge, { top: targetY + previewHeight + SELECTION_GAP }]}>
+      <View style={[styles.actionsPlace, edge, { top: targetY + previewHeight + SELECTION_GAP }]}>
       <Timed exit={exit} delay={60} duration={260} kind="menu" style={[styles.actionsMenu, { transformOrigin: `${side} top` }]}>
         {actions.map(({ label, icon: Icon, animated: AnimatedIcon, onPress, danger }, index) => (
           <Timed key={label} exit={exit} delay={120 + index * 35} duration={220} kind={mine ? 'rowEnd' : 'rowStart'}>
@@ -224,7 +222,7 @@ export function MessageSelection({ message, name, palettes, position, avatar, re
           </Timed>
         ))}
       </Timed>
-      </Stretchy>
+      </View>
 
       {pickerOpen && <EmojiPicker onPick={react} onClose={() => setPickerOpen(false)} />}
     </View>

@@ -27,6 +27,13 @@ function config(duration: number) {
   return { duration, easing: EASE, reduceMotion: ReduceMotion.System };
 }
 
+// Le changement de forme d'un bouton (planche « Boutons vivants ») : taille et coins ensemble, sans dépasser.
+export const MORPH_MS = 360;
+export function morph(toValue: number) {
+  'worklet';
+  return withTiming(toValue, { duration: MORPH_MS, easing: Easing.bezier(0.25, 0.9, 0.3, 1), reduceMotion: ReduceMotion.System });
+}
+
 // Une valeur qui va vers `toValue` avec la courbe de Pear.
 export function timing(toValue: number, duration: number = DURATION.small) {
   'worklet';
@@ -80,14 +87,13 @@ export function popOut(duration: number = DURATION.small): EntryExitAnimationFun
 // Une liste qui se réordonne : les éléments glissent à leur nouvelle place.
 export const reflow = LinearTransition.duration(220).easing(EASE).reduceMotion(ReduceMotion.System);
 
-// Les quatre ressorts des planches gestes (raideur / amortissement, masse 1). Ils servent aux gestes,
-// où l'élan du doigt doit continuer : un ressort reprend la vitesse là où le doigt l'a laissée.
-// - vif : appuis, détentes ; doux : pages, cartes ; souple : lâcher avec élan ; rebond : cœur, pouces.
+// Les ressorts des gestes (raideur / amortissement, masse 1), où l'élan du doigt doit continuer : un ressort
+// reprend la vitesse là où le doigt l'a laissée. Tous amortis juste assez pour ne jamais dépasser ni
+// rebondir. - vif : appuis, détentes ; doux : pages, cartes ; souple : lâcher avec élan.
 export const SPRING = {
-  vif: { stiffness: 600, damping: 38 },
-  doux: { stiffness: 380, damping: 31 },
-  souple: { stiffness: 260, damping: 26 },
-  rebond: { stiffness: 180, damping: 12 },
+  vif: { stiffness: 600, damping: 49 },
+  doux: { stiffness: 380, damping: 39 },
+  souple: { stiffness: 260, damping: 33 },
 } as const;
 
 export function spring(toValue: number, kind: keyof typeof SPRING = 'doux', velocity = 0) {

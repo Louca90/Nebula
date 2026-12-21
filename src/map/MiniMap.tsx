@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Image, PixelRatio, StyleSheet, View } from 'react-native';
 import Reanimated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { StaticMapImageManager } from '@maplibre/maplibre-react-native';
@@ -6,6 +6,7 @@ import { StaticMapImageManager } from '@maplibre/maplibre-react-native';
 import { log } from '../log';
 import { timing } from '../motion';
 import { createStyles, radius, useIsDark } from '../theme';
+import { getTileSources, refreshTileSources, subscribeTileSources } from './mapSources';
 import { hasDetailAt, keepMapOffline } from './offlineMap';
 import { mapStyleOf } from './pearStyle';
 
@@ -27,7 +28,11 @@ export function MiniMap({ latitude, longitude, width, height, live }: Props) {
   const reduced = useReducedMotion();
   // Claire ou sombre comme le thème : une image par version.
   const dark = useIsDark();
-  const key = `pear-${dark ? 'sombre' : 'clair'},z${zoom},${latitude.toFixed(ROUND)},${longitude.toFixed(ROUND)},${width}x${height}`;
+  const tiles = useSyncExternalStore(subscribeTileSources, getTileSources);
+  useEffect(() => {
+    if (tiles.length === 0) void refreshTileSources();
+  }, [tiles]);
+  const key = `${tiles.map(({ url, maxZoom }) => `${url}@${maxZoom}`).join()} pear-${dark ? 'sombre' : 'clair'},z${zoom},${latitude.toFixed(ROUND)},${longitude.toFixed(ROUND)},${width}x${height}`;
   const [uri, setUri] = useState(() => cache.get(key) ?? null);
   const shown = useSharedValue(cache.has(key) ? 1 : 0);
   const pulse = useSharedValue(0);
@@ -41,7 +46,7 @@ export function MiniMap({ latitude, longitude, width, height, live }: Props) {
     let alive = true;
     keepMapOffline();
     StaticMapImageManager.createImage({
-      mapStyle: mapStyleOf(dark),
+      mapStyle: mapStyleOf(dark, tiles),
       center: [longitude, latitude],
       zoom,
       width: PixelRatio.getPixelSizeForLayoutSize(width),

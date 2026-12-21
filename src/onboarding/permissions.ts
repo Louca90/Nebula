@@ -13,6 +13,7 @@ import {
 } from '../../modules/pear-native';
 import { getSetting } from '../chat/database';
 import { askPlacePermission } from '../components/editor/ambient';
+import { requestLocation } from '../locationPermission';
 import { log } from '../log';
 
 // Les autorisations que Pear demande. Batterie et apps inconnues s'accordent dans les réglages
@@ -100,9 +101,9 @@ export async function requestPermission(id: PermissionId, state: PermissionState
     // Première fois : la même demande que le filtre Lieu (qui retient qu'elle a été faite). Ensuite,
     // c'est un appui explicite sur « Autoriser » : on redemande directement.
     if (getSetting('place_permission_asked') !== '1') return (await askPlacePermission()) ? 'granted' : 'missing';
-    const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION);
-    if (result === PermissionsAndroid.RESULTS.GRANTED) return 'granted';
-    locationBlocked = result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN;
+    const result = await requestLocation();
+    if (result === 'granted') return 'granted';
+    locationBlocked = result === 'blocked';
     return locationBlocked ? 'blocked' : 'missing';
   }
   if (id === 'battery') requestIgnoreBatteryOptimizations();

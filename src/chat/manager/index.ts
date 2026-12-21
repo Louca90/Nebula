@@ -433,6 +433,11 @@ class ChatManager extends ChatCore {
     return [...this.links.values()].filter((link) => link.status === 'connected').length;
   }
 
+  // Le fichier est entièrement déposé dans le relais : il ne reste qu'à l'autre de le prendre.
+  isUploaded(id: string, contact: string) {
+    return getUpload(id, contact)?.state === 'uploaded';
+  }
+
   getProgress(id: string) {
     return this.progress.get(id);
   }
@@ -612,8 +617,9 @@ class ChatManager extends ChatCore {
   // Transférer un message : mention « Transféré », sans la citation. Un fichier repart du fichier
   // local, copié et chiffré avec une nouvelle clé pour chaque destinataire (chemin d'envoi normal).
   async forward(message: Message, contacts: string[]) {
-    // L'aperçu du lien, la forme d'onde et la miniature floue suivent le message transféré.
-    const meta = parseMeta(message.meta);
+    // L'aperçu du lien, la forme d'onde et la miniature floue suivent le message transféré ; la marque d'un
+    // message spécial, non : elle ne valait que pour la personne à qui il était adressé.
+    const { special: _special, ...meta } = parseMeta(message.meta);
     for (const contact of contacts) {
       if (message.kind === 'text') this.send(contact, message.text, null, true, meta);
       else if (message.file_uri) {

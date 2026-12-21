@@ -109,7 +109,7 @@ function TabButton({ tab, label, active, onPress }: { tab: Tab; label: string; a
       play.set(timing(1, DURATION.mascot));
     }
     // L'icône de l'onglet ouvert reste grossie de 12 % (Rebond) ; les autres reviennent à leur taille.
-    pop.set(spring(active ? POP_SCALE : 1, active ? 'rebond' : 'doux'));
+    pop.set(spring(active ? POP_SCALE : 1, active ? 'souple' : 'doux'));
   }, [active, open, play, pop]);
   const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
 
@@ -118,7 +118,7 @@ function TabButton({ tab, label, active, onPress }: { tab: Tab; label: string; a
     if (active) {
       play.set(0);
       play.set(timing(1, DURATION.mascot));
-      pop.set(withSequence(spring(POP_SCALE + 0.1, 'vif'), spring(POP_SCALE, 'rebond')));
+      pop.set(withSequence(spring(POP_SCALE + 0.1, 'vif'), spring(POP_SCALE, 'souple')));
       emitTabReselect(tab);
     } else onPress();
   };
@@ -195,7 +195,7 @@ export function BottomBar({ active, onChange, blurTarget, drag }: { active: Tab;
     },
     onFinalize: () => {
       'worklet';
-      held.set(spring(0, 'rebond'));
+      held.set(spring(0, 'souple'));
     },
     onActivate: () => {
       'worklet';

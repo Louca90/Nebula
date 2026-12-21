@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GestureResponderEvent, Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { fingerRect, showPopMenu } from '../components/popMenu';
-import Reanimated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Reanimated, { FadeIn, FadeOut, type SharedValue, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -20,6 +20,7 @@ import { GrainButton } from '../components/nebula';
 import { IconButton, useInsets } from '../components/ui';
 import { VinylCover } from '../components/gestures/Vinyl';
 import { relativeTime } from './home/listFormat';
+import { Morph, MorphLabel } from '../components/morph';
 
 type Props = { partner: Contact | null; onBack: () => void };
 
@@ -48,7 +49,7 @@ function SongCard({ track, width, live, now, name, vinylDelay, bare }: { track: 
         </View>
       </View>
       {bare ? null : (
-        <>
+        <Reanimated.View entering={FadeIn.duration(180)} style={styles.cardTexts}>
           <Text style={styles.cardTitle} numberOfLines={2}>
             {track.title}
           </Text>
@@ -58,61 +59,85 @@ function SongCard({ track, width, live, now, name, vinylDelay, bare }: { track: 
           <Text style={styles.cardWhen} numberOfLines={1}>
             {whenLabel(track, now, name)}
           </Text>
-        </>
+        </Reanimated.View>
       )}
     </View>
   );
 }
 
-// « Lui dire que tu aimes » : le bouton ne bouge pas. Le cœur bat une fois (1 → 1,3 → 1, Rebond) et une
-// onde rose part de lui, le fond se teinte de rose et le texte devient « … le saura » en fondu, puis revient.
+// « Lui dire que tu aimes » : discret au repos ; touché, il devient rose, sa taille suit le texte et il
+// annonce « … le saura ».
 function LikeButton({ liked, disabled, name, onPress }: { liked: boolean; disabled: boolean; name: string; onPress: () => void }) {
-  const styles = useStyles();
-  const on = useSharedValue(liked ? 1 : 0);
-  const beat = useSharedValue(1);
-  const wave = useSharedValue(0);
-  const press = useSharedValue(1);
-  useEffect(() => {
-    on.set(withTiming(liked ? 1 : 0, { duration: 260 }));
-    if (liked) {
-      beat.set(withSequence(withTiming(1.3, { duration: 120 }), spring(1, 'rebond')));
-      wave.set(0);
-      wave.set(withTiming(1, { duration: 520 }));
-    }
-  }, [liked, on, beat, wave]);
-  const tint = useAnimatedStyle(() => ({ opacity: on.get() }));
-  const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: beat.get() }] }));
-  const waveStyle = useAnimatedStyle(() => ({ opacity: wave.get() > 0 && wave.get() < 1 ? 0.5 * (1 - wave.get()) : 0, transform: [{ scale: 1 + 1.4 * wave.get() }] }));
-  const ask = useAnimatedStyle(() => ({ opacity: 1 - on.get(), transform: [{ translateY: -6 * on.get() }] }));
-  const done = useAnimatedStyle(() => ({ opacity: on.get(), transform: [{ translateY: 6 * (1 - on.get()) }] }));
-  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: press.get() }] }));
+  const label = liked ? t('musique.elleLeSaura', { nom: name }) : t('musique.direAime');
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      onPressIn={() => press.set(spring(0.97, 'vif'))}
-      onPressOut={() => press.set(spring(1, 'doux'))}
-      accessibilityRole="button"
-      accessibilityLabel={liked ? t('musique.elleLeSaura', { nom: name }) : t('musique.direAime')}
-    >
-      <Reanimated.View style={[styles.likeButton, pressStyle]}>
-        <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.likeTint, tint]} />
-        <View style={styles.likeInner}>
-          <View style={styles.likeHeart}>
-            <Reanimated.View style={[styles.likeWave, waveStyle]} />
-            <Reanimated.View style={heartStyle}>
-              <Heart size={18} color={fixed.heart} fill={fixed.heart} strokeWidth={1.5} />
-            </Reanimated.View>
-          </View>
-          <View>
-            <Reanimated.Text style={[styles.likeLabel, ask]}>{t('musique.direAime')}</Reanimated.Text>
-            <Reanimated.Text style={[styles.likeLabel, styles.likeLabelOn, styles.likeLabelOver, done]} numberOfLines={1}>
-              {t('musique.elleLeSaura', { nom: name })}
-            </Reanimated.Text>
-          </View>
-        </View>
+    <Morph step={liked ? 'on' : 'off'} tone="rose" surface={liked ? 'liquid' : 'smoke'} disabled={disabled} onPress={onPress} label={label}>
+      <MorphLabel icon={<Heart size={18} color={liked ? fixed.white : fixed.heart} fill={liked ? fixed.white : fixed.heart} strokeWidth={1.5} />} text={label} />
+    </Morph>
+  );
+}
+
+type Lift = { card: number; k: number };
+
+// Une carte de la pile. Elle garde sa vue du début à la fin : en dessous, elle monte quand celle du dessus
+// s'en va, puis devient elle-même celle du dessus sans être recréée. Chacune a sa propre position : celle
+// qui part reste hors de l'écran jusqu'à disparaître. Avant, une seule position servait aux deux, et la
+// remettre à zéro ramenait l'ancienne pochette au centre un instant.
+function PileCard({ card, top, first, swipe, lift, width, away, track, live, now, name, onNext, onMenu }: { card: number; top: boolean; first: boolean; swipe: boolean; lift: SharedValue<Lift>; width: number; away: number; track: Track; live: boolean; now: number; name: string; onNext: () => void; onMenu: (event: GestureResponderEvent) => void }) {
+  const styles = useStyles();
+  const x = useSharedValue(0);
+  const pressed = useSharedValue(1);
+  // De combien la carte du dessous est montée (0 à 1) : lu par la suivante seulement (card + 1).
+  useAnimatedReaction(
+    () => (top ? Math.min(1, Math.abs(x.get()) / (width * AWAY)) : -1),
+    (k) => {
+      if (k >= 0) lift.set({ card, k });
+    },
+  );
+  const pan = usePanGesture({
+    enabled: top && swipe,
+    activeOffsetX: [-10, 10],
+    failOffsetY: [-16, 16],
+    onUpdate: (event) => {
+      'worklet';
+      x.set(event.translationX);
+    },
+    onDeactivate: (event) => {
+      'worklet';
+      if (!event.canceled && (Math.abs(event.translationX) > width * AWAY || Math.abs(event.velocityX) > FLING_V)) {
+        const dir = event.translationX + event.velocityX * 0.05 < 0 ? -1 : 1;
+        x.set(
+          withTiming(dir * away, { duration: 220 }, (finished) => {
+            if (finished) scheduleOnRN(onNext);
+          }),
+        );
+      } else x.set(spring(0, 'souple', event.velocityX));
+    },
+  });
+  const style = useAnimatedStyle(() => {
+    if (top) return { opacity: 1, transform: [{ translateX: x.get() }, { translateY: 0 }, { rotate: `${x.get() * TILT}deg` }, { scale: pressed.get() }] };
+    const from = lift.get();
+    const k = from.card === card - 1 ? from.k : 0;
+    return { opacity: 0.7 + 0.3 * k, transform: [{ translateX: 0 }, { translateY: UNDER_Y * (1 - k) }, { rotate: '0deg' }, { scale: UNDER_SCALE + (1 - UNDER_SCALE) * k }] };
+  });
+  return (
+    <GestureDetector gesture={pan}>
+      <Reanimated.View entering={first ? enterUp(12, 320) : undefined} collapsable={false} pointerEvents={top ? 'auto' : 'none'} style={[top ? styles.over : styles.under, style]}>
+        <Pressable
+          onLongPress={(event) => {
+            pressed.set(withSequence(withTiming(0.96, { duration: 120 }), spring(1, 'souple')));
+            onMenu(event);
+          }}
+          delayLongPress={350}
+          accessibilityElementsHidden={!top}
+          importantForAccessibility={top ? 'auto' : 'no-hide-descendants'}
+          accessibilityRole="button"
+          accessibilityLabel={`${track.title}, ${track.artist}`}
+          accessibilityHint={t('musique.pileAide')}
+        >
+          <SongCard track={track} width={width} live={live} now={now} name={name} vinylDelay={top ? 120 : 0} bare={!top} />
+        </Pressable>
       </Reanimated.View>
-    </Pressable>
+    </GestureDetector>
   );
 }
 
@@ -168,49 +193,15 @@ export function MusicScreen({ partner, onBack }: Props) {
     chat.send(partner.publicKey, musicText(mine, false));
   };
 
-  // La pile : x suit le doigt ; la carte de dessous monte d'autant.
-  const x = useSharedValue(0);
-  const pressed = useSharedValue(1);
+  // La pile : la carte du dessus dit à celle du dessous de monter (voir PileCard).
+  const lift = useSharedValue({ card: 0, k: 0 });
   const next = () => {
     haptics.tick();
-    setIndex((i) => (i + 1) % Math.max(1, count));
+    setIndex((i) => i + 1);
   };
-  const pan = usePanGesture({
-    enabled: count > 1,
-    activeOffsetX: [-10, 10],
-    failOffsetY: [-16, 16],
-    onUpdate: (event) => {
-      'worklet';
-      x.set(event.translationX);
-    },
-    onDeactivate: (event) => {
-      'worklet';
-      if (!event.canceled && (Math.abs(event.translationX) > cardWidth * AWAY || Math.abs(event.velocityX) > FLING_V)) {
-        const dir = event.translationX + event.velocityX * 0.05 < 0 ? -1 : 1;
-        x.set(
-          withTiming(dir * width * 1.2, { duration: 220 }, (finished) => {
-            // La carte reste hors de l'écran : elle ne revient au centre qu'une fois la suivante en
-            // place (voir plus bas). La remettre à 0 ici montrait un instant l'ancienne pochette.
-            if (finished) scheduleOnRN(next);
-          }),
-        );
-      } else x.set(spring(0, 'souple', event.velocityX));
-    },
-  });
-  // La nouvelle carte du dessus est rendue : la position du geste repart de zéro avant l'affichage, dans
-  // la même image que le changement de carte (sinon la carte d'après, déjà grandie, passait un instant).
-  useLayoutEffect(() => {
-    x.set(0);
-  }, [index, x]);
-  const topStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { rotate: `${x.get() * TILT}deg` }, { scale: pressed.get() }] }));
-  const underStyle = useAnimatedStyle(() => {
-    const k = Math.min(1, Math.abs(x.get()) / (cardWidth * AWAY));
-    return { opacity: 0.7 + 0.3 * k, transform: [{ translateY: UNDER_Y * (1 - k) }, { scale: UNDER_SCALE + (1 - UNDER_SCALE) * k }] };
-  });
   // Appui long : le menu sort de la pochette, là où est le doigt (planche « Interactions »), et s'étire.
   const openMenu = (event: GestureResponderEvent) => {
     haptics.action();
-    pressed.set(withSequence(withTiming(0.96, { duration: 120 }), spring(1, 'rebond')));
     const track = shown;
     showPopMenu(fingerRect(event), [
       { icon: Play, label: t('musique.ecouterSpotify'), onPress: () => listen(track) },
@@ -254,24 +245,27 @@ export function MusicScreen({ partner, onBack }: Props) {
         {shown ? (
           <>
             <View style={styles.stack}>
-              {below && (
-                <Reanimated.View key={`under-${index}`} style={[styles.under, underStyle]} pointerEvents="none">
-                  <SongCard track={below} width={cardWidth} live={false} now={now} name={name} vinylDelay={0} bare />
-                </Reanimated.View>
+              {[shown, below].map(
+                (track, place) =>
+                  track && (
+                    <PileCard
+                      key={index + place}
+                      card={index + place}
+                      top={place === 0}
+                      first={index + place === 0}
+                      swipe={count > 1}
+                      lift={lift}
+                      width={cardWidth}
+                      away={width * 1.2}
+                      track={track}
+                      live={place === 0 && live}
+                      now={now}
+                      name={name}
+                      onNext={next}
+                      onMenu={openMenu}
+                    />
+                  ),
               )}
-              <GestureDetector gesture={pan}>
-                <Reanimated.View key={`top-${index}`} entering={index === 0 ? enterUp(12, 320) : undefined} style={topStyle}>
-                  <Pressable
-                    onLongPress={openMenu}
-                    delayLongPress={350}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${shown.title}, ${shown.artist}`}
-                    accessibilityHint={t('musique.pileAide')}
-                  >
-                    <SongCard track={shown} width={cardWidth} live={live} now={now} name={name} vinylDelay={120} />
-                  </Pressable>
-                </Reanimated.View>
-              </GestureDetector>
             </View>
             {count > 1 && (
               <View style={styles.dots}>
@@ -284,6 +278,7 @@ export function MusicScreen({ partner, onBack }: Props) {
             <View style={styles.actions}>
               <GrainButton
                 variant="liquid"
+                look="encre"
                 label={connected ? t('musique.ecouterSpotify') : t('musique.connecterCourt')}
                 icon={<Play size={18} color={fixed.white} fill={fixed.white} strokeWidth={1.5} />}
                 onPress={() => listen(shown)}
@@ -306,7 +301,7 @@ export function MusicScreen({ partner, onBack }: Props) {
         ) : (
           <Reanimated.View entering={enterUp(12, 300)} style={styles.empty}>
             <Text style={styles.emptyText}>{connected ? t('musique.rien', { nom: name }) : t('musique.connecter')}</Text>
-            {!connected && <GrainButton variant="liquid" label={t('musique.connecterCourt')} onPress={() => listen(null)} />}
+            {!connected && <GrainButton variant="liquid" look="encre" label={t('musique.connecterCourt')} onPress={() => listen(null)} />}
           </Reanimated.View>
         )}
       </ScrollView>
@@ -323,10 +318,12 @@ const useStyles = createStyles((colors) => ({
   title: { flex: 1, fontSize: 17, fontWeight: '600', color: fixed.white },
   scroll: { paddingBottom: 48, alignItems: 'center' },
   stack: { marginTop: 8, alignItems: 'center' },
-  under: { position: 'absolute', top: 0 },
+  over: { zIndex: 1 },
+  under: { position: 'absolute', top: 0, zIndex: 0 },
   card: { alignItems: 'center', paddingTop: 12, paddingHorizontal: 8 },
   coverRow: { alignItems: 'center', marginBottom: 26 },
   coverShadow: { borderRadius: 20, boxShadow: `0px 24px 48px ${fixed.scrim}` },
+  cardTexts: { alignSelf: 'stretch', alignItems: 'center' },
   cardTitle: { fontSize: 24, fontWeight: '800', color: fixed.white, textAlign: 'center', letterSpacing: -0.4, lineHeight: 29 },
   cardArtist: { marginTop: 4, fontSize: 15, color: fixed.mutedLight, textAlign: 'center' },
   cardWhen: { marginTop: 10, fontSize: 12, color: fixed.mutedLight, opacity: 0.8 },
@@ -334,23 +331,6 @@ const useStyles = createStyles((colors) => ({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: fixed.frostEdge },
   dotOn: { width: 18, backgroundColor: fixed.lilac },
   actions: { alignSelf: 'stretch', marginTop: 28, marginHorizontal: 24, gap: 12 },
-  likeButton: {
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: fixed.frost,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: fixed.frostEdge,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  likeTint: { borderRadius: 26, backgroundColor: fixed.heartSoft },
-  likeHeart: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
-  likeWave: { position: 'absolute', width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: fixed.heart },
-  likeLabelOver: { position: 'absolute', left: 0, right: 0, top: 0 },
-  likeInner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  likeLabel: { fontSize: 16, fontWeight: '600', color: fixed.white },
-  likeLabelOn: { color: fixed.heart },
   mineRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: fixed.frost, borderWidth: StyleSheet.hairlineWidth, borderColor: fixed.frostEdge },
   mineArt: { width: 44, height: 44, borderRadius: 8, backgroundColor: fixed.cardSolid },
   mineLabel: { fontSize: 12, color: fixed.mutedLight },

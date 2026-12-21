@@ -1,44 +1,41 @@
 import { useEffect } from 'react';
-import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { useVideoPlayer, VideoView } from 'expo-video';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { NebulaLiquidView } from '../../modules/pear-native/liquid';
+import { toneRgb, type Tone } from '../tones';
 
-import { GrainOverlay } from './nebula';
-import { fixed } from '../theme';
+// Les dégradés vivants des planches, calculés en direct (NebulaLiquidView), qui remplissent leur parent.
+// sheen : la version des boutons, avec son reflet clair en haut. tone : la couleur de l'action. look : le
+// dessin (encre pour la musique, horizon pour la question du matin, marbre pour les dates, tourbillon pour
+// Pense à toi, éclipse pour le verrou). unit : la taille du motif en points, pour un bouton qui grandit.
+const LOOKS = { liquide: 9, encre: 4, horizon: 5, marbre: 6, tourbillon: 7, eclipse: 8 } as const;
+export type Look = keyof typeof LOOKS;
 
-// Planche « Dégradés vivants » (shader « Interference ») : le dégradé liquide qui coule tout seul.
-// Le shader est enregistré une fois en petite vidéo qui boucle sans raccord (360 px, 8 s, 146 Ko),
-// lue par expo-video déjà présent : pas de moteur graphique en plus dans l'APK (Skia : +41 Mo).
-// Le grain de film est celui des fonds, posé par-dessus.
-const LIQUID = require('../../assets/liquid/liquid.mp4');
+type LiquidProps = { sheen?: boolean; radius?: number; seed?: number; tone?: Tone; look?: Look; unit?: number };
 
-// Le liquide qui remplit son parent. Muet, sans prendre la main sur la musique d'une autre app ;
-// arrêté sur une image si « Réduire les animations » est activé.
-export function LiquidFill({ grain = 0.35, style }: { grain?: number; style?: StyleProp<ViewStyle> }) {
+export function LiquidFill({ sheen = false, radius = 0, seed = 0, tone = 'violet', look, unit = 0 }: LiquidProps) {
   const still = useReducedMotion();
-  const player = useVideoPlayer(LIQUID, (created) => {
-    created.loop = true;
-    created.muted = true;
-    created.audioMixingMode = 'mixWithOthers';
-    created.keepScreenOnWhilePlaying = false;
-  });
-  useEffect(() => {
-    if (still) player.pause();
-    else player.play();
-  }, [player, still]);
+  const mode = look ? LOOKS[look] : sheen ? 3 : 2;
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} surfaceType="textureView" useExoShutter={false} />
-      {grain > 0 && <GrainOverlay opacity={grain} />}
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <NebulaLiquidView style={StyleSheet.absoluteFill} mode={mode} radius={radius} seed={seed} still={still} palette={toneRgb[tone]} unit={unit} />
+    </View>
+  );
+}
+
+// Un grand chiffre rempli par le dégradé (planche « Grand chiffre »). Lu comme un texte par TalkBack.
+export function LiquidText({ text, width, height, tone = 'violet', look = 'liquide' }: { text: string; width: number; height: number; tone?: Tone; look?: Look }) {
+  const still = useReducedMotion();
+  return (
+    <View accessible accessibilityRole="text" accessibilityLabel={text} style={{ width, height }}>
+      <NebulaLiquidView style={StyleSheet.absoluteFill} mode={LOOKS[look]} text={text} lift={0.18} still={still} palette={toneRgb[tone]} unit={height} />
     </View>
   );
 }
 
 // Pendant un envoi : le shader de la planche « L'envoi, comme Interference », recopié tel quel et calculé en
-// direct (NebulaLiquidView) : le dégradé coule, le grain fourmille, des poussières scintillent, et la lueur
+// direct (NebulaLiquidView) : le dégradé coule, le grain fourmille, et la lueur
 // liquide naît sur les bords de la couverture, ondule et gagne vers le centre au vrai pourcentage. À 100 %
 // elle remplit tout, puis s'efface et la photo apparaît. La poire « Envoi » (TransferPear) reste par-dessus.
 const DONE_MS = 520;
@@ -57,21 +54,5 @@ export function LiquidVeil({ progress, done, radius = 0, seed = 0 }: { progress:
     <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, allStyle]}>
       <NebulaLiquidView style={StyleSheet.absoluteFill} mode={0} progress={done ? 1 : progress} radius={radius} seed={seed} still={still} />
     </Reanimated.View>
-  );
-}
-
-// Le liseré clair du haut d'une pilule lumineuse : un reflet de verre givré, du blanc vers rien.
-export function LiquidSheen() {
-  return (
-    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
-      <Defs>
-        <LinearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={fixed.white} stopOpacity={0.42} />
-          <Stop offset="0.5" stopColor={fixed.white} stopOpacity={0.08} />
-          <Stop offset="1" stopColor={fixed.white} stopOpacity={0} />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width="100" height="100" fill="url(#sheen)" />
-    </Svg>
   );
 }

@@ -79,9 +79,9 @@ export function compassPoint(degrees: number): CompassPoint {
   return COMPASS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
 }
 
-// « 800 m », « 3,4 km », « 120 km » : la position est approximative, on n'affiche pas plus fin que 100 m.
+// « 40 m », « 3,4 km », « 120 km » : au mieux à 10 m près, la précision d'un GPS dehors.
 export function formatDistance(km: number, decimal = ','): string {
-  if (km < 1) return `${Math.max(100, Math.round((km * 1000) / 100) * 100)} m`;
+  if (km < 0.995) return `${Math.max(10, Math.round((km * 1000) / 10) * 10)} m`;
   if (km < 10) return `${km.toFixed(1).replace('.', decimal)} km`;
   return `${Math.round(km)} km`;
 }

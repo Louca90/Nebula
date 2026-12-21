@@ -12,7 +12,7 @@ function Item({ emoji, index, x, y, on }: { emoji: string; index: number; x: num
   const out = useSharedValue(0);
   const grow = useSharedValue(1);
   useEffect(() => {
-    out.set(withDelay(index * 30, spring(1, 'rebond')));
+    out.set(withDelay(index * 30, spring(1, 'souple')));
   }, [index, out]);
   useEffect(() => {
     grow.set(spring(on ? 1.4 : 1, 'vif'));
