@@ -10,7 +10,9 @@ import Reanimated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, us
 import { Download, Eye, EyeOff, Hand, Lock, MessageCircle } from 'lucide-react-native';
 
 import { freshLocation, lastKnownLocation } from '../../modules/pear-native';
-import { getContactProfile, getLocationMessages } from '../chat/database';
+import { getContactProfile, getConversationSettings, getLocationMessages, getMutedKinds } from '../chat/database';
+import { peekFrom } from '../components/popMenu';
+import { ephemeralLabel } from './chat/format';
 import { distanceKm, formatDistance, isFresh, isSharing, parseLocationText, SharedLocation } from '../chat/location';
 import { chat } from '../chat/manager';
 import { useMediaUri } from '../chat/media';
@@ -203,12 +205,19 @@ const cardIn: EntryExitAnimationFunction = () => {
   };
 };
 
-type Props = { contacts: Contact[]; focus: string | null; onBack: () => void; onOpenChat: (publicKey: string) => void };
+type Props = {
+  contacts: Contact[];
+  focus: string | null;
+  onBack: () => void;
+  onOpenChat: (publicKey: string, intent?: 'search') => void;
+  onProfile: (publicKey: string) => void;
+  onMedia: (publicKey: string) => void;
+};
 // La carte est un onglet : plus de flèche retour, et la fiche se pose au-dessus de la barre du bas.
 
 // La carte des contacts qui me partagent leur position (planche « Carte ») : hors ligne, la zone gardée
 // sur le téléphone ; la fiche du bas rejoue son entrée quand on choisit un autre contact.
-export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
+export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMedia }: Props) {
   const styles = useStyles();
   const ink = useInk();
   const dark = useIsDark();
@@ -245,6 +254,25 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
   const pins = useMemo(() => pinsFor(contacts, now), [contacts, now]);
   const [selected, setSelected] = useState<string | null>(focus ?? pins[0]?.contact.publicKey ?? null);
   const chosen = pins.find((pin) => pin.contact.publicKey === selected) ?? pins[0] ?? null;
+  const faceRef = useRef<React.ComponentRef<typeof View>>(null);
+  const openPeek = (contact: Contact) => {
+    const key = contact.publicKey;
+    const settings = getConversationSettings(key);
+    const muted = getMutedKinds(key).length;
+    peekFrom(faceRef, {
+      contactKey: key,
+      name: contact.name,
+      subtitle: chat.isContactOnline(key) ? t('chat.connecte') : t('chat.contactHorsLigne'),
+      ephemeralValue: settings.ephemeral ? ephemeralLabel(settings.ephemeral, true) : t('menu.non'),
+      notificationsValue: muted === 0 ? t('menu.toutes') : muted >= 5 ? t('menu.coupees') : t('menu.certaines'),
+      onCall: () => chat.startCall(key, false),
+      onMedia: () => onMedia(key),
+      onSearch: () => onOpenChat(key, 'search'),
+      onEphemeral: () => onProfile(key),
+      onNotifications: () => onProfile(key),
+      onFullProfile: () => onProfile(key),
+    });
+  };
   const between = useMemo(() => {
     if (!me || !chosen) return null;
     const a: LngLat = [me.longitude, me.latitude];
@@ -468,9 +496,12 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat }: Props) {
           </View>
         ) : chosen ? (
           <Reanimated.View key={chosen.contact.publicKey} entering={cardIn} style={styles.card}>
-            <Reanimated.View entering={avatarIn} style={styles.cardAvatar}>
-              <Face publicKey={chosen.contact.publicKey} name={chosen.contact.name} size={48} />
-            </Reanimated.View>
+            {/* Sa fiche sort de sa pastille (planche « Profil qui sort de l'avatar »). */}
+            <Pressable ref={faceRef} onPress={() => openPeek(chosen.contact)} accessibilityRole="button" accessibilityLabel={t('menu.voirProfil')}>
+              <Reanimated.View entering={avatarIn} style={styles.cardAvatar}>
+                <Face publicKey={chosen.contact.publicKey} name={chosen.contact.name} size={48} />
+              </Reanimated.View>
+            </Pressable>
             <View style={styles.flex}>
               <Text style={styles.cardTitle} numberOfLines={1}>
                 {chosen.contact.name}

@@ -14,7 +14,7 @@ import { Toggle } from '../components/Toggle';
 import { WhatsNew } from '../update/WhatsNew';
 import { pagesFor } from '../update/pages';
 import { currentLanguage, languageChoice, LANGUAGES, t } from '../i18n';
-import { LanguageSheet } from '../components/LanguageSheet';
+import { LanguageSheet, languageMenu } from '../components/LanguageSheet';
 import { createStyles, setTextScaleIndex, spacing, TEXT_SCALES, useTextScaleIndex } from '../theme';
 import { haptics } from '../haptics';
 import { checkForUpdate, getInstallPermission, previewUpdateScreen, requestInstallPermission, useUpdateState } from '../update/updates';
@@ -78,6 +78,7 @@ export function SettingsScreen({ onBack, onDiagnostic, onStorage, onServers, onR
             label={t('langue.titre')}
             value={languageChoice() === 'auto' ? t('langue.auto') : LANGUAGES.find(({ code }) => code === currentLanguage())?.name}
             onPress={() => setLanguageOpen(true)}
+            menu={languageMenu}
           />
         </SettingsGroup>
 

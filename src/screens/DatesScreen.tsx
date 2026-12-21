@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { fingerRect, showPopMenu } from '../components/popMenu';
+import { WakePressable } from '../components/pressLight';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Reanimated, { useAnimatedProps, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react-native';
 import { randombytes_buf, to_base64 } from 'react-native-libsodium';
 
 import { chat } from '../chat/manager';
@@ -126,6 +128,7 @@ function DateSheet({ initial, initialAt, mode, onClose, onSave }: { initial: Cou
             </View>
           )}
           <GrainButton
+            sheen
             label={t('dates.enregistrer')}
             disabled={!ready}
             onPress={() => close(() => onSave({ id: initial?.id ?? to_base64(randombytes_buf(9)), title: title.trim(), at, yearly }))}
@@ -151,7 +154,19 @@ function DateRow({ date, open, now, first, onToggle, onEdit, onDelete }: { date:
   const panel = useAnimatedStyle(() => ({ height: turn.get() * 48, opacity: turn.get() }));
   return (
     <View style={!first && styles.rowBorder}>
-      <Pressable onPress={onToggle} style={styles.row} accessibilityRole="button" accessibilityLabel={date.title}>
+      {/* Appui long : modifier ou supprimer sortent de la ligne (planche « Interactions »). */}
+      <WakePressable
+        onPress={onToggle}
+        onLongPress={(event) =>
+          showPopMenu(fingerRect(event), [
+            { icon: Pencil, label: t('dates.changer'), onPress: onEdit },
+            { icon: Trash2, label: t('dates.supprimer'), danger: true, onPress: onDelete },
+          ])
+        }
+        style={styles.row}
+        accessibilityRole="button"
+        accessibilityLabel={date.title}
+      >
         <View style={styles.rowIcon}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={fixed.lilac} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
             <Path d="M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
@@ -168,7 +183,7 @@ function DateRow({ date, open, now, first, onToggle, onEdit, onDelete }: { date:
         <Reanimated.View style={chevron}>
           <ChevronDown size={16} color={colors.textMuted} strokeWidth={2} />
         </Reanimated.View>
-      </Pressable>
+      </WakePressable>
       <Reanimated.View style={[styles.panel, panel]}>
         <Pressable onPress={onEdit} style={styles.chip}>
           <Text style={styles.chipText}>{t('dates.changer')}</Text>

@@ -1,8 +1,10 @@
-import { Children, Fragment, isValidElement, ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Children, ComponentRef, Fragment, isValidElement, ReactNode, useRef } from 'react';
+import { Text, View } from 'react-native';
 import { ChevronRight, LucideIcon } from 'lucide-react-native';
 
 import { createStyles, fixed, spacing, useColors } from '../theme';
+import { popFrom, type PopItem } from './popMenu';
+import { WakePressable } from './pressLight';
 
 // Un groupe de réglages, comme la planche « Réglages » : un petit titre en capitales, puis une carte
 // #161618 aux coins de 18, lignes de 52 points séparées par un filet #222226 sur toute la largeur, icône
@@ -42,11 +44,14 @@ type RowProps = {
   chevron?: boolean;
   // À droite, à la place de la flèche (interrupteur).
   right?: ReactNode;
+  // Un petit choix (langue…) : le menu sort de la ligne au lieu d'une feuille (planche « Interactions »).
+  menu?: () => PopItem[];
 };
 
-export function SettingRow({ icon: Icon, label, detail, value, onPress, chevron = !!onPress, right }: RowProps) {
+export function SettingRow({ icon: Icon, label, detail, value, onPress, chevron = !!onPress, right, menu }: RowProps) {
   const colors = useColors();
   const styles = useStyles();
+  const self = useRef<ComponentRef<typeof View>>(null);
   const content = (
     <>
       <View style={styles.icon}>
@@ -61,11 +66,12 @@ export function SettingRow({ icon: Icon, label, detail, value, onPress, chevron 
       {chevron && <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />}
     </>
   );
-  if (!onPress) return <View style={styles.row}>{content}</View>;
+  if (!onPress && !menu) return <View style={styles.row}>{content}</View>;
+  // Sous le doigt, le fond de la ligne s'éveille en lilas.
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+    <WakePressable ref={self} onPress={menu ? () => popFrom(self, menu(), 240) : onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       {content}
-    </Pressable>
+    </WakePressable>
   );
 }
 

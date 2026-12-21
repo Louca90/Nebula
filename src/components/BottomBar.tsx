@@ -184,9 +184,19 @@ export function BottomBar({ active, onChange, blurTarget, drag }: { active: Tab;
       rightEdge.set(spring(activeIndex, 'doux'));
     }
   };
+  // Doigt posé sur la barre : la pastille gonfle en bulle (planche « Onglets ») et retombe au lâcher.
+  const held = useSharedValue(0);
   const pan = usePanGesture({
     activeOffsetX: [-8, 8],
     failOffsetY: [-20, 20],
+    onBegin: () => {
+      'worklet';
+      held.set(spring(1, 'vif'));
+    },
+    onFinalize: () => {
+      'worklet';
+      held.set(spring(0, 'rebond'));
+    },
     onActivate: () => {
       'worklet';
       const from = Math.round(leftEdge.get());
@@ -223,7 +233,8 @@ export function BottomBar({ active, onChange, blurTarget, drag }: { active: Tab;
     const r0 = Math.max(leftEdge.get(), rightEdge.get()) + (d > 0 ? lead : trail);
     const left = Math.max(0, Math.min(last, l0));
     const right = Math.max(left, Math.min(last, r0));
-    return { width: SLOT_WIDTH + (right - left) * SLIDE_STEP, transform: [{ translateX: left * SLIDE_STEP }] };
+    const h = held.get();
+    return { width: SLOT_WIDTH + (right - left) * SLIDE_STEP, transform: [{ translateX: left * SLIDE_STEP }, { scaleX: 1 + 0.1 * h }, { scaleY: 1 + 0.16 * h }] };
   });
 
   // Le numéro natif de la cible (les pages). La vue floue le résout elle-même à chaque image : même s'il

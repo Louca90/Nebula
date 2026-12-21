@@ -1,12 +1,12 @@
 import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, PermissionsAndroid, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Reanimated, { interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Reanimated, { cancelAnimation, Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 
 import { chat } from '../chat/manager';
-import { acceptedPairingFrom, describeMessage, getContactProfile, getLastMessage, getLocationMessages, getMediaMessages, getPendingRequests, getUnreadCounts, Message, PairingRequest } from '../chat/database';
+import { acceptedPairingFrom, describeMessage, getContactProfile, getConversationSettings, getMutedKinds, getLastMessage, getLocationMessages, getMediaMessages, getPendingRequests, getUnreadCounts, Message, PairingRequest } from '../chat/database';
 import { lastKnownLocation } from '../../modules/pear-native';
 import { distanceKm, formatDistance, isSharing, LOCATION_DURATIONS, parseLocationText } from '../chat/location';
 import { cycleOwner, cycleSummary, useCycle } from '../couple/cycle';
@@ -38,6 +38,10 @@ import { Lily } from '../components/Lily';
 import { Card, GrainButton } from '../components/nebula';
 import { OnlineRing, useRingArrival } from '../components/OnlineRing';
 import { Avatar, useInsets } from '../components/ui';
+import { PressGlow, PressWake, usePressLight } from '../components/pressLight';
+import { callFrom, peekFrom } from '../components/popMenu';
+import { HoldRing } from './chat/components/HoldRing';
+import { ephemeralLabel } from './chat/format';
 import { dateLocale, t } from '../i18n';
 import { enterUp, spring } from '../motion';
 import { Contact } from '../storage';
@@ -60,6 +64,8 @@ type Props = {
   // reply : la carte du dernier message a été glissée vers la droite (répondre à son dernier message).
   onOpenChat: (contact: Contact, reply?: boolean) => void;
   onProfile: (contact: Contact) => void;
+  // La fiche sortie de la photo : chercher dans la conversation.
+  onSearch: (contact: Contact) => void;
   onMedia: (contact: Contact) => void;
   onPense: (contact: Contact) => void;
   onDates: () => void;
@@ -86,6 +92,9 @@ const ARC_POINTS = arcOffsets(ARC_EMOJIS.length);
 const RAIL_SECONDS = LOCATION_DURATIONS.slice(0, 3);
 const RAIL_LABELS = [t('position.min15'), t('position.h1'), t('position.h8')];
 const MEDIA_COUNT = 4;
+// Maintien d'une action ronde : l'anneau attend un instant (simple appui) puis se remplit.
+const HOLD_START_MS = 140;
+const QUICK_HOLD_MS = 700;
 type ViewRef = ComponentRef<typeof View>;
 
 // L'heure du dernier message aujourd'hui (« 19:02 »), « hier », puis « il y a 3 j » ou la date.
@@ -167,7 +176,7 @@ function PairInvite({ pending, request, onPair, onRequests }: { pending: boolean
   );
 }
 
-export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, onDates, onCycle, onMusic, onMap, onShareLocation, onCamera, onPair, onRequests }: Props) {
+export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia, onPense, onDates, onCycle, onMusic, onMap, onShareLocation, onCamera, onPair, onRequests }: Props) {
   const styles = useStyles();
   const colors = useColors();
   const { top } = useInsets();
@@ -226,6 +235,9 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
   const wheelUsedAt = useRef(0);
   const pickMoodRef = useRef<(mood: MoodId) => void>(() => {});
   const messagePress = usePressScale(0.97);
+  // Sous le doigt, le fond de la carte s'éveille et le bouton rond s'allume (planche « Interactions »).
+  const cardLight = usePressLight();
+  const photoRef = useRef<ViewRef>(null);
   const cardRef = useRef<ViewRef>(null);
   // Planche 03 : glisser la carte du dernier message vers la droite pour lui répondre. La carte suit
   // le doigt, une flèche grandit derrière ; passé le seuil, un tic, et au lâcher la conversation
@@ -464,6 +476,26 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
     if (Date.now() - railUsedAt.current > 400) onShareLocation(partner);
   };
 
+  // La photo de l'autre : sa fiche sort de la photo (planche « Profil qui sort de l'avatar »), avec les
+  // mêmes actions que dans la conversation. « Tout le profil » ouvre la page Contact.
+  const openPeek = () => {
+    const settings = getConversationSettings(key);
+    const muted = getMutedKinds(key).length;
+    peekFrom(photoRef, {
+      contactKey: key,
+      name,
+      subtitle: status,
+      ephemeralValue: settings.ephemeral ? ephemeralLabel(settings.ephemeral, true) : t('menu.non'),
+      notificationsValue: muted === 0 ? t('menu.toutes') : muted >= 5 ? t('menu.coupees') : t('menu.certaines'),
+      onCall: () => chat.startCall(key, false),
+      onMedia: () => onMedia(partner),
+      onSearch: () => onSearch(partner),
+      onEphemeral: () => onProfile(partner),
+      onNotifications: () => onProfile(partner),
+      onFullProfile: () => onProfile(partner),
+    });
+  };
+
   return (
     <View ref={root} collapsable={false} style={styles.screen}>
       <PageBackdrop page="nous" />
@@ -471,7 +503,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
         {header}
 
         <Reanimated.View entering={enterUp(8, 260)} style={styles.who}>
-          <Pressable onPress={() => onProfile(partner)} accessibilityRole="button" accessibilityLabel={name}>
+          <Pressable ref={photoRef} onPress={openPeek} onLongPress={() => onProfile(partner)} accessibilityRole="button" accessibilityLabel={name}>
             <OnlineRing online={online} size={AVATAR} trace={arriving.current}>
               <View style={!online && styles.dim}>
                 <Avatar uri={profile.photo_uri} size={AVATAR} />
@@ -503,7 +535,17 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
           <View collapsable={false}>
           <GestureDetector gesture={cardGesture}>
           <Reanimated.View style={cardStyle}>
-          <Pressable ref={cardRef} onPress={() => openFrom(cardRef.current, () => onOpenChat(partner))} onPressIn={messagePress.onPressIn} onPressOut={messagePress.onPressOut} onLongPress={HOLD_NOTHING} delayLongPress={300} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={styles.message}>
+          <Pressable
+            ref={cardRef}
+            onPress={() => openFrom(cardRef.current, () => onOpenChat(partner))}
+            onPressIn={() => {
+              messagePress.onPressIn();
+              cardLight.onPressIn();
+            }}
+            onPressOut={() => {
+              messagePress.onPressOut();
+              cardLight.onPressOut();
+            }} onLongPress={HOLD_NOTHING} delayLongPress={300} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={styles.message}>
             <Reanimated.View style={[styles.rowInner, messagePress.style]}>
             <View style={styles.flex}>
               <Text style={styles.messageText} numberOfLines={1}>
@@ -516,9 +558,11 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
               )}
             </View>
             <View style={styles.messageButton}>
+              <PressGlow light={cardLight} size={72} color={fixed.white} strength={0.6} centered={{ width: 48, height: 48 }} />
               <MessageCircle size={20} color={fixed.onGrainButton} strokeWidth={2} />
             </View>
             </Reanimated.View>
+            <PressWake light={cardLight} radius={32} />
           </Pressable>
           </Reanimated.View>
           </GestureDetector>
@@ -537,10 +581,18 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onMedia, onPense, 
 
         {/* Quatre gestes, en ronds comme sur une fiche contact. */}
         <Reanimated.View entering={enterUp(8, 260, 80)} style={styles.actions}>
-          <QuickAction label={t('nous.penseAToi')} badge={thoughts} onPress={() => onPense(partner)}>
+          <QuickAction
+            label={t('nous.penseAToi')}
+            badge={thoughts}
+            onPress={() => onPense(partner)}
+            hold={() => {
+              chat.sendThought(key, true);
+              haptics.success();
+            }}
+          >
             <StaticLily size={22} color={fixed.lilac} />
           </QuickAction>
-          <QuickAction label={t('nous.appeler')} onPress={() => chat.startCall(key, false)}>
+          <QuickAction label={t('nous.appeler')} onPress={() => chat.startCall(key, false)} onLongPress={(ref) => callFrom(ref, () => chat.startCall(key, false), () => chat.startCall(key, true))}>
             <Phone size={22} color={fixed.lilac} strokeWidth={1.8} />
           </QuickAction>
           <GestureDetector gesture={railGesture}>
@@ -674,13 +726,41 @@ function MoodSheet({ current, onClose, onPick }: { current: MoodId | null; onClo
 }
 
 // Un geste rapide : un rond sombre, son icône et son nom dessous ; un compteur éventuel en pastille.
-function QuickAction({ label, badge, onPress, children }: { label: string; badge?: number; onPress: () => void; children: ReactNode }) {
+// onLongPress : un menu sort du rond (Appeler : vocal ou vidéo). hold : un fin anneau lilas se remplit
+// autour du rond pendant le maintien, puis l'action se fait (Pense à toi : une pensée forte).
+function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { label: string; badge?: number; onPress: () => void; onLongPress?: (ref: { current: ViewRef | null }) => void; hold?: () => void; children: ReactNode }) {
   const styles = useStyles();
   const press = usePressScale(0.9, 'rebond');
   const self = useRef<ViewRef>(null);
+  const circle = useRef<ViewRef>(null);
+  const ring = useSharedValue(0);
+  const ringIn = () => {
+    if (hold) ring.set(withDelay(HOLD_START_MS, withTiming(1, { duration: QUICK_HOLD_MS - HOLD_START_MS, easing: Easing.linear })));
+  };
+  const ringOut = () => {
+    cancelAnimation(ring);
+    ring.set(withTiming(0, { duration: 150 }));
+  };
   return (
-    <Pressable ref={self} onPress={() => openFrom(self.current, onPress)} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={styles.action}>
-      <Reanimated.View style={[styles.actionCircle, press.style]}>
+    <Pressable
+      ref={self}
+      onPress={() => openFrom(self.current, onPress)}
+      onLongPress={hold ? () => { ringOut(); hold(); } : onLongPress ? () => onLongPress(circle) : undefined}
+      delayLongPress={hold ? QUICK_HOLD_MS : 380}
+      onPressIn={() => {
+        press.onPressIn();
+        ringIn();
+      }}
+      onPressOut={() => {
+        press.onPressOut();
+        ringOut();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={styles.action}
+    >
+      <Reanimated.View ref={circle} collapsable={false} style={[styles.actionCircle, press.style]}>
+        {hold && <HoldRing size={56} progress={ring} />}
         {children}
         {!!badge && (
           <View style={styles.actionBadge}>
@@ -700,11 +780,27 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
   const styles = useStyles();
   const colors = useColors();
   const press = usePressScale(0.97);
+  const light = usePressLight();
   const self = useRef<ViewRef>(null);
-  // Appuyée, la ligne ne s'éclaircit plus : seul son contenu rapetisse un peu. La page qu'elle ouvre
+  // Appuyée, son contenu rapetisse un peu et son fond s'éveille en lilas. La page qu'elle ouvre
   // naît d'elle (planche 02).
   return (
-    <Pressable ref={self} onPress={() => openFrom(self.current, onPress)} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} style={[styles.row, !first && styles.rowBorder]}>
+    <Pressable
+      ref={self}
+      onPress={() => openFrom(self.current, onPress)}
+      onPressIn={() => {
+        press.onPressIn();
+        light.onPressIn();
+      }}
+      onPressOut={() => {
+        press.onPressOut();
+        light.onPressOut();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[styles.row, !first && styles.rowBorder]}
+    >
+      <PressWake light={light} />
       <Reanimated.View style={[styles.rowInner, press.style]}>
       <View style={styles.rowIcon}>{icon}</View>
       <View style={styles.flex}>
@@ -735,6 +831,7 @@ function MusicRow({ name, onOpen }: { name: string; onOpen: () => void }) {
   }, []);
   const live = isListeningNow(theirs, now);
   const musicPress = usePressScale(0.97);
+  const musicLight = usePressLight();
   const detail = connected ? t('musique.rien', { nom: name }) : t('musique.connecter');
   // Un appui ouvre « Ce qu'elle écoute » (planche 11), depuis la ligne ; pas encore connecté : la connexion.
   const onPress = () => {
@@ -745,7 +842,17 @@ function MusicRow({ name, onOpen }: { name: string; onOpen: () => void }) {
   if (theirs) {
     const label = `${live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })} · ${live ? t('musique.maintenant') : relativeTime(theirs.at, now)}`;
     return (
-      <Pressable ref={ref} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={[styles.row, styles.rowBorder, styles.musicRow]} onPressIn={musicPress.onPressIn} onPressOut={musicPress.onPressOut}>
+      <Pressable ref={ref} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={[styles.row, styles.rowBorder, styles.musicRow]}
+        onPressIn={() => {
+          musicPress.onPressIn();
+          musicLight.onPressIn();
+        }}
+        onPressOut={() => {
+          musicPress.onPressOut();
+          musicLight.onPressOut();
+        }}
+      >
+        <PressWake light={musicLight} />
         <Reanimated.View style={[styles.rowInner, musicPress.style]}>
           <VinylCover art={theirs.art} size={64} live={live} />
           <View style={styles.flex}>
@@ -848,6 +955,7 @@ const useStyles = createStyles((colors) => ({
     width: 48,
     height: 48,
     borderRadius: 24,
+    overflow: 'hidden',
     backgroundColor: fixed.grainButton,
     alignItems: 'center',
     justifyContent: 'center',

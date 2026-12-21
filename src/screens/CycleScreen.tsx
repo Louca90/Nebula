@@ -1,9 +1,11 @@
 import { ComponentRef, memo, useRef, useState } from 'react';
+import { fingerRect, showPopMenu } from '../components/popMenu';
+import type { Rect } from './chat/types';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { ArrowLeft, ChevronLeft, ChevronRight, Droplet, Minus, Pill, Plus } from 'lucide-react-native';
+import { ArrowLeft, CalendarDays, Check, ChevronLeft, ChevronRight, Droplet, Minus, Pill, Plus, Trash2 } from 'lucide-react-native';
 
 import { chat } from '../chat/manager';
 import { acceptedPairingFrom } from '../chat/database';
@@ -14,7 +16,6 @@ import { MEDS, recentDoses } from '../couple/meds';
 import { MoodId, useMoods } from '../couple/mood';
 import { MoodIcon } from '../components/MoodIcon';
 import { haptics } from '../haptics';
-import { showDialog } from '../components/dialog';
 import { Sheet } from '../components/Sheet';
 import { EmptyState } from '../components/EmptyState';
 import { IconButton, useInsets } from '../components/ui';
@@ -65,7 +66,7 @@ function PainBars({ level, on }: { level: PainLevel; on: boolean }) {
 
 // Un mois du calendrier, toujours sur six semaines (la hauteur ne saute pas d'un mois à l'autre).
 // Mémorisé : pendant qu'on glisse, rien n'est recalculé, seul le ruban bouge.
-const MonthGrid = memo(function MonthGrid({ month, data, now, width, onDay }: { month: number; data: CycleData; now: number; width: number; onDay: (day: number) => void }) {
+const MonthGrid = memo(function MonthGrid({ month, data, now, width, onDay, onDayHold }: { month: number; data: CycleData; now: number; width: number; onDay: (day: number) => void; onDayHold?: (day: number, at: Rect) => void }) {
   const styles = useStyles();
   const { cycleLength, periodLength } = cycleStats(data);
   const first = new Date(month);
@@ -87,6 +88,7 @@ const MonthGrid = memo(function MonthGrid({ month, data, now, width, onDay }: { 
           <Pressable
             key={at}
             onPress={() => onDay(at)}
+            onLongPress={onDayHold ? (event) => onDayHold(at, fingerRect(event)) : undefined}
             accessibilityRole="button"
             accessibilityLabel={`${format(at, { day: 'numeric', month: 'long' })}${info ? ` · ${phaseLabel(info.phase)}${info.predicted ? ` (${t('cycle.prevu')})` : ''}` : ''}`}
             style={styles.cell}
@@ -128,7 +130,7 @@ const monthAfter = (month: number, step: number) => {
 // Aujourd'hui : le chiffre en gras, souligné.
 // Le mois suit le doigt, comme une page : les mois voisins sont déjà dessinés de part et d'autre, le
 // glissé se fait sur le fil de l'interface, et le mois ne change qu'une fois la page posée.
-function CycleCalendar({ data, now, onDay }: { data: CycleData; now: number; onDay: (day: number) => void }) {
+function CycleCalendar({ data, now, onDay, onDayHold }: { data: CycleData; now: number; onDay: (day: number) => void; onDayHold?: (day: number, at: Rect) => void }) {
   const styles = useStyles();
   const colors = useColors();
   const [month, setMonth] = useState(() => {
@@ -215,7 +217,7 @@ function CycleCalendar({ data, now, onDay }: { data: CycleData; now: number; onD
               {/* Deux mois déjà dessinés de chaque côté : la page suivante est prête avant d'y arriver. */}
               {PRERENDERED.map((step) => (
                 <View key={index + step} style={[styles.page, { left: (index + step) * width, width }]}>
-                  <MonthGrid month={monthAfter(month, step)} data={data} now={now} width={width} onDay={onDay} />
+                  <MonthGrid month={monthAfter(month, step)} data={data} now={now} width={width} onDay={onDay} onDayHold={onDayHold} />
                 </View>
               ))}
             </Reanimated.View>
@@ -286,12 +288,7 @@ function MedsSection({ data, canEdit, now, onChange }: { data: CycleData; canEdi
               <Pressable
                 key={`${dose.med}-${dose.at}`}
                 disabled={!canEdit}
-                onLongPress={() =>
-                  showDialog(t('meds.supprimerTitre'), `${t(`meds.${dose.med}`)} · ${t('meds.pris', { heure: clock(dose.at) })}`, [
-                    { label: t('commun.supprimer'), style: 'danger', onPress: () => onChange(() => deleteMedDose(dose.at, dose.med)) },
-                    { label: t('commun.annuler'), style: 'cancel' },
-                  ])
-                }
+                onLongPress={(event) => showPopMenu(fingerRect(event), [{ icon: Trash2, label: t('meds.supprimerTitre'), danger: true, onPress: () => onChange(() => deleteMedDose(dose.at, dose.med)) }])}
                 style={[styles.row, index > 0 && styles.rowBorder]}
               >
                 <View style={styles.rowIcon}>
@@ -454,6 +451,14 @@ export function CycleScreen({ partner, onBack }: Props) {
   // Nébula : un jour touché ouvre sa fiche (phase, douleur, médicaments, humeur).
   const [openDay, setOpenDay] = useState<number | null>(null);
   const onDay = (day: number) => setOpenDay(day);
+  // Appui long sur un jour : le menu sort du jour (planche « Interactions ») : noter le début ou la fin
+  // des règles ce jour-là, sans passer par la feuille.
+  const onDayHold = (day: number, at: Rect) =>
+    showPopMenu(at, [
+      { icon: Droplet, label: t('cycle.menuDebut'), onPress: () => change(() => startPeriod(day, 'me')) },
+      ...(summary.current ? [{ icon: Check, label: t('cycle.menuFin'), onPress: () => change(() => endPeriod(day)) }] : []),
+      { icon: CalendarDays, label: t('cycle.menuVoir'), onPress: () => setOpenDay(day) },
+    ]);
 
   const headline = summary.current
     ? t('cycle.phase_regles')
@@ -581,7 +586,7 @@ export function CycleScreen({ partner, onBack }: Props) {
               {t('cycle.calendrier')}
             </Text>
             <Reanimated.View entering={enterUp(8, 260, 80)} style={[styles.list, styles.calendarBox]}>
-              <CycleCalendar data={data} now={now} onDay={onDay} />
+              <CycleCalendar data={data} now={now} onDay={onDay} onDayHold={canEdit ? onDayHold : undefined} />
             </Reanimated.View>
           </>
         )}
@@ -597,12 +602,7 @@ export function CycleScreen({ partner, onBack }: Props) {
                   <Pressable
                     key={period.start}
                     disabled={!canEdit}
-                    onLongPress={() =>
-                      showDialog(t('cycle.supprimerTitre'), t('cycle.supprimerAide'), [
-                        { label: t('commun.supprimer'), style: 'danger', onPress: () => change(() => deletePeriod(period.start)) },
-                        { label: t('commun.annuler'), style: 'cancel' },
-                      ])
-                    }
+                    onLongPress={(event) => showPopMenu(fingerRect(event), [{ icon: Trash2, label: t('cycle.supprimerTitre'), danger: true, onPress: () => change(() => deletePeriod(period.start)) }])}
                     style={[styles.row, index > 0 && styles.rowBorder]}
                   >
                     <View style={styles.rowIcon}>

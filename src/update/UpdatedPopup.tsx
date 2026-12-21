@@ -71,7 +71,7 @@ export function UpdatedPopup({ info, onClose }: { info: UpdatedInfo; onClose: ()
             </Reanimated.View>
           )}
           <View style={styles.buttons}>
-            <GrainButton label="OK" onPress={onClose} />
+            <GrainButton sheen label="OK" onPress={onClose} />
             <GrainButton label={t('maj.detailGithub')} variant="smoke" onPress={() => Linking.openURL(info.pageUrl)} />
           </View>
         </Reanimated.View>

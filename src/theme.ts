@@ -158,6 +158,11 @@ export const fixed = {
   smokeEdge: 'rgba(255, 255, 255, 0.14)',
   grainHighlight: 'rgba(255, 255, 255, 0.7)',
   grainShadow: 'rgba(40, 10, 90, 0.45)',
+  // Planche « Interactions » : la lueur sous le doigt sur les boutons sombres, le fond qui s'éveille
+  // sous une carte, le reflet qui traverse un bouton au lâcher, et l'ombre des ronds d'appel.
+  pressGlow: '#D9CCF7',
+  wake: 'rgba(185, 163, 227, 0.1)',
+  dropShadow: 'rgba(0, 0, 0, 0.5)',
   // Texte secondaire clair des planches, pistes et pastilles (pouce contre pouce).
   mutedLight: '#A1A1A6',
   thumbTrack: '#2A2A2E',

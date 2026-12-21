@@ -1,12 +1,12 @@
 import { ComponentRef, RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { findNodeHandle, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Reanimated, { SharedValue, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { EASE } from '../../../motion';
+import Reanimated, { cancelAnimation, Easing, SharedValue, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { EASE, spring } from '../../../motion';
 import { setIncognitoKeyboard } from '../../../../modules/pear-native';
 import { Check, Smile } from 'lucide-react-native';
 
 import { Message } from '../../../chat/database';
-import { MAX_TEXT_LENGTH } from '../../../chat/manager';
+import { MAX_TEXT_LENGTH , PickedFile } from '../../../chat/manager';
 import { IconButton, useNavigationBarHeight } from '../../../components/ui';
 import { MicIcon, SendIcon } from '../../../components/AnimatedIcons';
 import { createStyles, fixed, radius, spacing, useColors } from '../../../theme';
@@ -16,8 +16,8 @@ import { useChatStyles } from '../styles';
 import { ComposerModeCard } from './ComposerModeCard';
 import { setSendOrigin } from '../sendOrigin';
 import { RecordingRow } from './RecordingRow';
+import { HoldRing } from './HoldRing';
 import { AttachButton, AttachScrim, AttachSheet } from './AttachMenu';
-import { PickedFile } from '../../../chat/manager';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
 import { t } from '../../../i18n';
 
@@ -109,6 +109,36 @@ export function Composer({
 
   // Sous la saisie : la barre de navigation, que le clavier recouvre peu à peu en montant (sans saut à la
   // fin de son ouverture, quand l'événement JS arrivait).
+  // Barre de saisie qui grandit (planche « Saisie ») : la pilule suit en douceur la hauteur du texte,
+  // ses coins se resserrent un peu sur plusieurs lignes, et le « + » se replie en flèche pour laisser
+  // la place au message. Un appui sur la flèche le déplie jusqu'à ce que le brouillon soit vidé.
+  const [lines, setLines] = useState(1);
+  const [unfolded, setUnfolded] = useState(false);
+  useEffect(() => {
+    if (!draft) setUnfolded(false);
+  }, [draft]);
+  const long = lines > 1 || draft.length > LONG_DRAFT || draft.includes('\n');
+  const folded = long && !unfolded && !attachOpen;
+  const boxHeight = useSharedValue(MIN_BOX);
+  const boxStyle = useAnimatedStyle(() => ({ height: boxHeight.get() }));
+
+  // Maintenir Envoyer pour programmer : un anneau lilas se remplit pendant le maintien.
+  const hold = useSharedValue(0);
+  const holdIn = () => {
+    if (editing || !draft.trim()) return;
+    hold.set(withDelay(HOLD_START_MS, withTiming(1, { duration: HOLD_MS - HOLD_START_MS, easing: Easing.linear })));
+  };
+  const holdOut = () => {
+    cancelAnimation(hold);
+    hold.set(withTiming(0, { duration: 150, easing: EASE }));
+  };
+  // Le bouton Envoyer disparaît sous le doigt à l'envoi (le micro reprend sa place) : l'anneau repart de zéro.
+  const showSend = voice.phase === 'idle' && !!(draft.trim() || editing);
+  useEffect(() => {
+    cancelAnimation(hold);
+    hold.set(0);
+  }, [showSend, hold]);
+
   const bottomPad = useAnimatedStyle(() => ({ paddingBottom: spacing.sm + Math.max(0, bottom - keyboardHeight.get()) }));
 
   const mode = useMemo(
@@ -128,11 +158,15 @@ export function Composer({
         {/* Le champ reste en place sous la barre du vocal : il s'efface (planche « Vocal ») au lieu de disparaître d'un coup. */}
         {(
           <Reanimated.View style={[styles.field, fieldStyle]} pointerEvents={voice.phase === 'idle' ? 'auto' : 'none'}>
-            <AttachButton open={attachOpen} onToggle={onToggleAttach} />
-            <View ref={inputBox} collapsable={false} style={styles.inputBox}>
+            <AttachButton open={attachOpen} onToggle={onToggleAttach} folded={folded} onUnfold={() => setUnfolded(true)} />
+            <Reanimated.View ref={inputBox} collapsable={false} style={[styles.inputBox, boxStyle]}>
             <TextInput
               ref={input}
-              onLayout={() => {
+              onLayout={(event) => {
+                // Le champ prend sa hauteur naturelle (la pilule ne le contraint pas) : la pilule la suit.
+                const height = event.nativeEvent.layout.height;
+                setLines(height > MIN_BOX + 8 ? 2 : 1);
+                boxHeight.set(spring(Math.min(MAX_BOX, Math.max(MIN_BOX, height)), 'doux'));
                 const tag = findNodeHandle(input.current);
                 if (tag) setIncognitoKeyboard(tag).catch(() => {});
               }}
@@ -149,7 +183,7 @@ export function Composer({
                 <Smile size={20} color={colors.textMuted} strokeWidth={1.75} />
               </IconButton>
             )}
-            </View>
+            </Reanimated.View>
           </Reanimated.View>
         )}
         {voice.phase !== 'idle' ? (
@@ -160,14 +194,28 @@ export function Composer({
             </View>
           </>
         ) : (draft.trim() || editing) ? (
+          <View>
+          <HoldRing size={SEND_SIZE} progress={hold} />
           <IconButton
             onPress={() => {
               // La bulle du message partira du champ de saisie (pas pour une modification).
+              cancelAnimation(hold);
+              hold.set(0);
               if (!editing) inputBox.current?.measureInWindow((x, y, width, height) => setSendOrigin({ x, y, width, height }));
               setSent((count) => count + 1);
               onSend();
             }}
-            onLongPress={editing ? undefined : onSchedule}
+            onLongPress={
+              editing
+                ? undefined
+                : () => {
+                    holdOut();
+                    onSchedule();
+                  }
+            }
+            delayLongPress={HOLD_MS}
+            onPressIn={holdIn}
+            onPressOut={holdOut}
             disabled={!draft.trim()}
             label={editing ? t('commun.enregistrer') : t('chat.envoyer')}
             hitSlop={0}
@@ -175,6 +223,7 @@ export function Composer({
           >
             {editing ? <Check size={20} color={colors.onSignature} strokeWidth={2} /> : <SendIcon size={20} color={colors.onSignature} strokeWidth={2} play={sent} />}
           </IconButton>
+          </View>
         ) : (
           <Pressable onPress={voice.start} onPressIn={voice.pressIn} onPressOut={voice.pressOut}>
           <Reanimated.View
@@ -200,6 +249,15 @@ export function Composer({
     </View>
   );
 }
+
+// Brouillon « long » : le « + » se replie en flèche au-delà.
+const LONG_DRAFT = 30;
+const MIN_BOX = 44;
+const SEND_SIZE = 44;
+const MAX_BOX = 120;
+// Maintien d'Envoyer : l'anneau attend un instant (simple appui) puis se remplit jusqu'à la programmation.
+const HOLD_START_MS = 120;
+const HOLD_MS = 650;
 
 const useLocalStyles = createStyles((colors) => ({
   // Nébula : la saisie est posée sur le fond à grain, sans bande opaque.
@@ -265,7 +323,7 @@ const useLocalStyles = createStyles((colors) => ({
     position: 'absolute',
     right: spacing.md,
     top: spacing.sm,
-    width: 44,
+    width: SEND_SIZE,
     bottom: 0,
   },
   // Le champ et son bouton émojis, dans une même pilule.
@@ -273,8 +331,9 @@ const useLocalStyles = createStyles((colors) => ({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-end',
-    minHeight: 44,
+    minHeight: MIN_BOX,
     borderRadius: 22,
+    overflow: 'hidden',
     backgroundColor: fixed.card,
     paddingLeft: spacing.md,
     paddingRight: 4,
@@ -307,8 +366,8 @@ const useLocalStyles = createStyles((colors) => ({
     gap: 2,
   },
   send: {
-    width: 44,
-    height: 44,
+    width: SEND_SIZE,
+    height: SEND_SIZE,
     borderRadius: radius.full,
     backgroundColor: colors.signature,
     alignItems: 'center',

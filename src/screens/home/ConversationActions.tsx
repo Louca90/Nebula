@@ -8,6 +8,7 @@ import type { ComponentType } from 'react';
 import type { AnimatedIconProps } from '../../components/AnimatedIcons';
 
 import { useBottomBarSpace } from '../../components/BottomBar';
+import { Stretchy } from '../../components/Stretchy';
 import { t } from '../../i18n';
 import { useBackInterceptor } from '../../navigation/backInterceptors';
 import { createStyles, spacing, useColors } from '../../theme';
@@ -135,13 +136,9 @@ export function ConversationActions({ rect, row, actions, blurTarget, onClose }:
             {/* La ligne, avec 12 de marge intérieure à l'arrivée (planche) : rien n'est rogné sur les bords. */}
             <Reanimated.View style={[styles.cardRow, rowStyle]}>{row}</Reanimated.View>
           </Reanimated.View>
-          <Reanimated.View
-            style={[
-              styles.menu,
-              { top: menuTop - origin.y, left: card.x - origin.x, transformOrigin: below ? 'left top' : 'left bottom' },
-              menuStyle,
-            ]}
-          >
+          {/* On peut tirer le menu : il s'étire vers le doigt et revient (Stretchy). */}
+          <Stretchy style={[styles.menuPlace, { top: menuTop - origin.y, left: card.x - origin.x }]}>
+          <Reanimated.View style={[styles.menu, { transformOrigin: below ? 'left top' : 'left bottom' }, menuStyle]}>
             {actions.map(({ label, icon: Icon, animated: Animated_, onPress, danger }, index) => (
               <ActionItem key={label} index={index}>
                 {danger && index > 0 && <View style={styles.separator} />}
@@ -156,6 +153,7 @@ export function ConversationActions({ rect, row, actions, blurTarget, onClose }:
               </ActionItem>
             ))}
           </Reanimated.View>
+          </Stretchy>
         </>
       )}
     </View>
@@ -195,8 +193,10 @@ const useStyles = createStyles((colors) => ({
     marginHorizontal: 12,
     backgroundColor: colors.border,
   },
-  menu: {
+  menuPlace: {
     position: 'absolute',
+  },
+  menu: {
     width: MENU_WIDTH,
     padding: MENU_PADDING,
     borderRadius: CARD_RADIUS,

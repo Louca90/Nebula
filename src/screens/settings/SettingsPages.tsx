@@ -12,7 +12,7 @@ import { PageBackdropSettings } from '../../components/BackdropPicker';
 import { PageBackdrop } from '../../components/PageBackdrop';
 import { screenshotsAllowed, setScreenshotsAllowed } from '../../secureScreen';
 import { showDialog } from '../../components/dialog';
-import { LanguageSheet } from '../../components/LanguageSheet';
+import { LanguageSheet, languageMenu } from '../../components/LanguageSheet';
 import { LilyMark } from '../../components/Lily';
 import { LockIcon } from '../../components/AnimatedIcons';
 import { SettingRow, SettingsGroup } from '../../components/SettingsGroup';
@@ -131,6 +131,7 @@ export function AppearancePage({ onBack }: { onBack: () => void }) {
             label={t('langue.titre')}
             value={languageChoice() === 'auto' ? t('langue.auto') : LANGUAGES.find(({ code }) => code === currentLanguage())?.name}
             onPress={() => setLanguageOpen(true)}
+            menu={languageMenu}
           />
         </SettingsGroup>
       </Block>

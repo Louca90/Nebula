@@ -5,6 +5,7 @@ import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reani
 import { haptics } from '../haptics';
 import { DURATION, timing } from '../motion';
 import { createStyles, fixed } from '../theme';
+import { PressGlow, PressSheen, PressWake, usePressLight, useSize } from './pressLight';
 
 // Les fonds violets à grain des planches, déjà calculés en images (scripts/make-backgrounds.mjs) :
 // rien n'est dessiné en direct, aucun coût de batterie.
@@ -42,7 +43,7 @@ export function Backdrop({ kind }: { kind: BackdropKind }) {
 }
 
 // Le grain des fonds, en incrustation sur un bouton (Grain : 0,45 ; Fumé : 0,25).
-function GrainOverlay({ opacity }: { opacity: number }) {
+export function GrainOverlay({ opacity }: { opacity: number }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Image source={GRAIN} resizeMode="cover" style={[fill, { opacity, mixBlendMode: 'overlay' }]} />
@@ -58,29 +59,42 @@ type GrainButtonProps = {
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
+  // Un reflet traverse aussi le bouton Grain au lâcher (Accepter, Mettre à jour, Enregistrer…).
+  sheen?: boolean;
 };
 
-// Appui : le bouton rétrécit à 0,97, sans rebond (planche « Mouvement »).
-export function GrainButton({ label, onPress, variant = 'grain', icon, style, disabled }: GrainButtonProps) {
+// Appui : le bouton rétrécit à 0,97, sans rebond (planche « Mouvement »). Sous le doigt, une lueur douce naît
+// où l'on appuie sur le Grain ; le Fumé est traversé d'un reflet au lâcher.
+export function GrainButton({ label, onPress, variant = 'grain', icon, style, disabled, sheen }: GrainButtonProps) {
   const styles = useStyles();
   const scale = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   const grain = variant === 'grain';
+  const light = usePressLight();
+  const { size, onLayout } = useSize();
   return (
     <Pressable
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPressIn={() => scale.set(timing(0.97, DURATION.press))}
-      onPressOut={() => scale.set(timing(1, DURATION.press))}
+      onPressIn={(event) => {
+        scale.set(timing(0.97, DURATION.press));
+        light.onPressIn(event);
+      }}
+      onPressOut={() => {
+        scale.set(timing(1, DURATION.press));
+        light.onPressOut();
+      }}
       onPress={() => {
         haptics.action();
         onPress();
       }}
       style={style}
     >
-      <Reanimated.View style={[styles.button, grain ? styles.grain : styles.smoke, disabled && styles.disabled, pressStyle]}>
+      <Reanimated.View ref={light.ref} onLayout={onLayout} style={[styles.button, grain ? styles.grain : styles.smoke, disabled && styles.disabled, pressStyle]}>
         <GrainOverlay opacity={grain ? 0.45 : 0.25} />
+        {grain && !disabled && <PressGlow light={light} size={150} color={fixed.white} strength={0.6} />}
+        {(!grain || sheen) && !disabled && <PressSheen light={light} width={size.width} height={size.height} />}
         {icon}
         <Text style={[styles.label, grain ? styles.grainLabel : styles.smokeLabel]}>{label}</Text>
       </Reanimated.View>
@@ -92,6 +106,55 @@ export function GrainButton({ label, onPress, variant = 'grain', icon, style, di
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const styles = useStyles();
   return <View style={[styles.card, style]}>{children}</View>;
+}
+
+// Une carte qu'on touche : son fond s'éveille sous le doigt (planche « Fond qui s'éveille »), avec
+// l'effet d'appui des lignes (0,99). radius : les coins de la carte, pour le voile.
+export function PressCard({
+  children,
+  style,
+  radius = 18,
+  onPress,
+  onLongPress,
+  delayLongPress,
+  label,
+  disabled,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  radius?: number;
+  onPress?: () => void;
+  onLongPress?: () => void;
+  delayLongPress?: number;
+  label?: string;
+  disabled?: boolean;
+}) {
+  const light = usePressLight();
+  const scale = useSharedValue(1);
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={delayLongPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPressIn={() => {
+        scale.set(timing(0.99, DURATION.press));
+        light.onPressIn();
+      }}
+      onPressOut={() => {
+        scale.set(timing(1, DURATION.press));
+        light.onPressOut();
+      }}
+    >
+      <Reanimated.View style={[style, { overflow: 'hidden' }, pressStyle]}>
+        {children}
+        <PressWake light={light} radius={radius} />
+      </Reanimated.View>
+    </Pressable>
+  );
 }
 
 const useStyles = createStyles((colors) => ({

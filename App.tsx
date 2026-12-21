@@ -26,6 +26,7 @@ import { clearNotificationTarget, CYCLE_TARGET, MOOD_TARGET, PENSE_PREFIX, REQUE
 import { chat } from './src/chat/manager';
 import { BottomBar, Tab } from './src/components/BottomBar';
 import { DialogHost, showDialog } from './src/components/dialog';
+import { PopMenuHost } from './src/components/popMenu';
 import { ErrorBoundary, ErrorScreen } from './src/components/ErrorBoundary';
 import { deriveSharedSecret, getVerificationCode, Identity, PairingLink, parsePairingLink } from './src/crypto/pairing';
 import { PairSheet, type PairMode } from './src/components/PairSheet';
@@ -797,7 +798,7 @@ function App() {
       );
     }
     if (current.name === 'map') {
-      return <MapScreen contacts={contacts} focus={current.focus} onBack={() => setRoute(parentOf(current) ?? { name: 'home' })} onOpenChat={(publicKey) => setRoute({ name: 'chat', publicKey })} />;
+      return <MapScreen contacts={contacts} focus={current.focus} onBack={() => setRoute(parentOf(current) ?? { name: 'home' })} onOpenChat={(publicKey, intent) => setRoute({ name: 'chat', publicKey, intent })} onProfile={(publicKey) => setRoute({ name: 'contact', publicKey })} onMedia={(publicKey) => setRoute({ name: 'media', publicKey })} />;
     }
     if (current.name === 'settingsPage') {
       const back = () => setRoute({ name: 'profile' });
@@ -928,6 +929,7 @@ function App() {
         onRequests={() => setRoute({ name: 'requests' })}
         onOpenChat={(contact, reply) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: reply ? 'reply' : undefined })}
         onProfile={(contact) => setRoute({ name: 'contact', publicKey: contact.publicKey })}
+        onSearch={(contact) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: 'search' })}
         onMedia={(contact) => setRoute({ name: 'media', publicKey: contact.publicKey })}
         onPense={(contact) => setRoute({ name: 'pense', publicKey: contact.publicKey })}
         onDates={() => setRoute({ name: 'dates' })}
@@ -1129,6 +1131,7 @@ function App() {
         updatedInfo.pages.length > 0 ? <WhatsNew pages={updatedInfo.pages} onClose={closeUpdated} /> : <UpdatedPopup info={updatedInfo} onClose={closeUpdated} />
       )}
       {identity && !error && <ShareReceiver contacts={contacts} ready={!blocked} onSent={(publicKey) => setRoute({ name: 'chat', publicKey })} />}
+      <PopMenuHost />
       <DialogHost />
       {themeFade}
       {locked !== false && <LockScreen waiting={locked === null} onUnlock={() => setLocked(false)} />}

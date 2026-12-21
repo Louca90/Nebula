@@ -1,11 +1,10 @@
-import { QrCode } from 'lucide-react-native';
+import { QrCode , CheckCheck, Pin, PinOff, Plus, ShieldCheck, Trash2 } from 'lucide-react-native';
 import { BlurTargetView } from 'expo-blur';
 import { PinIcon, TrashIcon, PinOffIcon, CheckCheckIcon } from '../components/AnimatedIcons';
 import { ComponentRef, memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import Reanimated, { LayoutAnimationConfig, useAnimatedStyle, useSharedValue, Easing, ReduceMotion, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import { haptics } from '../haptics';
-import { CheckCheck, Pin, PinOff, Plus, ShieldCheck, Trash2 } from 'lucide-react-native';
 
 import {
   deleteMessages,
@@ -39,10 +38,11 @@ import { createStyles, radius, spacing, useColors } from '../theme';
 import { parisNow } from '../time';
 import { ConversationActions, Rect } from './home/ConversationActions';
 import { SwipeRow } from './home/SwipeRow';
+import { StickyPill } from '../components/StickyPill';
 import { usePullRefresh } from './home/usePullRefresh';
 import { PullPear, PullView } from '../components/pull';
 import { matchesSearch, previewFor, relativeTime, ringDelay } from './home/listFormat';
-import { popIn, popOut, reflow, timing } from '../motion';
+import { popIn, popOut, reflow, spring, timing } from '../motion';
 import { PageBackdrop } from '../components/PageBackdrop';
 
 type Props = {
@@ -184,7 +184,9 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
   const pillWidth = useSharedValue(0);
   const listIn = useSharedValue(1);
   const listFrom = useSharedValue(0);
-  const pillStyle = useAnimatedStyle(() => ({ width: pillWidth.get(), transform: [{ translateX: pillX.get() }] }));
+  // Doigt posé sur une catégorie : la pastille gonfle un peu (planche « Onglet maintenu »), puis glisse.
+  const pillHeld = useSharedValue(0);
+  const pillStyle = useAnimatedStyle(() => ({ width: pillWidth.get(), transform: [{ translateX: pillX.get() }, { scaleX: 1 + 0.06 * pillHeld.get() }, { scaleY: 1 + 0.14 * pillHeld.get() }] }));
   const listStyle = useAnimatedStyle(() => ({ opacity: listIn.get(), transform: [{ translateX: listFrom.get() }] }));
 
   const choose = (next: Filter) => {
@@ -316,6 +318,9 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
   // Sections, seulement sur « Toutes » sans recherche : les épinglées, puis les récentes.
   const sectioned = filter === 'all' && !query.trim() && visible.some((item) => item.pinned);
   const firstRecent = visible.find((item) => !item.pinned)?.contact.publicKey;
+  const [stickySection, setStickySection] = useState<'pinned' | 'recent' | null>(null);
+  const rowTops = useRef(new Map<string, number>());
+  const recentTop = useRef<number | null>(null);
 
   if (contacts.length === 0) {
     return (
@@ -357,6 +362,10 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
               <Pressable
                 key={option.value}
                 onPress={() => choose(option.value)}
+                onPressIn={() => {
+                  if (active) pillHeld.set(spring(1, 'vif'));
+                }}
+                onPressOut={() => pillHeld.set(spring(0, 'rebond'))}
                 onLayout={({ nativeEvent: { layout } }) => {
                   chipLayouts.set(option.value, { x: layout.x, width: layout.width });
                   if (active) {
@@ -379,6 +388,13 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
         // Une conversation qui remonte ou qu'on épingle glisse jusqu'à sa nouvelle place.
         itemLayoutAnimation={reflow}
         {...pull.listProps}
+        onScroll={(event) => {
+          pull.listProps.onScroll(event);
+          const y = event.nativeEvent.contentOffset.y;
+          // Pastille collante : « Épinglées » ou « Récentes » selon la partie affichée en haut.
+          const next = !sectioned || y < STICKY_FROM ? null : recentTop.current !== null && y >= recentTop.current ? 'recent' : 'pinned';
+          if (next !== stickySection) setStickySection(next);
+        }}
         contentContainerStyle={{ paddingBottom: barSpace }}
         keyExtractor={(item) => item.contact.publicKey}
         keyboardShouldPersistTaps="handled"
@@ -398,9 +414,25 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
           ) : undefined
         }
         renderItem={({ item, index }) => (
-          <View>
+          <View
+            onLayout={(event) => {
+              rowTops.current.set(item.contact.publicKey, event.nativeEvent.layout.y);
+              if (item.contact.publicKey === firstRecent) recentTop.current = event.nativeEvent.layout.y;
+            }}
+          >
             {sectioned && index === 0 && <Text style={styles.section}>{t('liste.sectionEpinglees')}</Text>}
-            {sectioned && item.contact.publicKey === firstRecent && <Text style={styles.section}>{t('liste.sectionRecentes')}</Text>}
+            {sectioned && item.contact.publicKey === firstRecent && (
+              <Text
+                style={styles.section}
+                onLayout={(event) => {
+                  // Le titre « Récentes » est dans la ligne : sa place dans la liste, c'est celle de la ligne.
+                  const parentY = rowTops.current.get(item.contact.publicKey);
+                  if (parentY !== undefined) recentTop.current = parentY + event.nativeEvent.layout.y;
+                }}
+              >
+                {t('liste.sectionRecentes')}
+              </Text>
+            )}
             {/* Seule la ligne est mesurée (pas le titre de section au-dessus) : la carte de sélection s'y pose exactement. */}
             <View
               ref={(view) => {
@@ -425,6 +457,7 @@ export function HomeScreen({ contacts, onAdd, onOpen, onRequests, onQr }: Props)
           </View>
         )}
       />
+      <StickyPill label={stickySection === 'recent' ? t('liste.sectionRecentes') : t('liste.sectionEpinglees')} visible={stickySection !== null} />
       </PullView>
       </BlurTargetView>
       {selected && (
@@ -616,3 +649,6 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: colors.signatureStrong,
   },
 }));
+
+// Défilé plus loin que ça : la pastille de la partie affichée colle en haut.
+const STICKY_FROM = 40;
