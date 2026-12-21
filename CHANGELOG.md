@@ -1,5 +1,27 @@
 # Journal des versions
 
+## 1.1.35 (versionCode 37)
+
+### Résumé
+
+- Envoi d'une photo ou d'une vidéo : un dégradé liquide à grain naît sur les bords et gagne le centre au vrai pourcentage.
+- Nouveaux boutons partout : des pilules lumineuses pour les actions principales, et des boutons qui s'étirent vers le doigt.
+- Les menus sortent du bouton touché, et les boîtes de dialogue jaillissent du doigt.
+- Stockage : appui long sur une conversation pour libérer sa place.
+
+### Détails
+
+#### Nouveautés
+
+- Envoi : le dégradé coule, le grain fourmille et des poussières scintillent sur la couverture ; à 100 % il remplit tout, puis la photo apparaît. La poire « Envoi » reste dans le coin.
+- Préparation d'une vidéo : une pastille de dégradé liquide tourne pendant la compression.
+- Boutons : la pilule lumineuse pour l'action principale d'un écran (envoyer, partager, enregistrer un contact, télécharger la carte, mettre à jour…), un bouton rouge à grain pour supprimer ou délier, et la même famille de boutons dans l'éditeur, les réglages et les feuilles.
+- Boutons, ronds de l'appel et actions de Nous : ils suivent un peu le doigt en s'étirant, puis reviennent en rebondissant.
+- Menus et boîtes de dialogue : ils sortent de l'endroit touché et s'étirent quand on les tire.
+- Conversation : appel et vidéo en deux ronds séparés, profil qui sort de l'avatar, barre de saisie qui grandit, barre qui devient bulle à l'envoi.
+- Lueur douce sous le doigt sur les boutons, les cartes et l'écran de verrouillage.
+- Réglages, Stockage : appui long sur une conversation, « Libérer ».
+
 ## 1.1.34 (versionCode 36)
 
 ### Résumé
