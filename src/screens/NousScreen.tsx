@@ -40,6 +40,7 @@ import { OnlineRing, useRingArrival } from '../components/OnlineRing';
 import { Avatar, useInsets } from '../components/ui';
 import { PressGlow, PressWake, usePressLight } from '../components/pressLight';
 import { callFrom, peekFrom } from '../components/popMenu';
+import { useFollow } from '../components/follow';
 import { HoldRing } from './chat/components/HoldRing';
 import { ephemeralLabel } from './chat/format';
 import { dateLocale, t } from '../i18n';
@@ -146,7 +147,7 @@ function PairInvite({ pending, request, onPair, onRequests }: { pending: boolean
           <Card style={styles.request}>
             <Text style={styles.requestTitle}>{t('nous.demandeRecue', { nom: request.name || t('app.contact') })}</Text>
             <Text style={styles.requestText}>{t('nous.demandeAide')}</Text>
-            <GrainButton label={t('nous.voirDemande')} onPress={onRequests} />
+            <GrainButton variant="liquid" label={t('nous.voirDemande')} onPress={onRequests} />
           </Card>
         </Reanimated.View>
       )}
@@ -167,7 +168,7 @@ function PairInvite({ pending, request, onPair, onRequests }: { pending: boolean
             ))}
           </View>
           <View style={styles.inviteButtons}>
-            <GrainButton label={t('nous.scanner')} onPress={() => onPair('scan')} />
+            <GrainButton variant="liquid" label={t('nous.scanner')} onPress={() => onPair('scan')} />
             <GrainButton label={t('nous.montrer')} variant="smoke" onPress={() => onPair('code')} />
           </View>
         </>
@@ -741,6 +742,7 @@ function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { l
     cancelAnimation(ring);
     ring.set(withTiming(0, { duration: 150 }));
   };
+  const follow = useFollow();
   return (
     <Pressable
       ref={self}
@@ -759,14 +761,16 @@ function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { l
       accessibilityLabel={label}
       style={styles.action}
     >
-      <Reanimated.View ref={circle} collapsable={false} style={[styles.actionCircle, press.style]}>
-        {hold && <HoldRing size={56} progress={ring} />}
-        {children}
-        {!!badge && (
-          <View style={styles.actionBadge}>
-            <Text style={styles.actionBadgeText}>{badge}</Text>
-          </View>
-        )}
+      <Reanimated.View {...follow.handlers} style={follow.style}>
+        <Reanimated.View ref={circle} collapsable={false} style={[styles.actionCircle, press.style]}>
+          {hold && <HoldRing size={56} progress={ring} />}
+          {children}
+          {!!badge && (
+            <View style={styles.actionBadge}>
+              <Text style={styles.actionBadgeText}>{badge}</Text>
+            </View>
+          )}
+        </Reanimated.View>
       </Reanimated.View>
       <Text style={styles.actionLabel} numberOfLines={1}>
         {label}

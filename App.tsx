@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { noteTouch } from './src/components/touchPoint';
 import { AppState, BackHandler, Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Reanimated, { Easing, LayoutAnimationConfig, makeMutable, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -210,7 +211,8 @@ function acceptFromLaunch(initial: InitialNotification | null) {
 export default function Root() {
   return (
     // Racine des gestes (gesture-handler) pour toute l'app : bulles, micro, éditeur…
-    <GestureHandlerRootView style={rootStyle.flex}>
+    // La racine note aussi le dernier point touché : les boîtes de dialogue en sortent (touchPoint).
+    <GestureHandlerRootView style={rootStyle.flex} onTouchStart={(event) => noteTouch(event.nativeEvent.pageX, event.nativeEvent.pageY)}>
       <ErrorBoundary name="app">
         <App />
       </ErrorBoundary>

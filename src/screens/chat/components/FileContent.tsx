@@ -12,6 +12,7 @@ import { jpegDataUri } from '../../../chat/thumb';
 import { chat } from '../../../chat/manager';
 import { Pear } from '../../../components/Pear';
 import { LikeBurst } from '../../../components/LikeAnimation';
+import { LiquidVeil } from '../../../components/liquid';
 import { TransferPear } from '../../../components/TransferPear';
 import { useDoubleTap } from '../hooks/useDoubleTap';
 import { useTransferAnimation } from '../hooks/useTransferAnimation';
@@ -128,6 +129,7 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
   // des deux boutons, au lieu du grand carré, qui prenait tout l'écran sur un petit téléphone.
   const offered = message.status === 'offered';
   const onMedia = once === 0 && (bare || (!!thumb && !offered));
+  const liquid = onMedia && bare && message.mine === 1 && !isSticker(message) && transfer.visible;
   const [heart, setHeart] = useState(0);
   const likeable = !!onLike && once === 0 && (message.kind === 'image' || message.kind === 'video');
   const press = useDoubleTap(
@@ -211,13 +213,30 @@ export function FileContent({ message, palette, mediaHidden, onOpen, onLongPress
           </Pressable>
         </View>
       )}
-      {onMedia && <TransferPear transfer={transfer} />}
+      {liquid ? (
+        // Planche « Dégradés vivants » : ma photo ou ma vidéo part sous un liquide qui naît sur les bords
+        // et gagne vers le centre au vrai pourcentage ; à la fin il remplit tout, puis la photo apparaît.
+        <View pointerEvents="none" style={styles.liquid}>
+          <LiquidVeil progress={transfer.progress} done={transfer.confirmed} label={t('chat.transfert', { pourcent: Math.round(transfer.progress * 100) })} />
+        </View>
+      ) : (
+        onMedia && <TransferPear transfer={transfer} />
+      )}
       {likeable && <LikeBurst token={heart} size={72} style={StyleSheet.absoluteFill} />}
     </Pressable>
   );
 }
 
 const useLocalStyles = createStyles((colors) => ({
+  liquid: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+  },
   video: {
     width: MEDIA_WIDTH,
     height: MEDIA_WIDTH,

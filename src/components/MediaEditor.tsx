@@ -795,7 +795,7 @@ export function MediaEditor({ uri, kind, takenAt, initialFilter = 'none', onTool
               onPress={actions.onSave}
             />
           )}
-          <GrainButton style={styles.action} label={actions.sendLabel ?? t('editeur.envoyer')} icon={<ArrowRight size={18} color={fixed.onGrainButton} strokeWidth={2} />} onPress={actions.onSend} />
+          <GrainButton variant="liquid" style={styles.action} label={actions.sendLabel ?? t('editeur.envoyer')} icon={<ArrowRight size={18} color={fixed.white} strokeWidth={2} />} onPress={actions.onSend} />
         </Reanimated.View>
       )}
 

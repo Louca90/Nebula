@@ -283,8 +283,9 @@ export function MusicScreen({ partner, onBack }: Props) {
 
             <View style={styles.actions}>
               <GrainButton
+                variant="liquid"
                 label={connected ? t('musique.ecouterSpotify') : t('musique.connecterCourt')}
-                icon={<Play size={18} color={fixed.onGrainButton} fill={fixed.onGrainButton} strokeWidth={1.5} />}
+                icon={<Play size={18} color={fixed.white} fill={fixed.white} strokeWidth={1.5} />}
                 onPress={() => listen(shown)}
               />
               <LikeButton liked={likedShown} disabled={!partner} name={name} onPress={() => like(shown)} />

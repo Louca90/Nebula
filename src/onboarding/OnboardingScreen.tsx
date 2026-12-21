@@ -235,7 +235,7 @@ export function OnboardingScreen({ mode, initialStep, onDone }: Props) {
                     <Text style={styles.lead}>{t('priseEnMain.presentation')}</Text>
                   </Reanimated.View>
                 </View>
-                <GrainButton sheen label={t('priseEnMain.commencer')} onPress={() => goTo(1)} />
+                <GrainButton variant="liquid" label={t('priseEnMain.commencer')} onPress={() => goTo(1)} />
                 <GrainButton label={t('sauvegarde.restaurer')} variant="smoke" onPress={() => setRestoring(true)} />
               </View>
             )}
@@ -305,7 +305,7 @@ export function OnboardingScreen({ mode, initialStep, onDone }: Props) {
                     <Text style={styles.lead}>{t('priseEnMain.uneSeuleAide')}</Text>
                   </View>
                 </View>
-                <GrainButton sheen label={t('priseEnMain.lier')} onPress={finish} />
+                <GrainButton variant="liquid" label={t('priseEnMain.lier')} onPress={finish} />
               </View>
             )}
           </Reanimated.View>

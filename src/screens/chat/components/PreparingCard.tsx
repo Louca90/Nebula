@@ -5,6 +5,7 @@ import { Film } from 'lucide-react-native';
 import { enterUp } from '../../../motion';
 import { t } from '../../../i18n';
 import { createStyles, fixed, motion, radius, spacing, useColors } from '../../../theme';
+import { LiquidFill } from '../../../components/liquid';
 import { ProgressRing } from '../../../components/gestures/ProgressRing';
 
 // Nébula : au-dessus de la saisie, pendant qu'une vidéo est compressée avant l'envoi (quelques
@@ -17,8 +18,12 @@ export function PreparingCard({ progress }: { progress: number }) {
     <Reanimated.View entering={enterUp(8, motion.small)} style={styles.card} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }}>
       {/* Planche 17 : l'anneau lilas de la compression autour de l'icône. */}
       <View style={styles.icon}>
+        {/* Planche « Dégradés vivants », coin irisé : le liquide tourne dans la pastille pendant l'attente. */}
+        <View style={styles.orb}>
+          <LiquidFill grain={0.3} />
+          <Film size={16} color={fixed.white} strokeWidth={1.9} />
+        </View>
         <ProgressRing size={40} progress={progress} color={fixed.lilac} track={colors.surface} />
-        <Film size={18} color={colors.textMuted} strokeWidth={1.75} />
       </View>
       <View style={styles.text}>
         <Text style={styles.title} numberOfLines={1}>
@@ -48,6 +53,15 @@ const useStyles = createStyles((colors) => ({
     width: 40,
     height: 40,
     borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  orb: {
+    position: 'absolute',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
