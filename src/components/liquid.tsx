@@ -11,7 +11,7 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, FeGaussianBlur, Filter, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { GrainOverlay } from './nebula';
 import { fixed } from '../theme';
@@ -45,9 +45,9 @@ export function LiquidFill({ grain = 0.35, style }: { grain?: number; style?: St
 }
 
 // Pendant un envoi (planche « Dégradés vivants », shader « Interference ») : le liquide naît sur les bords
-// de la couverture et gagne vers le centre au vrai pourcentage. Le centre sombre est un ovale aux bords
+// de la couverture et gagne vers le centre au vrai pourcentage. Le centre sombre est un rectangle arrondi aux bords
 // fondus qui rétrécit jusqu'à disparaître ; la poire « Envoi » (TransferPear) reste posée dans le coin.
-const VEIL_FROM = 1.15;
+const VEIL_FROM = 1.12;
 const WOBBLE_MS = 1700;
 const DONE_MS = 520;
 
@@ -84,16 +84,14 @@ export function LiquidVeil({ progress, done }: { progress: number; done: boolean
     <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, allStyle]}>
       <LiquidFill grain={0.4} />
       <Reanimated.View style={[StyleSheet.absoluteFill, veilStyle]}>
+        {/* Un rectangle arrondi flouté (comme le cadre de la planche), pas un rond. */}
         <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
           <Defs>
-            <RadialGradient id="veil" cx="50" cy="50" rx="50" ry="50" gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={fixed.liquidDark} stopOpacity={1} />
-              <Stop offset="0.62" stopColor={fixed.liquidDark} stopOpacity={0.97} />
-              <Stop offset="0.85" stopColor={fixed.liquidDark} stopOpacity={0.55} />
-              <Stop offset="1" stopColor={fixed.liquidDark} stopOpacity={0} />
-            </RadialGradient>
+            <Filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+              <FeGaussianBlur stdDeviation={7} />
+            </Filter>
           </Defs>
-          <Rect x="-20" y="-20" width="140" height="140" fill="url(#veil)" />
+          <Rect x="11" y="11" width="78" height="78" rx="16" fill={fixed.liquidDark} filter="url(#soft)" />
         </Svg>
       </Reanimated.View>
     </Reanimated.View>
