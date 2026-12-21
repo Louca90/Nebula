@@ -1,5 +1,23 @@
 # Journal des versions
 
+## 1.1.37 (versionCode 39)
+
+### Résumé
+
+- Fenêtres : le bloc noir a disparu, le dégradé remplit toute la carte.
+- Menus, fenêtres et boutons suivent de nouveau le doigt, sans se déformer.
+- Musique : plus de cadres autour de la pochette, et un bouton Spotify plus coloré.
+- Dégradés : un grain plus fin, sans trame visible.
+
+### Détails
+
+#### Corrections
+
+- Fenêtres en pleine couleur : le voile derrière le texte est de nouveau transparent et couvre toute la carte ; le texte des boutons est centré.
+- Glissement : les menus, les fenêtres et les boutons se tirent du doigt et reviennent à leur place, sans étirement ni rebond.
+- Musique : l'ombre a la taille de la pochette ; le bouton Spotify n'a plus de liseré ni de lueur autour.
+- Dégradés : le grain ne dessine plus de quadrillage.
+
 ## 1.1.36 (versionCode 38)
 
 ### Résumé

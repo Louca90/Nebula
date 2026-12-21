@@ -1,6 +1,6 @@
 {
-  "version": "1.1.36",
-  "versionCode": 38,
-  "summary": "- Message spécial : maintenir Envoyer, et le message part en grand sur un dégradé rose.\n- Une couleur par action : violet, rouge pour supprimer, vert pour accepter et appeler, bleu pour partager et télécharger, rose pour l'amour.\n- Les boutons changent de forme et disent ce qui se passe, sans étirement ni rebond ; les fenêtres sont en pleine couleur.\n- Corrigés : l'envoi qui se figeait, l'ancienne pochette en musique, la position et la carte.",
+  "version": "1.1.37",
+  "versionCode": 39,
+  "summary": "- Fenêtres : le bloc noir a disparu, le dégradé remplit toute la carte.\n- Menus, fenêtres et boutons suivent de nouveau le doigt, sans se déformer.\n- Musique : plus de cadres autour de la pochette, et un bouton Spotify plus coloré.\n- Dégradés : un grain plus fin, sans trame visible.",
   "pages": {}
 }
