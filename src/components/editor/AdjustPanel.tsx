@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { PanResponder, Pressable, Text, View } from 'react-native';
+import { PanResponder, Text, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { haptics } from '../../haptics';
 
 import { t } from '../../i18n';
-import { createMediaStyles, radius, spacing, useMediaColors } from '../../theme';
+import { GrainButton } from '../nebula';
+import { createMediaStyles, radius, spacing } from '../../theme';
 import { ADJUSTMENTS, Adjustments, NO_ADJUSTMENTS } from './filters';
 
 const OPEN_MS = 220;
@@ -67,7 +68,6 @@ type Props = { value: Adjustments; bottom: number; onChange: (value: Adjustments
 
 // Luminosité, contraste, saturation, température : chaque curseur se voit tout de suite sur l'image.
 export function AdjustPanel({ value, bottom, onChange, onClose }: Props) {
-  const colors = useMediaColors();
   const styles = useStyles();
   const progress = useSharedValue(0);
   const panelIn = useAnimatedStyle(() => ({ opacity: progress.get(), transform: [{ translateY: 40 * (1 - progress.get()) }] }));
@@ -103,12 +103,8 @@ export function AdjustPanel({ value, bottom, onChange, onClose }: Props) {
         </View>
       ))}
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('editeur.reinitialiser')} onPress={() => onChange(NO_ADJUSTMENTS)} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <Text style={styles.actionLabel}>{t('editeur.reinitialiser')}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('editeur.termine')} onPress={close} style={({ pressed }) => [styles.action, styles.done, pressed && styles.pressed]}>
-          <Text style={[styles.actionLabel, { color: colors.text }]}>{t('editeur.termine')}</Text>
-        </Pressable>
+        <GrainButton compact variant="smoke" label={t('editeur.reinitialiser')} onPress={() => onChange(NO_ADJUSTMENTS)} style={styles.action} />
+        <GrainButton compact label={t('editeur.termine')} onPress={close} style={styles.action} />
       </View>
     </Reanimated.View>
   );
@@ -180,21 +176,5 @@ const useStyles = createMediaStyles((colors) => ({
   },
   action: {
     flex: 1,
-    height: 44,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.overlay,
-  },
-  done: {
-    backgroundColor: colors.background,
-  },
-  actionLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.background,
-  },
-  pressed: {
-    opacity: 0.6,
   },
 }));

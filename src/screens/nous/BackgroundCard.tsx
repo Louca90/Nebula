@@ -58,7 +58,7 @@ export function BackgroundCard() {
         <Text style={styles.text}>{notificationsOff ? t('nous.fondNotifTexte') : t('nous.fondTexte')}</Text>
         {!notificationsOff && isSamsung() && <Text style={styles.text}>{t('nous.fondSamsung')}</Text>}
         <View style={styles.actions}>
-          <GrainButton label={t('nous.fondAutoriser')} onPress={fix} style={styles.action} />
+          <GrainButton variant="liquid" label={t('nous.fondAutoriser')} onPress={fix} style={styles.action} />
           {!notificationsOff && isSamsung() && (
             <GrainButton
               variant="smoke"

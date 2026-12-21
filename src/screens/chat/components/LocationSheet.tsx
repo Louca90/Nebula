@@ -4,7 +4,7 @@ import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming,
 
 import { lastKnownLocation } from '../../../../modules/pear-native';
 import { LOCATION_DURATIONS } from '../../../chat/location';
-import { useNavigationBarHeight, usePressFeedback } from '../../../components/ui';
+import { useNavigationBarHeight } from '../../../components/ui';
 import { haptics } from '../../../haptics';
 import { t } from '../../../i18n';
 import { log } from '../../../log';
@@ -13,7 +13,8 @@ import { useSheetDrag } from '../../../components/sheetDrag';
 import { isMapped } from '../../../map/offlineMap';
 import { DURATION, exitFade, timing } from '../../../motion';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
-import { createStyles, radius, spacing, useColors } from '../../../theme';
+import { GrainButton } from '../../../components/nebula';
+import { createStyles, radius, spacing } from '../../../theme';
 
 // Le choix : une durée (en secondes), « tant que l'app est ouverte », ou seulement la position actuelle.
 export type ShareChoice = { seconds: number; open: boolean; once?: boolean };
@@ -63,11 +64,9 @@ type Props = { name: string; onShare: (choice: ShareChoice) => void; onClose: ()
 // « Partager ma position » (planche Position) : la mini-carte de l'endroit où je suis (si la zone est
 // téléchargée), le choix de la durée, puis « Partager en direct ».
 export function LocationSheet({ name, onShare, onClose }: Props) {
-  const colors = useColors();
   const styles = useStyles();
   const bottom = useNavigationBarHeight();
   const window = useWindowDimensions();
-  const feedback = usePressFeedback();
   useBackInterceptor(true, onClose);
   // Nébula : la poignée se tire vers le bas pour fermer (voir sheetDrag.ts).
   const { drag, handlers: dragHandlers } = useSheetDrag(onClose);
@@ -110,11 +109,7 @@ export function LocationSheet({ name, onShare, onClose }: Props) {
             <ChoiceRow key={id} label={label} sub={sub} selected={id === chosen} onPress={() => pick(id)} />
           ))}
         </View>
-        <Pressable onPress={share} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} accessibilityRole="button">
-          <Reanimated.View style={[styles.primary, feedback.style]}>
-            <Text style={styles.primaryLabel}>{t('position.partagerDirect')}</Text>
-          </Reanimated.View>
-        </Pressable>
+        <GrainButton variant="liquid" label={t('position.partagerDirect')} onPress={share} />
         <Pressable onPress={() => onShare({ seconds: 0, open: false, once: true })} accessibilityRole="button" hitSlop={6} style={({ pressed }) => [styles.once, pressed && styles.oncePressed]}>
           <Text style={styles.onceLabel}>{t('position.seulementActuelle')}</Text>
         </Pressable>
@@ -160,8 +155,6 @@ const useStyles = createStyles((colors) => ({
   choiceSub: { fontSize: 12, marginTop: 2, color: colors.textMuted },
   radio: { width: 22, height: 22, borderRadius: radius.full, borderColor: colors.border },
   radioOn: { borderColor: colors.signatureStrong },
-  primary: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text },
-  primaryLabel: { fontSize: 16, fontWeight: '600', color: colors.background },
   note: { textAlign: 'center', fontSize: 12, color: colors.textMuted },
   once: { alignSelf: 'center', marginTop: -4, paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.full },
   oncePressed: { backgroundColor: colors.surface },

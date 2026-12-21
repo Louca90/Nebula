@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming, interpolate, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { haptics } from '../../haptics';
@@ -8,7 +8,8 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { t } from '../../i18n';
 import { log } from '../../log';
-import { createMediaStyles, radius, spacing, useMediaColors } from '../../theme';
+import { GrainButton } from '../nebula';
+import { createMediaStyles, spacing } from '../../theme';
 import { clamp } from './layers';
 
 const OPEN_MS = 220;
@@ -44,7 +45,6 @@ type Props = {
 
 // Découper le début et la fin d'une vidéo sur une frise d'images, comme sur Snap ou Instagram.
 export function TrimPanel({ uri, duration, trim, playhead, bottom, onChange, onScrub, onClose }: Props) {
-  const colors = useMediaColors();
   const styles = useStyles();
   const { width: screenWidth } = useWindowDimensions();
   const [frames, setFrames] = useState<string[]>([]);
@@ -163,12 +163,8 @@ export function TrimPanel({ uri, duration, trim, playhead, bottom, onChange, onS
       </GestureDetector>
 
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('editeur.reinitialiser')} onPress={() => onChange({ start: 0, end: null })} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <Text style={styles.actionLabel}>{t('editeur.reinitialiser')}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('editeur.termine')} onPress={close} style={({ pressed }) => [styles.action, styles.done, pressed && styles.pressed]}>
-          <Text style={[styles.actionLabel, { color: colors.text }]}>{t('editeur.termine')}</Text>
-        </Pressable>
+        <GrainButton compact variant="smoke" label={t('editeur.reinitialiser')} onPress={() => onChange({ start: 0, end: null })} style={styles.action} />
+        <GrainButton compact label={t('editeur.termine')} onPress={close} style={styles.action} />
       </View>
     </Reanimated.View>
   );
@@ -271,21 +267,5 @@ const useStyles = createMediaStyles((colors) => ({
   },
   action: {
     flex: 1,
-    height: 44,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.overlay,
-  },
-  done: {
-    backgroundColor: colors.background,
-  },
-  actionLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.background,
-  },
-  pressed: {
-    opacity: 0.6,
   },
 }));

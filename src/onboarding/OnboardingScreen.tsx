@@ -270,7 +270,7 @@ export function OnboardingScreen({ mode, initialStep, onDone }: Props) {
                 <View style={styles.spacer} />
                 {/* Le bouton passe de Fumé (« Plus tard ») à Grain quand tout est accordé. */}
                 <Reanimated.View key={allGranted ? 'continuer' : 'plusTard'} entering={FadeIn.duration(220)}>
-                  <GrainButton label={allGranted ? t('priseEnMain.continuer') : t('priseEnMain.plusTard')} variant={allGranted ? 'grain' : 'smoke'} onPress={afterPermissions} />
+                  <GrainButton label={allGranted ? t('priseEnMain.continuer') : t('priseEnMain.plusTard')} variant={allGranted ? 'liquid' : 'smoke'} onPress={afterPermissions} />
                 </Reanimated.View>
               </View>
             )}
@@ -293,7 +293,7 @@ export function OnboardingScreen({ mode, initialStep, onDone }: Props) {
                   maxLength={LINK_NAME_LENGTH}
                 />
                 <View style={styles.spacer} />
-                <GrainButton sheen label={t('priseEnMain.suivant')} disabled={!name.trim()} onPress={saveProfile} />
+                <GrainButton variant="liquid" label={t('priseEnMain.suivant')} disabled={!name.trim()} onPress={saveProfile} />
               </View>
             )}
             {step === 3 && (

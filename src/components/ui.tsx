@@ -222,11 +222,11 @@ type ButtonProps = {
   variant?: 'primary' | 'secondary';
 };
 
-// Nébula : tous les boutons sont ceux de la planche « Boutons pour les fonds à grain » : Grain (lilas uni,
-// grain en incrustation, filet de lumière) pour l'action principale, Fumé (sombre translucide) à côté.
+// Nébula : l'action principale d'un écran est la pilule lumineuse (dégradé liquide qui coule dedans, lueur
+// violette) ; l'action d'à côté, le Fumé (sombre translucide). Les deux s'étirent vers le doigt.
 export function Button({ label, icon: Icon, onPress, variant = 'primary' }: ButtonProps) {
   const primary = variant === 'primary';
-  return <GrainButton label={label} variant={primary ? 'grain' : 'smoke'} sheen={primary} onPress={onPress} icon={<Icon size={20} color={primary ? fixed.onGrainButton : fixed.white} strokeWidth={1.75} />} />;
+  return <GrainButton label={label} variant={primary ? 'liquid' : 'smoke'} onPress={onPress} icon={<Icon size={20} color={fixed.white} strokeWidth={primary ? 2 : 1.75} />} />;
 }
 
 const useStyles = createStyles((colors) => ({

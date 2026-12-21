@@ -17,14 +17,15 @@ import { LilyMark } from '../../components/Lily';
 import { LockIcon } from '../../components/AnimatedIcons';
 import { SettingRow, SettingsGroup } from '../../components/SettingsGroup';
 import { Toggle } from '../../components/Toggle';
-import { Header, Screen, usePressFeedback } from '../../components/ui';
+import { Header, Screen } from '../../components/ui';
 import { haptics } from '../../haptics';
 import { currentLanguage, languageChoice, LANGUAGES, t } from '../../i18n';
 import { enterUp, timing } from '../../motion';
 import { checkPermission, checkPermissions, ONBOARDING_PERMISSIONS, PermissionId, PERMISSIONS, PermissionState, requestPermission } from '../../onboarding/permissions';
 import { PermissionCard } from '../../onboarding/PermissionCard';
 import { setPermissionsMissing } from '../../onboarding/permissionStatus';
-import { createStyles, radius, setTextScaleIndex, spacing, TEXT_SCALES, useColors, useTextScaleIndex } from '../../theme';
+import { GrainButton } from '../../components/nebula';
+import { createStyles, fixed, setTextScaleIndex, spacing, TEXT_SCALES, useColors, useTextScaleIndex } from '../../theme';
 import { pagesFor } from '../../update/pages';
 import { checkForUpdate, getInstallPermission, requestInstallPermission, useUpdateState } from '../../update/updates';
 import { WhatsNew } from '../../update/WhatsNew';
@@ -301,18 +302,9 @@ export function PrivacyPage({ onBack, onServers }: { onBack: () => void; onServe
 
 // --- Sauvegarde ---
 
+// Créer : la pilule lumineuse ; Restaurer : le Fumé à côté.
 function BigButton({ icon: Icon, label, primary, onPress }: { icon: typeof FileDown; label: string; primary?: boolean; onPress: () => void }) {
-  const colors = useColors();
-  const styles = useStyles();
-  const feedback = usePressFeedback();
-  return (
-    <Pressable onPress={onPress} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} accessibilityRole="button" accessibilityLabel={label}>
-      <Reanimated.View style={[styles.bigButton, primary && styles.bigButtonPrimary, feedback.style]}>
-        <Icon size={20} color={primary ? colors.onSignature : colors.text} strokeWidth={1.9} />
-        <Text style={[styles.bigButtonLabel, primary && { color: colors.onSignature }]}>{label}</Text>
-      </Reanimated.View>
-    </Pressable>
-  );
+  return <GrainButton variant={primary ? 'liquid' : 'smoke'} label={label} icon={<Icon size={20} color={fixed.white} strokeWidth={1.9} />} onPress={onPress} />;
 }
 
 export function BackupPage({ onBack }: { onBack: () => void }) {
@@ -398,9 +390,7 @@ export function UpdatesPage({ onBack, onDiagnostic }: { onBack: () => void; onDi
             {checking ? <ActivityIndicator size="small" color={colors.signatureStrong} /> : null}
             <Text style={[styles.status, good && { color: colors.signatureStrong }]}>{status}</Text>
           </View>
-          <Pressable onPress={() => checkForUpdate(true)} accessibilityRole="button" style={({ pressed }) => [styles.check, pressed && styles.pressed]}>
-            <Text style={styles.checkLabel}>{t('profil.rechercherMaj')}</Text>
-          </Pressable>
+          <GrainButton variant="smoke" compact label={t('profil.rechercherMaj')} onPress={() => checkForUpdate(true)} style={styles.check} />
           <Text style={styles.heroMeta}>{`${t('commun.version')} ${version} (${appVersionCode() ?? '?'})`}</Text>
         </View>
       </Block>
@@ -633,23 +623,6 @@ const useStyles = createStyles((colors) => ({
   buttons: {
     gap: 10,
   },
-  bigButton: {
-    height: 54,
-    borderRadius: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    backgroundColor: colors.surface,
-  },
-  bigButtonPrimary: {
-    backgroundColor: colors.signature,
-  },
-  bigButtonLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
-  },
   steps: {
     gap: 10,
     paddingHorizontal: 4,
@@ -694,20 +667,6 @@ const useStyles = createStyles((colors) => ({
   },
   check: {
     marginTop: 6,
-    height: 46,
-    paddingHorizontal: 20,
-    borderRadius: radius.full,
-    backgroundColor: colors.text,
-    justifyContent: 'center',
-  },
-  checkLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.background,
-  },
-  pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.97 }],
   },
 }));
 

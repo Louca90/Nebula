@@ -120,7 +120,7 @@ function CodePane({ publicKey }: { publicKey: string }) {
       </Reanimated.View>
       <Text style={styles.text}>{t('qr.aide')}</Text>
       {/* Nébula : les boutons Grain et Fumé de la planche « Boutons ». */}
-      <GrainButton label={t('ajout.partager')} icon={<Share2 size={18} color={fixed.onGrainButton} strokeWidth={2} />} onPress={() => Share.share({ message: link })} />
+      <GrainButton variant="liquid" label={t('ajout.partager')} icon={<Share2 size={18} color={fixed.white} strokeWidth={2} />} onPress={() => Share.share({ message: link })} />
       <GrainButton
         variant="smoke"
         label={copied ? t('ajout.copie') : t('ajout.copier')}

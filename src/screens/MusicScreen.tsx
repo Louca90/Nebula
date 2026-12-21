@@ -306,7 +306,7 @@ export function MusicScreen({ partner, onBack }: Props) {
         ) : (
           <Reanimated.View entering={enterUp(12, 300)} style={styles.empty}>
             <Text style={styles.emptyText}>{connected ? t('musique.rien', { nom: name }) : t('musique.connecter')}</Text>
-            {!connected && <GrainButton label={t('musique.connecterCourt')} onPress={() => listen(null)} />}
+            {!connected && <GrainButton variant="liquid" label={t('musique.connecterCourt')} onPress={() => listen(null)} />}
           </Reanimated.View>
         )}
       </ScrollView>

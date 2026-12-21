@@ -9,7 +9,8 @@ import { SearchField } from './SearchField';
 import { Avatar, useNavigationBarHeight } from './ui';
 import { dateLocale, t } from '../i18n';
 import { Contact } from '../storage';
-import { createStyles, radius, spacing, useColors } from '../theme';
+import { GrainButton } from './nebula';
+import { createStyles, fixed, radius, spacing, useColors } from '../theme';
 
 const OPEN_MS = 260;
 const CLOSE_MS = 200;
@@ -63,7 +64,6 @@ function CheckBox({ checked }: { checked: boolean }) {
 type Props = { title: string; contacts: Contact[]; onSend: (keys: string[]) => void; onClose: () => void };
 
 export function ContactPickerSheet({ title, contacts, onSend, onClose }: Props) {
-  const colors = useColors();
   const styles = useStyles();
   const bottom = useNavigationBarHeight();
   const { height } = useWindowDimensions();
@@ -146,17 +146,14 @@ export function ContactPickerSheet({ title, contacts, onSend, onClose }: Props) 
             </Pressable>
           )}
         />
-        <Pressable
+        <GrainButton
+          variant={selected.length > 0 ? 'liquid' : 'smoke'}
           disabled={selected.length === 0}
+          label={selected.length > 0 ? t('transfert.envoyerN', { n: selected.length }) : t('transfert.choisir')}
+          icon={selected.length > 0 ? <ArrowUp size={18} color={fixed.white} strokeWidth={2} /> : undefined}
           onPress={() => close(() => onSend(selected))}
-          style={({ pressed }) => [styles.send, selected.length === 0 && styles.sendOff, pressed && styles.pressed]}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.sendLabel, selected.length === 0 && styles.sendLabelOff]}>
-            {selected.length > 0 ? t('transfert.envoyerN', { n: selected.length }) : t('transfert.choisir')}
-          </Text>
-          {selected.length > 0 && <ArrowUp size={18} color={colors.background} strokeWidth={2} />}
-        </Pressable>
+          style={styles.sendSlot}
+        />
       </Reanimated.View>
     </Modal>
   );
@@ -240,26 +237,8 @@ const useStyles = createStyles((colors) => ({
     color: colors.textMuted,
     marginVertical: spacing.lg,
   },
-  send: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    height: 54,
+  sendSlot: {
     marginHorizontal: spacing.lg,
     marginTop: spacing.md,
-    borderRadius: radius.full,
-    backgroundColor: colors.text,
-  },
-  sendOff: {
-    backgroundColor: colors.surface,
-  },
-  sendLabel: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.background,
-  },
-  sendLabelOff: {
-    color: colors.textMuted,
   },
 }));

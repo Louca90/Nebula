@@ -6,6 +6,7 @@ import { Minus, Plus } from 'lucide-react-native';
 import { Sheet } from '../../../components/Sheet';
 import { EASE } from '../../../motion';
 import { dateLocale, t } from '../../../i18n';
+import { GrainButton } from '../../../components/nebula';
 import { createStyles, radius, spacing, useColors } from '../../../theme';
 import { parisNow } from '../../../time';
 import { formatTime } from '../format';
@@ -113,11 +114,13 @@ export function ScheduleSheet({ onSchedule, onClose }: { onSchedule: (time: numb
             <Text style={styles.colon}>:</Text>
             {stepper(minutes, setMinutes, 60, 5)}
           </View>
-          <Pressable disabled={!customValid} onPress={() => close(() => onSchedule(custom))} accessibilityRole="button" style={({ pressed }) => [styles.confirm, !customValid && styles.confirmOff, pressed && styles.pressed]}>
-            <Text style={[styles.confirmLabel, !customValid && styles.confirmLabelOff]}>
-              {customValid ? t('programme.programmerPour', { quand: scheduleLabel(custom) }) : t('programme.passe')}
-            </Text>
-          </Pressable>
+          <GrainButton
+            variant={customValid ? 'liquid' : 'smoke'}
+            disabled={!customValid}
+            label={customValid ? t('programme.programmerPour', { quand: scheduleLabel(custom) }) : t('programme.passe')}
+            onPress={() => close(() => onSchedule(custom))}
+            style={styles.confirmSlot}
+          />
           <Text style={styles.hint}>{t('programme.aide')}</Text>
         </>
       )}
@@ -142,10 +145,7 @@ const useStyles = createStyles((colors) => ({
   stepButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.elevated },
   stepValue: { minWidth: 40, textAlign: 'center', fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'], color: colors.text },
   colon: { fontSize: 24, fontWeight: '700', color: colors.textMuted },
-  confirm: { height: 54, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text },
-  confirmOff: { backgroundColor: colors.surface },
-  confirmLabel: { fontSize: 16, fontWeight: '700', color: colors.background },
-  confirmLabelOff: { color: colors.textMuted },
+  confirmSlot: { alignSelf: 'stretch' },
   hint: { textAlign: 'center', fontSize: 12, color: colors.textMuted },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
 }));

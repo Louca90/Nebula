@@ -264,22 +264,12 @@ function DialogBox({ dialog }: { dialog: Dialog }) {
                     {/* Nébula : l'action principale est un bouton Grain ; la destructrice, le « Supprimer » de la planche Mouvement. */}
                     {actions.map((button) =>
                       button.style === "danger" ? (
-                        <Pressable
+                        <GrainButton
                           key={button.label}
+                          variant="danger"
+                          label={button.label}
                           onPress={() => close(button.onPress)}
-                          accessibilityRole="button"
-                          style={({ pressed }) => [
-                            styles.button,
-                            styles.buttonDanger,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <Text
-                            style={[styles.label, { color: colors.danger }]}
-                          >
-                            {button.label}
-                          </Text>
-                        </Pressable>
+                        />
                       ) : (
                         <GrainButton
                           key={button.label}
@@ -382,19 +372,6 @@ const useStyles = createStyles((colors) => ({
     alignSelf: "stretch",
     gap: spacing.sm,
     marginTop: 12,
-  },
-  button: {
-    height: 52,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonDanger: {
-    backgroundColor: colors.dangerSoft,
-  },
-  label: {
-    fontSize: 15,
-    fontWeight: "700",
   },
   rows: {
     gap: 6,

@@ -15,7 +15,7 @@ import Reanimated, {
 
 import { haptics } from "../haptics";
 import { DURATION, timing } from "../motion";
-import { createStyles, fixed } from "../theme";
+import { createStyles, fixed, useColors } from "../theme";
 import { useFollow } from "./follow";
 import { LiquidFill, LiquidSheen } from "./liquid";
 import {
@@ -80,7 +80,10 @@ type GrainButtonProps = {
   // Grain : l'action principale (lilas uni + grain). Fumé : l'action d'à côté (sombre, translucide).
   // Liquide : la pilule lumineuse (planche « Dégradés vivants ») : le dégradé qui coule dedans, givre,
   // liseré clair et lueur violette fixe. Pour l'action phare d'un écran, une seule à la fois.
-  variant?: "grain" | "smoke" | "liquid";
+  // Danger : l'action destructrice (fond rouge sombre, grain, libellé rouge).
+  variant?: "grain" | "smoke" | "liquid" | "danger";
+  // Compact : 44 points de haut, pour les panneaux (éditeur) où 52 serait trop.
+  compact?: boolean;
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
@@ -98,14 +101,17 @@ export function GrainButton({
   style,
   disabled,
   sheen,
+  compact,
 }: GrainButtonProps) {
   const styles = useStyles();
+  const colors = useColors();
   const scale = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.get() }],
   }));
   const grain = variant === "grain";
   const liquid = variant === "liquid";
+  const danger = variant === "danger";
   const light = usePressLight();
   const { size, onLayout } = useSize();
   const follow = useFollow();
@@ -134,7 +140,14 @@ export function GrainButton({
           onLayout={onLayout}
           style={[
             styles.button,
-            liquid ? styles.liquid : grain ? styles.grain : styles.smoke,
+            liquid
+              ? styles.liquid
+              : grain
+                ? styles.grain
+                : danger
+                  ? styles.danger
+                  : styles.smoke,
+            compact && styles.compact,
             disabled && styles.disabled,
             pressStyle,
           ]}
@@ -145,15 +158,15 @@ export function GrainButton({
             <GrainOverlay opacity={grain ? 0.45 : 0.25} />
           )}
           {liquid && <LiquidSheen />}
-          {(grain || liquid) && !disabled && (
+          {(grain || liquid || danger) && !disabled && (
             <PressGlow
               light={light}
               size={150}
-              color={fixed.white}
-              strength={liquid ? 0.45 : 0.6}
+              color={danger ? colors.danger : fixed.white}
+              strength={liquid ? 0.45 : danger ? 0.35 : 0.6}
             />
           )}
-          {(!grain || sheen) && !liquid && !disabled && (
+          {(!grain || sheen) && !liquid && !danger && !disabled && (
             <PressSheen light={light} width={size.width} height={size.height} />
           )}
           {icon}
@@ -164,7 +177,9 @@ export function GrainButton({
                 ? styles.liquidLabel
                 : grain
                   ? styles.grainLabel
-                  : styles.smokeLabel,
+                  : danger
+                    ? styles.dangerLabel
+                    : styles.smokeLabel,
             ]}
           >
             {label}
@@ -265,6 +280,20 @@ const useStyles = createStyles((colors) => ({
     textShadowColor: fixed.liquidText,
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 6,
+  },
+  danger: {
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: colors.danger + "40",
+  },
+  dangerLabel: {
+    color: colors.danger,
+    fontWeight: "700",
+  },
+  compact: {
+    height: 44,
+    borderRadius: 22,
+    paddingHorizontal: 18,
   },
   smoke: {
     backgroundColor: fixed.smokeButton,
