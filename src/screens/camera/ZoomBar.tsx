@@ -8,8 +8,7 @@ import { t } from '../../i18n';
 import { DURATION, timing } from '../../motion';
 import { createMediaStyles, fixed, radius } from '../../theme';
 
-const PILL_HEIGHT = 32;
-const PILL_MIN_WIDTH = 40;
+const PILL = 44;
 
 export type ZoomLevel = { id: 'wide' | '1' | '2'; value: number; zoom: number; lens: string | null };
 
@@ -33,15 +32,15 @@ export function activeLevel(levels: ZoomLevel[], wide: WideLens | null, zoom: nu
   return zoom >= 1.95 && levels.some((level) => level.id === '2') ? '2' : '1';
 }
 
-// Active : la pastille se remplit du lilas clair des boutons à grain ; les autres restent en fumée.
+// Le niveau en cours devient clair, dans une seule pastille sombre.
 function Pill({ level, active, zoom, lens, onPress }: { level: ZoomLevel; active: boolean; zoom: number; lens: string | null; onPress: () => void }) {
   const styles = useStyles();
   const on = useSharedValue(active ? 1 : 0);
   useEffect(() => {
     on.set(timing(active ? 1 : 0, DURATION.small));
   }, [active]);
-  const pillStyle = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(on.get(), [0, 1], [fixed.smokeButton, fixed.grainButton]) }));
-  const labelStyle = useAnimatedStyle(() => ({ color: interpolateColor(on.get(), [0, 1], [fixed.white, fixed.onGrainButton]) }));
+  const pillStyle = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(on.get(), [0, 1], [fixed.transparent, fixed.light.ink]) }));
+  const labelStyle = useAnimatedStyle(() => ({ color: interpolateColor(on.get(), [0, 1], [fixed.light.ink, fixed.light.onInk]) }));
   // Sur l'objectif ultra grand-angle séparé, le zoom de cet objectif multiplie son propre rapport.
   const shown = !active ? level.value : level.id === 'wide' && lens ? level.value * zoom : zoom;
   return (
@@ -89,19 +88,21 @@ const useStyles = createMediaStyles(() => ({
   track: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    padding: 3,
+    borderRadius: 25,
+    backgroundColor: fixed.light.glass,
   },
   pill: {
-    minWidth: PILL_MIN_WIDTH,
-    height: PILL_HEIGHT,
-    paddingHorizontal: 8,
+    minWidth: PILL,
+    height: PILL,
+    paddingHorizontal: 6,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
 }));

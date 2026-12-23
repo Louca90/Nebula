@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, type AccessibilityState, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Reanimated, { cubicBezier, Easing, useAnimatedStyle, useSharedValue, withTiming, type CSSAnimationKeyframes, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Stop, Text as SvgText } from 'react-native-svg';
@@ -234,7 +234,7 @@ type RoundProps = {
   color?: string;
   role?: 'button' | 'switch';
   disabled?: boolean;
-  viewRef?: Ref<View>;
+  viewRef?: Ref<ComponentRef<typeof View>>;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 };
@@ -287,28 +287,6 @@ export function RoundAction({ icon, label, turn = 0, children, ...round }: Round
     </View>
   );
 }
-
-// Un interrupteur (50 × 30).
-export function LightSwitch({ value, onChange, label }: { value: boolean; onChange: (value: boolean) => void; label: string }) {
-  return (
-    <Pressable
-      onPress={() => {
-        haptics.select();
-        onChange(!value);
-      }}
-      hitSlop={10}
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: value }}
-    >
-      <Reanimated.View style={[styles.switch, { backgroundColor: value ? L.switchOn : L.switchOff }, fadeColor]}>
-        <Reanimated.View style={[styles.knob, { transform: [{ translateX: value ? 20 : 0 }] }, slideKnob]} />
-      </Reanimated.View>
-    </Pressable>
-  );
-}
-
-const slideKnob = { transitionProperty: 'transform', transitionDuration: '300ms', transitionTimingFunction: EASE_CSS } as const;
 
 // Les petits points d'une série : celui de l'info affichée s'allonge.
 export function PageDots({ count, at }: { count: number; at: number }) {
@@ -374,8 +352,6 @@ const styles = textSheet({
   round: { alignItems: 'center', justifyContent: 'center' },
   action: { flex: 1, alignItems: 'center', gap: 8 },
   actionLabel: { fontSize: 13, fontWeight: '500', color: L.label },
-  switch: { width: 50, height: 30, borderRadius: 15 },
-  knob: { position: 'absolute', top: 3, left: 3, width: 24, height: 24, borderRadius: 12, backgroundColor: fixed.white },
   pageDots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 12, height: 5 },
   pageDot: { height: 5, borderRadius: 3 },
   face: { alignItems: 'center', justifyContent: 'center', backgroundColor: L.face },

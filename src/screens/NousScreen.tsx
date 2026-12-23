@@ -1,14 +1,13 @@
 import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, PermissionsAndroid, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { cancelAnimation, Easing, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { EyeOff, Navigation } from 'lucide-react-native';
 
-import { lastKnownLocation } from '../../modules/pear-native';
-import { acceptedPairingFrom, describeMessage, getContactProfile, getConversationSettings, getLastMessage, getLocationMessages, getMediaMessages, getMutedKinds, getPendingRequests, getUnreadCounts, type Message, type PairingRequest } from '../chat/database';
+import { acceptedPairingFrom, describeMessage, getContactProfile, getConversationSettings, getLastMessage, getMediaMessages, getMutedKinds, getPendingRequests, getUnreadCounts, type Message, type PairingRequest } from '../chat/database';
 import { getDisplayName } from '../chat/displayName';
 import { useHiddenMedia } from '../chat/hiddenMedia';
-import { distanceKm, formatDistance, isSharing, LOCATION_DURATIONS, parseLocationText } from '../chat/location';
+import { formatDistance, LOCATION_DURATIONS } from '../chat/location';
 import { chat } from '../chat/manager';
 import { useMediaPreview } from '../chat/media';
 import { useRecentBlur } from '../chat/recentBlur';
@@ -29,6 +28,7 @@ import { Sheet } from '../components/Sheet';
 import { useInsets } from '../components/ui';
 import { cycleOwner, cycleSummary, useCycle } from '../couple/cycle';
 import { daysUntil, useNextDate } from '../couple/dates';
+import { distanceBetween, useLocated } from '../couple/distance';
 import { type MoodId, MOODS, useMoods } from '../couple/mood';
 import { lastMoodReset, moodSheetRequests, subscribeMoodSheet, takeMoodSheetRequest } from '../couple/moodAsk';
 import { clampCenter, wheelIndex } from '../couple/moodWheel';
@@ -203,12 +203,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
     if (takeMoodSheetRequest()) setMoodOpen(true);
   }, [moodRequests]);
   // Ma position, pour la carte Distance : seulement si la localisation est autorisée.
-  const [located, setLocated] = useState(false);
-  useEffect(() => {
-    PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION)
-      .then(setLocated)
-      .catch((e) => log.warn('distance', e));
-  }, [now]);
+  const located = useLocated(now);
 
   // Planche 08 : appui long sur la ligne Humeur, la roue sort autour du doigt ; glisser choisit, lâcher
   // envoie, lâcher au centre annule. L'appui simple ouvre toujours la liste des humeurs.
@@ -548,29 +543,6 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
       {moodOpen && <MoodSheet current={myMood?.mood ?? null} onClose={() => setMoodOpen(false)} onPick={pickMood} />}
     </View>
   );
-}
-
-// La distance entre nous : sa dernière position en direct, et la mienne (celle que je lui partage en
-// direct, sinon la dernière connue du téléphone). null si l'une des deux manque.
-function distanceBetween(contact: string, located: boolean, now: number): number | null {
-  let theirs: { latitude: number; longitude: number } | null = null;
-  let mine: { latitude: number; longitude: number } | null = null;
-  for (const message of getLocationMessages()) {
-    if (message.contact !== contact) continue;
-    const location = parseLocationText(message.text);
-    if (!location || !isSharing(location, now)) continue;
-    if (message.mine === 0 && !theirs) theirs = location;
-    if (message.mine === 1 && !mine) mine = location;
-  }
-  if (!theirs) return null;
-  if (!mine && located) {
-    try {
-      mine = lastKnownLocation();
-    } catch (e) {
-      log.warn('distance', e);
-    }
-  }
-  return mine ? distanceKm(mine, theirs) : null;
 }
 
 // Choisir son humeur : une grille d'icônes au trait, l'autre la voit tout de suite.

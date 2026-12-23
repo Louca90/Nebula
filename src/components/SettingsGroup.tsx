@@ -11,14 +11,16 @@ import { WakePressable } from './pressLight';
 // Un groupe de réglages (planche « Une seule lumière », écran Profil) : un titre discret, puis des lignes
 // posées à même la page, séparées par un filet, sans carte ni rond autour des icônes. Au repos, les icônes
 // penchent un peu, une par une, jamais ensemble. Sert au Profil et à toutes les pages de réglages.
-export function SettingsGroup({ title, children, before }: { title: string; children?: ReactNode; before?: ReactNode }) {
+export function SettingsGroup({ title, children, before }: { title?: string; children?: ReactNode; before?: ReactNode }) {
   const styles = useStyles();
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View style={styles.group}>
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
+      {!!title && (
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+      )}
       {before}
       {rows.length > 0 && (
         <View style={styles.card}>

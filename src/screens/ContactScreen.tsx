@@ -1,26 +1,39 @@
-import { ComponentType, useEffect, useState, useSyncExternalStore } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
-import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { Bell, Check, ChevronRight, MessageCircle, Search, ShieldCheck, Timer, Trash2, Volume2, VolumeX } from 'lucide-react-native';
+import { ComponentRef, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { KeyboardAvoidingView, ScrollView, TextInput, View } from 'react-native';
+import Reanimated from 'react-native-reanimated';
+import { Bell, Search, Timer, Trash2 } from 'lucide-react-native';
 
-import { ContactProfile, deleteMessages, getMediaMessages, getMutedKinds, MessageKind, setMutedKinds } from '../chat/database';
-import { haptics } from '../haptics';
-import type { ChatIntent } from './chat/ChatScreen';
-import { chat } from '../chat/manager';
-import { showDialog } from '../components/dialog';
-import { AvatarViewer } from '../components/AvatarViewer';
-import { Avatar, Button, Header, Screen, usePressFeedback } from '../components/ui';
-import { enterUp, popIn, popOut, timing } from '../motion';
-import { ContactMedia } from './contact/ContactMedia';
+import { ContactProfile, deleteMessages, getMediaMessages, getMutedKinds, getPartnerKey, MessageKind, setMutedKinds } from '../chat/database';
+import { EPHEMERAL_CHOICES } from '../chat/ephemeral';
 import { useHiddenMedia } from '../chat/hiddenMedia';
-import { PartnerNowCard } from './contact/PartnerNowCard';
-import { WakePressable } from '../components/pressLight';
+import { formatDistance } from '../chat/location';
+import { chat } from '../chat/manager';
+import { CropTabs } from '../components/CropTabs';
+import { showDialog } from '../components/dialog';
+import { nearestCity } from '../components/editor/cities';
+import { PageBackdrop } from '../components/PageBackdrop';
+import { callFrom } from '../components/popMenu';
+import { SettingRow, SettingsGroup } from '../components/SettingsGroup';
+import { Toggle } from '../components/Toggle';
+import { Header, Screen, useInsets } from '../components/ui';
+import { distanceBetween, placesOf, useLocated } from '../couple/distance';
+import { useMoods } from '../couple/mood';
+import { lastMoodReset } from '../couple/moodAsk';
+import { haptics } from '../haptics';
+import { t, TextKey } from '../i18n';
+import { FORCE, pulse, sway, X, type Light } from '../light/arcs';
+import { Rise, useLightScroll, useUnits } from '../light/page';
+import { LightButton, Round, RoundAction } from '../light/parts';
+import { enterUp, popOut } from '../motion';
+import { isListeningNow, spotifyAvailable, useMusic } from '../music/spotify';
+import { createStyles, fixed, spacing, useColors } from '../theme';
+import type { ChatIntent } from './chat/ChatScreen';
 import { ROUTE } from './chat/constants';
 import { ephemeralLabel } from './chat/format';
-import { createStyles, fixed, radius, spacing, useColors } from '../theme';
-import { t, TextKey } from '../i18n';
-import { CropTabs } from '../components/CropTabs';
-import { PageBackdrop } from '../components/PageBackdrop';
+import { type CardLine, ContactCard } from './contact/ContactCard';
+import { ContactMedia } from './contact/ContactMedia';
+import { PartnerNowCard } from './contact/PartnerNowCard';
+import { relativeTime } from './home/listFormat';
 
 type Props = {
   initialName: string;
@@ -33,8 +46,7 @@ type Props = {
   blocked: boolean;
   onToggleBlock: () => void;
   contactKey: string;
-  // Le code de vérification n'est plus affiché ici (demande de Louca, refonte du 13 nov.) : props gardées
-  // pour ne pas toucher à App.tsx.
+  // Le code de vérification : au dos de la carte.
   code: string[];
   verified: boolean;
   onVerify: () => void;
@@ -42,12 +54,14 @@ type Props = {
   // Ouvre la conversation pour une action (recherche, position, éphémères), ou simplement pour écrire.
   onOpen: (intent?: ChatIntent) => void;
   onNotifications: () => void;
+  onMap: () => void;
+  onMusic: () => void;
 };
 
 type Tab = 'profile' | 'media';
 
-const AVATAR = 104;
 const TAB_MS = 240;
+const SIDE = 20;
 
 // Notifications de la conversation, dans l'ordre de l'écran des notifications.
 const NOTIF_KINDS: { kind: MessageKind; label: TextKey }[] = [
@@ -66,24 +80,7 @@ function notificationsLabel(contactKey: string) {
   return t('contact.notifSauf', { liste: muteds.map(({ label }) => t(label).toLocaleLowerCase()).join(', ') });
 }
 
-// Une carte d'action sous l'avatar (Écrire…), avec l'effet d'appui commun.
-function ActionCard({ icon: Icon, label, on, onPress }: { icon: ComponentType<{ size: number; color: string; strokeWidth: number }>; label: string; on?: boolean; onPress: () => void }) {
-  const colors = useColors();
-  const styles = useStyles();
-  const feedback = usePressFeedback();
-  return (
-    <WakePressable onPress={onPress} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} radius={radius.md} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ checked: on }}>
-      <Reanimated.View style={[styles.action, on && styles.actionOn, feedback.style]}>
-        <Icon size={20} color={on ? colors.onSignature : colors.text} strokeWidth={1.8} />
-        <Text style={[styles.actionLabel, on && { color: colors.onSignature }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-          {label}
-        </Text>
-      </Reanimated.View>
-    </WakePressable>
-  );
-}
-
-export function ContactScreen({ initialName, profile, isNew, initialTab = 'profile', onBack, onSave, onRemove, blocked, onToggleBlock, contactKey, verified, onOpen, onNotifications }: Props) {
+export function ContactScreen({ initialName, profile, isNew, initialTab = 'profile', onBack, onSave, onRemove, blocked, onToggleBlock, contactKey, code, verified, onVerify, onOpen, onNotifications, onMap, onMusic }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const [name, setName] = useState(initialName);
@@ -102,12 +99,20 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
   // Présence du contact : l'écran suit les changements de connexion.
   useSyncExternalStore(chat.subscribe, chat.getVersion);
 
-  // Le grand avatar apparaît en s'agrandissant doucement (0,9 → 1).
-  const appear = useSharedValue(0);
+  const { width, k } = useUnits();
+  const { top } = useInsets();
+  const onScroll = useLightScroll();
+  const callRef = useRef<ComponentRef<typeof View>>(null);
+  // Ce qui se passe pour l'autre en ce moment : son humeur, sa musique, la distance.
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    appear.set(timing(1, 280));
-  }, [appear]);
-  const avatarStyle = useAnimatedStyle(() => ({ opacity: appear.get(), transform: [{ scale: 0.9 + 0.1 * appear.get() }] }));
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const mood = useMoods().theirs;
+  const { theirs: track } = useMusic();
+  const located = useLocated(now);
+  const partner = getPartnerKey() === contactKey;
 
   const online = chat.isContactOnline(contactKey);
   const { route, status } = chat.getLink(contactKey);
@@ -137,17 +142,15 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
   };
 
   const nameField = (
-    <View style={styles.nameBox}>
-      <Text style={styles.label}>{t('contact.nom')}</Text>
-      <TextInput
-        style={styles.input}
-        value={name}
-        onChangeText={setName}
-        placeholder={t('contact.nomContact')}
-        placeholderTextColor={colors.textMuted}
-        maxLength={40}
-      />
-    </View>
+    <TextInput
+      style={styles.input}
+      value={name}
+      onChangeText={setName}
+      placeholder={t('contact.nomContact')}
+      placeholderTextColor={colors.textMuted}
+      accessibilityLabel={t('contact.nom')}
+      maxLength={40}
+    />
   );
 
   if (isNew) {
@@ -157,227 +160,155 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
         <KeyboardAvoidingView behavior="padding" style={styles.flex}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {nameField}
-            <Button label={t('commun.enregistrer')} icon={Check} onPress={() => onSave(name.trim() || t('app.contact'))} />
+            <LightButton label={t('commun.enregistrer')} icon="check" color="violet" onPress={() => onSave(name.trim() || t('app.contact'))} />
           </ScrollView>
         </KeyboardAvoidingView>
       </Screen>
     );
   }
 
-  const rows = [
-    { icon: ShieldCheck, color: colors.signatureStrong, label: t('contact.chiffrement'), sub: verified ? t('contact.verifie') : t('contact.chiffrementAide') },
-    { icon: Timer, color: colors.text, label: t('contact.ephemeres'), sub: ephemeral ? ephemeralLabel(ephemeral) : t('contact.ephemeresCoupes'), onPress: () => onOpen('ephemeral') },
-    { icon: Bell, color: colors.text, label: t('contact.notifications'), sub: notificationsLabel(contactKey), onPress: onNotifications },
-    { icon: Trash2, color: colors.text, label: t('contact.vider'), sub: t('contact.viderAide'), onPress: confirmClear },
-  ];
+  const lines: CardLine[] = [];
+  if (partner && mood && mood.at >= lastMoodReset(now)) lines.push({ icon: 'moon', text: `${t(`humeur.${mood.mood}`)}, ${relativeTime(mood.at, now)}` });
+  if (partner && track) lines.push({ icon: 'note', text: isListeningNow(track, now) ? track.title : `${track.title}, ${relativeTime(track.at, now)}` });
+  const { theirs: theirPlace } = placesOf(contactKey, false, now);
+  const away = distanceBetween(contactKey, located, now);
+  if (theirPlace) {
+    const city = nearestCity(theirPlace);
+    const where = away !== null ? t('lumiere.aDistance', { distance: formatDistance(away, t('position.virgule')) }) : (city ?? '');
+    if (where) lines.push({ icon: 'pin', text: theirPlace.once ? where : t('lumiere.partageDirect', { texte: where }) });
+  }
+
+  // Messages éphémères : l'interrupteur les coupe, ou demande d'abord leur durée.
+  const toggleEphemeral = (on: boolean) => {
+    if (!on) {
+      chat.setEphemeral(contactKey, 0);
+      return;
+    }
+    showDialog(t('ephemere.titre'), t('ephemere.aide'), [
+      ...EPHEMERAL_CHOICES.map((seconds) => ({ label: ephemeralLabel(seconds), onPress: () => chat.setEphemeral(contactKey, seconds) })),
+      { label: t('commun.annuler'), style: 'cancel' as const },
+    ]);
+  };
 
   return (
-    <Screen>
-      {/* Nébula : son profil sur le fond Horizon à grain des planches. */}
-      <PageBackdrop page="contact" />
-      <Header title="" onBack={onBack} />
+    <Screen lit>
+      <PageBackdrop page="contact" light={LIGHT} />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.identity}>
-            <Reanimated.View style={avatarStyle}>
-              <AvatarViewer photoUri={profile.photo_uri} label={t('contact.photoGrand')} name={initialName} onHeart={isNew ? undefined : () => chat.sendThought(contactKey)}>
-                <Avatar uri={profile.photo_uri} size={AVATAR} />
-              </AvatarViewer>
-              {online && <Reanimated.View entering={popIn()} exiting={popOut()} style={styles.onlineDot} />}
-            </Reanimated.View>
-            <Text style={styles.name} numberOfLines={1}>{initialName}</Text>
-            <Reanimated.Text key={presence} entering={enterUp(0)} style={[styles.presence, online && styles.presenceOnline]} numberOfLines={1}>
-              {presence}
-            </Reanimated.Text>
-          </View>
+        <Reanimated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={[styles.content, { paddingTop: Math.max(12, 44 - top) }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <Rise style={styles.header}>
+            <Round icon="back" size={44} label={t('commun.retour')} onPress={onBack} />
+            <View style={styles.flex} />
+            <Round icon="bell" size={44} active={muted} role="switch" label={muted ? t('contact.silencieux') : t('contact.couperSon')} onPress={toggleMute} />
+          </Rise>
 
-          {/* Quatre actions sur une rangée, l'une après l'autre (personnaliser et la position ont leur place
-              dans le Profil et l'onglet Carte). */}
-          <View style={styles.actions}>
-            {[
-              { icon: MessageCircle, label: t('contact.ecrire'), onPress: () => onOpen() },
-              { icon: Search, label: t('contact.rechercher'), onPress: () => onOpen('search') },
-              { icon: muted ? VolumeX : Volume2, label: muted ? t('contact.silencieux') : t('contact.couperSon'), on: muted, onPress: toggleMute },
-              { icon: Timer, label: t('contact.actionEphemeres'), on: !!ephemeral, onPress: () => onOpen('ephemeral') },
-            ].map((action, index) => (
-              <Reanimated.View key={index} entering={enterUp(10, 280, 60 + index * 35)} style={styles.actionSlot}>
-                <ActionCard icon={action.icon} label={action.label} on={action.on} onPress={action.onPress} />
-              </Reanimated.View>
-            ))}
-          </View>
+          <Rise i={1} style={styles.cardWrap}>
+            <ContactCard
+              k={k}
+              width={width - 2 * SIDE}
+              name={initialName}
+              photoUri={profile.photo_uri}
+              status={presence}
+              lines={lines}
+              code={code}
+              verified={verified}
+              onVerify={() => {
+                haptics.success();
+                onVerify();
+              }}
+              onHeart={() => chat.sendThought(contactKey)}
+            />
+          </Rise>
 
-          <CropTabs
-            options={[
-              { value: 'profile', label: t('contact.ongletProfil') },
-              { value: 'media', label: t('contact.ongletMediasNombre', { n: messages.length }) },
-            ]}
-            value={tab}
-            onChange={setTab}
-            style={styles.tabs}
-          />
+          <Rise i={2} style={styles.actions}>
+            <RoundAction turn={0} icon="chat" label={t('contact.ecrire')} onPress={() => onOpen()} />
+            <RoundAction
+              turn={1.5}
+              icon="phone"
+              viewRef={callRef}
+              label={t('nous.appeler')}
+              onPress={() => chat.startCall(contactKey, false)}
+              onLongPress={() => callFrom(callRef, () => chat.startCall(contactKey, false), () => chat.startCall(contactKey, true))}
+            />
+            <RoundAction turn={3} icon="pin" label={t('lumiere.distance')} onPress={onMap} />
+            {spotifyAvailable() ? <RoundAction turn={4.5} icon="note" label={t('musique.titre')} onPress={onMusic} /> : <RoundAction turn={4.5} icon="search" label={t('contact.rechercher')} onPress={() => onOpen('search')} />}
+          </Rise>
 
-          <Reanimated.View key={tab} entering={enterUp(10, TAB_MS)} style={styles.tabContent}>
-            {tab === 'media' ? (
-              <ContactMedia messages={messages} />
-            ) : (
-              <>
-                {/* Nébula : sa position et ce qu'il écoute, en tête de sa fiche. */}
-                <PartnerNowCard contactKey={contactKey} name={initialName} />
-                <View style={styles.card}>
-                  {rows.map(({ icon: Icon, color, label, sub, onPress }, index) => (
-                    <WakePressable key={label} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [styles.row, index > 0 && styles.rowDivider, pressed && styles.rowPressed]}>
-                      <Icon size={20} color={color} strokeWidth={1.8} />
-                      <View style={styles.rowText}>
-                        <Text style={styles.rowLabel}>{label}</Text>
-                        <Text style={styles.rowSub}>{sub}</Text>
-                      </View>
-                      {onPress && <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />}
-                    </WakePressable>
-                  ))}
-                </View>
+          <Rise i={3} style={styles.below}>
+            <SettingsGroup>
+              <SettingRow icon={Timer} label={t('contact.ephemeres')} detail={ephemeral ? ephemeralLabel(ephemeral) : undefined} right={<Toggle value={!!ephemeral} onChange={toggleEphemeral} label={t('contact.ephemeres')} />} />
+              <SettingRow icon={Bell} label={t('contact.notifications')} detail={notificationsLabel(contactKey)} onPress={onNotifications} />
+              <SettingRow icon={Search} label={t('contact.rechercher')} onPress={() => onOpen('search')} />
+              <SettingRow icon={Trash2} label={t('contact.vider')} detail={t('contact.viderAide')} onPress={confirmClear} />
+            </SettingsGroup>
 
-                <View style={styles.card}>
+            <CropTabs
+              options={[
+                { value: 'profile', label: t('contact.ongletProfil') },
+                { value: 'media', label: t('contact.ongletMediasNombre', { n: messages.length }) },
+              ]}
+              value={tab}
+              onChange={setTab}
+            />
+
+            <Reanimated.View key={tab} entering={enterUp(10, TAB_MS)} style={styles.tabContent}>
+              {tab === 'media' ? (
+                <ContactMedia messages={messages} />
+              ) : (
+                <>
+                  {/* Nébula : sa position et ce qu'il écoute, en images. */}
+                  <PartnerNowCard contactKey={contactKey} name={initialName} />
                   {nameField}
                   {renamed && (
-                    <Reanimated.View entering={enterUp(6)} exiting={popOut()} style={styles.save}>
-                      <Button label={t('commun.enregistrer')} icon={Check} onPress={() => onSave(name.trim())} />
+                    <Reanimated.View entering={enterUp(6)} exiting={popOut()}>
+                      <LightButton label={t('commun.enregistrer')} icon="check" color="violet" onPress={() => onSave(name.trim())} />
                     </Reanimated.View>
                   )}
-                </View>
-
-              </>
-            )}
-          </Reanimated.View>
-        </ScrollView>
+                </>
+              )}
+            </Reanimated.View>
+          </Rise>
+        </Reanimated.ScrollView>
       </KeyboardAvoidingView>
     </Screen>
   );
 }
+
+// Une grande nappe pâle derrière la carte, qui passe lentement d'un bord à l'autre.
+const LIGHT: Light = { arc: [0.5, 290 / 328, -90, 0.2, 0.62, 0.62, 1.1, 0.5], idle: [...sway(X, 0.3, 11), ...pulse(FORCE, 0.25, 8)] };
 
 const useStyles = createStyles((colors) => ({
   flex: {
     flex: 1,
   },
   content: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: SIDE,
     paddingBottom: spacing.lg,
   },
-  identity: {
+  header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
   },
-  onlineDot: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 4,
-    borderColor: colors.background,
-    backgroundColor: colors.signatureStrong,
+  cardWrap: {
+    marginTop: 14,
   },
-  name: {
-    marginTop: spacing.sm,
-    fontSize: 24,
-    fontWeight: '700',
-    letterSpacing: -0.4,
-    color: colors.text,
-  },
-  presence: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  presenceOnline: {
-    color: colors.signatureStrong,
-  },
-  // Une rangée de quatre.
   actions: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginTop: 18,
+    marginTop: 26,
   },
-  actionSlot: {
-    flexBasis: '22%',
-    flexGrow: 1,
-  },
-  actionOn: {
-    backgroundColor: colors.signature,
-  },
-  action: {
-    height: 64,
-    paddingHorizontal: 6,
-    borderRadius: radius.md,
-    backgroundColor: fixed.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  actionLabel: {
-    fontSize: 11,
-    color: colors.text,
-  },
-  tabs: {
-    marginTop: 18,
+  below: {
+    marginTop: 20,
+    gap: 18,
   },
   tabContent: {
-    paddingTop: spacing.md,
-    gap: 10,
-  },
-  card: {
-    borderRadius: 18,
-    backgroundColor: fixed.card,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-  },
-  rowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  rowPressed: {
-    backgroundColor: colors.elevatedActive,
-  },
-  rowText: {
-    flex: 1,
-  },
-  rowLabel: {
-    fontSize: 15,
-    color: colors.text,
-  },
-  rowSub: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  nameBox: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    gap: spacing.sm,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: colors.textMuted,
+    gap: 14,
   },
   input: {
-    height: 48,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
+    height: 56,
+    borderRadius: 28,
+    paddingHorizontal: 22,
+    marginBottom: 2,
     fontSize: 16,
     color: colors.text,
-    backgroundColor: colors.background,
-  },
-  save: {
-    paddingHorizontal: 14,
-    paddingBottom: 12,
+    backgroundColor: fixed.light.small,
   },
 }));

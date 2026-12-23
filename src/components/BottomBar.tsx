@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState, type RefObject } from 'react';
+import { findNodeHandle, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Reanimated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { NebulaBlurView } from '../../modules/pear-native/blur';
 import { haptics } from '../haptics';
 import { t } from '../i18n';
 import { Glyph, type GlyphName } from '../light/Glyph';
@@ -16,20 +17,23 @@ import { useNavigationBarHeight } from './ui';
 
 export type Tab = 'home' | 'map' | 'profile';
 
-// Planche « Une seule lumière » : une barre calme, d'une couleur pleine, et un petit trait qui glisse sous la
-// page ouverte. Nous, Conversation, Photo, Carte, Profil : la conversation et la photo s'ouvrent par-dessus,
-// et la barre descend alors hors de l'écran.
+// Une barre calme, floutée en direct, et un petit trait qui glisse sous la page ouverte. Nous (le lys), Photo,
+// Position, Profil et réglages : la photo s'ouvre par-dessus, et la barre descend alors hors de l'écran.
 const BAR_HEIGHT = 60;
 const SIDE = 20;
 const MARK_WIDTH = 16;
 const SLIDE_MS = 450;
 const HIDDEN_SHIFT = 90;
 const LILY_SIZE = 24;
+// Le flou de ce qui passe dessous (écart type en points), un peu plus vif, sous un voile sombre.
+const BLUR = 28;
+const SATURATION = 1.5;
+// La cible du flou peut être montée un peu après la barre : on la cherche quelques images, pas plus.
+const FIND_TARGET_FRAMES = 120;
 
-type Slot = { id: Tab | 'chat' | 'camera'; icon: GlyphName | 'lily'; label: string };
+type Slot = { id: Tab | 'camera'; icon: GlyphName | 'lily'; label: string };
 const SLOTS: Slot[] = [
   { id: 'home', icon: 'lily', label: t('lumiere.nous') },
-  { id: 'chat', icon: 'chat', label: t('lumiere.conversation') },
   { id: 'camera', icon: 'camera', label: t('lumiere.photo') },
   { id: 'map', icon: 'pin', label: t('carte.titre') },
   { id: 'profile', icon: 'user', label: t('profil.titre') },
@@ -61,13 +65,14 @@ type Props = {
   active: Tab;
   onChange: (tab: Tab) => void;
   // null : pas encore de moitié, rien à ouvrir.
-  onChat: (() => void) | null;
   onCamera: (() => void) | null;
   // Le décalage des pages pendant un glissé entre onglets (App.tsx) ; le trait le suit.
   drag: SharedValue<number>;
+  // Les pages, que la barre floute.
+  blurTarget: RefObject<unknown>;
 };
 
-export function BottomBar({ shown, active, onChange, onChat, onCamera, drag }: Props) {
+export function BottomBar({ shown, active, onChange, onCamera, drag, blurTarget }: Props) {
   const { width } = useWindowDimensions();
   const bottom = useNavigationBarHeight();
   const slotWidth = (width - SIDE * 2) / SLOTS.length;
@@ -107,8 +112,7 @@ export function BottomBar({ shown, active, onChange, onChat, onCamera, drag }: P
 
   const press = (slot: Slot) => {
     haptics.select();
-    if (slot.id === 'chat') onChat?.();
-    else if (slot.id === 'camera') onCamera?.();
+    if (slot.id === 'camera') onCamera?.();
     else if (slot.id === active) emitTabReselect(slot.id);
     else onChange(slot.id);
   };
@@ -121,11 +125,11 @@ export function BottomBar({ shown, active, onChange, onChat, onCamera, drag }: P
   const back = () => at.set(withTiming(place, { duration: SLIDE_MS, easing: LIGHT_EASE }));
   const choose = (index: number) => {
     const slot = SLOTS[index];
-    const closed = (slot.id === 'chat' && !onChat) || (slot.id === 'camera' && !onCamera);
+    const closed = slot.id === 'camera' && !onCamera;
     if (closed || slot.id === active) back();
     else {
       press(slot);
-      if (slot.id === 'chat' || slot.id === 'camera') back();
+      if (slot.id === 'camera') back();
     }
   };
   const pan = usePanGesture({
@@ -151,14 +155,40 @@ export function BottomBar({ shown, active, onChange, onChat, onCamera, drag }: P
     },
   });
 
+  // Le numéro natif des pages : la vue floue les retrouve elle-même à chaque image dès qu'il est connu.
+  const [targetId, setTargetId] = useState<number | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    let tries = 0;
+    const find = () => {
+      const id = blurTarget.current ? findNodeHandle(blurTarget.current as never) : null;
+      if (id) setTargetId(id);
+      else if (tries++ < FIND_TARGET_FRAMES) frame = requestAnimationFrame(find);
+    };
+    find();
+    return () => cancelAnimationFrame(frame);
+  }, [blurTarget]);
+
   return (
     <View pointerEvents="box-none" style={[styles.wrapper, { bottom: bottom + spacing.md }]}>
       <Reanimated.View pointerEvents={shown ? 'auto' : 'none'} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'} style={barStyle}>
         <GestureDetector gesture={pan}>
           <View collapsable={false} style={styles.bar} accessibilityRole="tablist">
+            <NebulaBlurView
+              pointerEvents="none"
+              style={StyleSheet.absoluteFill}
+              targetId={targetId}
+              blurRadius={BLUR}
+              saturation={SATURATION}
+              tint={fixed.tabBarTint}
+              fallbackColor={fixed.tabBarFallback}
+              edgeColor={fixed.tabBarEdge}
+              edgeWidth={1}
+              cornerRadius={BAR_HEIGHT / 2}
+            />
             <Reanimated.View style={[styles.mark, mark]} />
             {SLOTS.map((slot) => (
-              <SlotButton key={slot.id} slot={slot} active={slot.id === active} disabled={(slot.id === 'chat' && !onChat) || (slot.id === 'camera' && !onCamera)} onPress={() => press(slot)} />
+              <SlotButton key={slot.id} slot={slot} active={slot.id === active} disabled={slot.id === 'camera' && !onCamera} onPress={() => press(slot)} />
             ))}
           </View>
         </GestureDetector>
@@ -169,7 +199,7 @@ export function BottomBar({ shown, active, onChange, onChat, onCamera, drag }: P
 
 const styles = StyleSheet.create({
   wrapper: { position: 'absolute', left: SIDE, right: SIDE },
-  bar: { height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, backgroundColor: fixed.light.bar, flexDirection: 'row', overflow: 'hidden' },
+  bar: { height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, flexDirection: 'row', overflow: 'hidden' },
   mark: { position: 'absolute', left: 0, bottom: 9, width: MARK_WIDTH, height: 3, borderRadius: 2, backgroundColor: fixed.light.lilac },
   slot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.4 },

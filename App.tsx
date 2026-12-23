@@ -58,6 +58,7 @@ import { MapScreen } from './src/screens/MapScreen';
 import { onOpenMap } from './src/map/openMap';
 import { AppearancePage, BackupPage, NotificationsPage, PermissionsPage, PrivacyPage, SettingsPage, UpdatesPage } from './src/screens/settings/SettingsPages';
 import { Contact, hasIdentity, loadContacts, loadOrCreateIdentity, saveContacts } from './src/storage';
+import { NebulaBlurTarget } from './modules/pear-native/blur';
 import { RootLight } from './src/light/LightView';
 import { captureGlides, CLOCK_MS, glideBack, LightPage, showGlides, startClock } from './src/light/page';
 import { setLightPage } from './src/light/store';
@@ -572,6 +573,8 @@ function App() {
       .catch((e) => log.warn('autorisations', e));
   }, [active, onboarding, identity]);
 
+  // Ce qui passe sous la barre du bas, qu'elle floute.
+  const pagesRef = useRef<unknown>(null);
   // L'onglet voisin affiché pendant le glissement : 1 à droite (suivant), -1 à gauche (précédent).
   const [neighbor, setNeighbor] = useState<{ name: string; side: 1 | -1 } | null>(null);
   const latestRouteName = useRef(route.name);
@@ -834,10 +837,10 @@ function App() {
     if (current.name === 'camera') {
       return (
         <CameraScreen
-          contacts={contacts}
-          to={current.to}
+          partner={contacts.find((contact) => !contact.pending) ?? null}
           onSent={(publicKey) => setRoute({ name: 'chat', publicKey })}
           onRecordingChange={setFilming}
+          onClose={() => setRoute(parentOf(current) ?? { name: 'home' })}
         />
       );
     }
@@ -951,6 +954,8 @@ function App() {
           onBack={() => backFromContact(publicKey)}
           onOpen={(intent) => setRoute({ name: 'chat', publicKey, intent })}
           onNotifications={() => setRoute({ name: 'notifications', publicKey })}
+          onMap={() => setRoute({ name: 'map', focus: publicKey })}
+          onMusic={() => setRoute({ name: 'music' })}
           onSave={(name) => {
             // Un nouveau contact attend que l'autre accepte la demande ; un contact connu reste tel quel.
             const pending = saved ? saved.pending : true;
@@ -1136,7 +1141,7 @@ function App() {
       <View collapsable={false} style={StyleSheet.absoluteFill}>
       <GestureDetector gesture={pageSwipe}>
       <View collapsable={false} style={StyleSheet.absoluteFill}>
-      <View style={[StyleSheet.absoluteFill, styles.pages]}>
+      <NebulaBlurTarget ref={pagesRef} style={[StyleSheet.absoluteFill, styles.pages]}>
       {identity && !error && <RootLight />}
       {/* L'onglet quitté garde sa clé : React garde la page telle quelle le temps du fondu. */}
       {leavingTab && routeKey(leavingTab) !== currentKey && (
@@ -1184,7 +1189,7 @@ function App() {
           <LayoutAnimationConfig skipEntering>{render(tabRoute(neighbor.name), true)}</LayoutAnimationConfig>
         </NeighborLayer>
       )}
-      </View>
+      </NebulaBlurTarget>
       </View>
       </GestureDetector>
       </View>
@@ -1205,12 +1210,12 @@ function App() {
         <BottomBar
           shown={TAB_ROUTES.includes(route.name)}
           drag={tabDrag}
+          blurTarget={pagesRef}
           active={(TAB_ROUTES.includes(route.name) ? route.name : lastTab.current) as Tab}
           onChange={(tab) => {
             barArrival.current = tab;
             setRoute(tabRoute(tab));
           }}
-          onChat={partnerKey ? () => setRoute({ name: 'chat', publicKey: partnerKey }) : null}
           onCamera={partnerKey ? () => setRoute({ name: 'camera', to: partnerKey, from: 'home' }) : null}
         />
       )}

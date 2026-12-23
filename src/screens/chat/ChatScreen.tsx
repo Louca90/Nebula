@@ -14,16 +14,15 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { haptics } from '../../haptics';
 import * as Sharing from 'expo-sharing';
-import { Bell, Copy, Download, Forward, Images, Pencil, Pin, PinOff, Reply, Search, Send, Sticker, Timer, Trash2, UserRound } from 'lucide-react-native';
+import { Bell, Copy, Download, Images, Pencil, Pin, PinOff, Reply, Search, Send, Sticker, Timer, Trash2, UserRound } from 'lucide-react-native';
 
-import { deleteMessages, getContactProfile, getLastMessage, getContactRows, getConversationSettings, getMutedKinds, getDraft, getMessagePosition, getMessages, getMessageTimeAt, getNewerMessageTime, getPeerState, getPinnedMessages, isBlocked, Message, setDraft as saveDraft } from '../../chat/database';
+import { deleteMessages, getContactProfile, getLastMessage, getConversationSettings, getMutedKinds, getDraft, getMessagePosition, getMessages, getMessageTimeAt, getNewerMessageTime, getPeerState, getPinnedMessages, isBlocked, Message, setDraft as saveDraft } from '../../chat/database';
 import { formatSize, MAX_FILE_BYTES } from '../../chat/files';
 import { exportCopy, openMedia, retainOpenedMedia, saveToGallery, useMediaUri, videoThumbnail } from '../../chat/media';
 import { ALBUM_MAX, albumAt, GroupPosition, groupPosition } from '../../chat/grouping';
 import { chat, PickedFile } from '../../chat/manager';
 import { MESSAGE_PAGE_SIZE } from '../../config';
 import { showDialog } from '../../components/dialog';
-import { ContactPickerSheet } from '../../components/ContactPickerSheet';
 import { MediaPicker } from '../../components/MediaPicker';
 import { LilyMark } from '../../components/Lily';
 import { Screen } from '../../components/ui';
@@ -36,13 +35,13 @@ import { ChatMenu, ChatMenuItem } from './components/ChatMenu';
 import { CallDrop } from './components/CallDrop';
 import { ProfilePeek } from './components/ProfilePeek';
 
-import { BellIcon, CopyIcon, PinIcon, SearchIcon, TrashIcon, SendIcon, ReplyIcon, PencilIcon, DownloadIcon, ForwardIcon, PinOffIcon, UserRoundIcon, TimerIcon, ImagesIcon, StickerIcon } from '../../components/AnimatedIcons';
+import { BellIcon, CopyIcon, PinIcon, SearchIcon, TrashIcon, SendIcon, ReplyIcon, PencilIcon, DownloadIcon, PinOffIcon, UserRoundIcon, TimerIcon, ImagesIcon, StickerIcon } from '../../components/AnimatedIcons';
 import { LocationSheet, ShareChoice } from './components/LocationSheet';
 import { DraftPreviewCard } from './components/LinkPreview';
 import { PreparingCard } from './components/PreparingCard';
 import { StickerSheet } from './components/StickerSheet';
 import { useDraftPreview } from '../../chat/linkPreview';
-import { isSelf, SELF } from '../../chat/self';
+import { isSelf } from '../../chat/self';
 import { EPHEMERAL_CHOICES } from '../../chat/ephemeral';
 import { useEphemeralPull } from './hooks/useEphemeralPull';
 import { PullPear, PullView } from '../../components/pull';
@@ -114,7 +113,6 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   // 'once' : ouverte par la tuile « Une fois », vue unique déjà choisie.
   const [galleryOpen, setGalleryOpen] = useState<boolean | 'once'>(false);
   const [toast, setToast] = useState<{ text: string; token: number; tone?: Tone } | null>(null);
-  const [forwarding, setForwarding] = useState<Message | null>(null);
   const [showingReactions, setShowingReactions] = useState<Message | null>(null);
   const [scheduling, setScheduling] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -547,9 +545,6 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     ...(isSticker(message) && !message.mine && message.file_uri && !isMediaDeleted(message) && message.status !== 'receiving' && message.status !== 'offered'
       ? [{ label: t('stickers.ajouterAMes'), icon: Sticker, animated: StickerIcon, onPress: () => keepSticker(message) }]
       : []),
-    ...(message.kind !== 'text' && (!message.file_uri || message.status === 'offered' || message.status === 'receiving')
-      ? []
-      : [{ label: t('transfert.transferer'), icon: Forward, animated: ForwardIcon, onPress: () => setForwarding(message) }]),
     message.pinned
       ? { label: t('chat.desepingler'), icon: PinOff, animated: PinOffIcon, onPress: () => chat.pin(contactKey, message.id, false) }
       : { label: t('chat.epingler'), icon: Pin, animated: PinIcon, onPress: () => chat.pin(contactKey, message.id, true) },
@@ -856,25 +851,6 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
               name={name}
               avatar={contactPhoto}
               onClose={() => setShowingReactions(null)}
-            />
-          )}
-          {forwarding && (
-            <ContactPickerSheet
-              title={t('transfert.titre')}
-              contacts={[
-                ...getContactRows()
-                  .filter((row) => !isBlocked(row.public_key))
-                  .map((row) => ({ publicKey: row.public_key, name: row.name, ...(row.state === 'pending' ? { pending: true } : {}) })),
-                // Garder un message pour soi : il se transfère aussi vers ses notes.
-                ...(isSelf(contactKey) ? [] : [{ publicKey: SELF, name: t('notes.titre') }]),
-              ]}
-              onClose={() => setForwarding(null)}
-              onSend={(keys) => {
-                chat
-                  .forward(forwarding, keys)
-                  .then(() => setToast({ text: keys.length > 1 ? t('transfert.envoyesN', { n: keys.length }) : t('transfert.envoye'), token: Date.now() }))
-                  .catch((e) => showDialog(t('chat.envoiImpossible'), String(e)));
-              }}
             />
           )}
           </View>

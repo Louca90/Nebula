@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { addShareListener, setShareShortcuts, SharedMedia, takeSharedMedia } from '../../modules/pear-native';
@@ -8,36 +8,26 @@ import { chat } from '../chat/manager';
 import { t } from '../i18n';
 import { log } from '../log';
 import { Contact } from '../storage';
-import { ContactPickerSheet } from './ContactPickerSheet';
 import { showDialog } from './dialog';
 
-// Photos et vidéos partagées vers Pear depuis la galerie ou une autre app (lot 12) : on choisit un ou
-// plusieurs contacts, chacun reçoit sa propre copie, chiffrée avec sa propre clé, puis la conversation
-// s'ouvre. Rien ne part sans ce choix.
+// Photos, vidéos, liens et fichiers partagés vers Nébula depuis la galerie ou une autre app : comme vous n'êtes que
+// deux, tout part chez l'autre après une seule question, puis la conversation s'ouvre.
 export function ShareReceiver({ contacts, ready, onSent }: { contacts: Contact[]; ready: boolean; onSent: (publicKey: string) => void }) {
-  const [shared, setShared] = useState<SharedMedia[] | null>(null);
-  const contactsRef = useRef(contacts);
-  contactsRef.current = contacts;
-  const sendRef = useRef<(items: SharedMedia[], keys: string[]) => Promise<void>>(async () => {});
+  const partner = contacts.find((contact) => !contact.pending) ?? null;
+  const receive = useRef<(items: SharedMedia[]) => void>(() => {});
 
   const check = useCallback(() => {
     takeSharedMedia()
-      .then((items) => {
-        if (items.length === 0) return;
-        // Choisi directement dans le menu Partager : le contact est déjà connu, pas de sélecteur.
-        const target = items[0].contact;
-        if (target && contactsRef.current.some((contact) => contact.publicKey === target && !contact.pending)) void sendRef.current(items, [target]);
-        else setShared(items);
-      })
+      .then((items) => items.length > 0 && receive.current(items))
       .catch((e) => log.warn('partage reçu', e));
   }, []);
 
-  // Les 4 contacts les plus récents sont proposés directement dans le menu Partager d'Android.
+  // L'autre est proposé directement dans le menu Partager d'Android.
   const recent = contacts
     .filter((contact) => !contact.pending)
     .map((contact) => ({ key: contact.publicKey, name: contact.name, at: getLastMessage(contact.publicKey)?.created_at ?? 0 }))
     .sort((a, b) => b.at - a.at)
-    .slice(0, 4);
+    .slice(0, 1);
   // Chaque raccourci porte la photo de profil du contact : le menu Partager l'affiche en grand, avec la
   // petite icône de Pear en badge. La photo, chiffrée sur le disque, est lue depuis sa copie déchiffrée.
   const recentJson = JSON.stringify(recent.map(({ key, name }) => ({ key, name, photo: getContactProfile(key).photo_uri })));
@@ -74,49 +64,47 @@ export function ShareReceiver({ contacts, ready, onSent }: { contacts: Contact[]
     };
   }, [ready, check]);
 
-  if (!shared) return null;
-
-  const sendTo = async (items: SharedMedia[], keys: string[]) => {
+  const send = async (key: string, items: SharedMedia[]) => {
     try {
-      for (const [index, key] of keys.entries()) {
-        for (const item of items) {
-          // Nébula : un texte ou un lien partagé devient un message.
-          if (item.text) {
-            chat.send(key, item.text);
-            continue;
-          }
-          // L'envoi déplace le fichier du cache : chaque contact sauf le dernier reçoit une copie.
-          // Nébula : photo, vidéo, ou n'importe quel autre fichier (envoyé comme document, avec son nom).
-          const video = item.mime.startsWith('video/');
-          const image = item.mime.startsWith('image/') && item.mime !== 'image/svg+xml';
-          await chat.sendFile(key, {
-            uri: item.uri,
-            name: video ? 'video.mp4' : image ? 'photo.jpg' : (item.name ?? t('partage.fichier')),
-            size: item.size,
-            mime: item.mime,
-            kind: video ? 'video' : image ? 'image' : 'file',
-            keepSource: index < keys.length - 1,
-          });
+      for (const item of items) {
+        // Un texte ou un lien partagé devient un message.
+        if (item.text) {
+          chat.send(key, item.text);
+          continue;
         }
+        // Photo, vidéo, ou n'importe quel autre fichier (envoyé comme document, avec son nom).
+        const video = item.mime.startsWith('video/');
+        const image = item.mime.startsWith('image/') && item.mime !== 'image/svg+xml';
+        await chat.sendFile(key, {
+          uri: item.uri,
+          name: video ? 'video.mp4' : image ? 'photo.jpg' : (item.name ?? t('partage.fichier')),
+          size: item.size,
+          mime: item.mime,
+          kind: video ? 'video' : image ? 'image' : 'file',
+        });
       }
-      if (keys[0]) onSent(keys[0]);
+      onSent(key);
     } catch (e) {
       showDialog(t('chat.envoiImpossible'), String(e));
     }
   };
-  sendRef.current = sendTo;
-  const send = (keys: string[]) => {
-    const items = shared;
-    setShared(null);
-    return sendTo(items, keys);
+  receive.current = (items) => {
+    if (!partner) return;
+    // Choisi par son nom dans le menu Partager : pas besoin de redemander.
+    if (items[0].contact === partner.publicKey) {
+      send(partner.publicKey, items);
+      return;
+    }
+    showDialog(
+      t('lumiere.partagerQuestion', { nom: partner.name }),
+      items.length > 1 ? t('lumiere.partagerElements', { n: items.length }) : undefined,
+      [
+        { label: t('commun.annuler'), style: 'cancel' },
+        { label: t('editeur.envoyer'), onPress: () => send(partner.publicKey, items) },
+      ],
+      { icon: 'send' },
+    );
   };
 
-  return (
-    <ContactPickerSheet
-      title={shared.length > 1 ? t('partage.envoyerPlusieurs', { n: shared.length }) : t('partage.envoyer')}
-      contacts={contacts.filter((contact) => !contact.pending)}
-      onSend={send}
-      onClose={() => setShared(null)}
-    />
-  );
+  return null;
 }
