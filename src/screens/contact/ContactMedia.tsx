@@ -14,7 +14,7 @@ import { showDialog } from '../../components/dialog';
 import { PlayIcon } from '../../components/PlayIcon';
 import { usePressFeedback } from '../../components/ui';
 import { dateLocale, t } from '../../i18n';
-import { LiquidFill } from '../../components/liquid';
+import { ToneFill } from '../../light/parts';
 import { EmptyState } from '../../components/EmptyState';
 import { DURATION, EASE, enterUp, morph, spring, timing } from '../../motion';
 import { createStyles, fixed, radius, spacing, useColors } from '../../theme';
@@ -141,7 +141,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
   return (
     <Pressable onPress={onPress} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} accessibilityRole="button" accessibilityState={{ selected: on }}>
       <Reanimated.View style={[styles.chip, chipStyle, feedback.style]}>
-        <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, fillStyle]}>{on && <LiquidFill sheen seed={label.length} />}</Reanimated.View>
+        <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, fillStyle]}>{on && <ToneFill seed={label.length} />}</Reanimated.View>
         <Reanimated.Text style={[styles.chipLabel, labelStyle]}>{label}</Reanimated.Text>
       </Reanimated.View>
     </Pressable>

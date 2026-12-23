@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { AudioPlayer, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import Reanimated, { interpolate, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
@@ -11,7 +11,7 @@ import { PauseIcon, PlayIcon } from '../../../components/PlayIcon';
 import { IconButton } from '../../../components/ui';
 import { haptics } from '../../../haptics';
 import { timing } from '../../../motion';
-import { BubblePalette, radius, spacing } from '../../../theme';
+import { BubblePalette, radius, spacing, textSheet } from '../../../theme';
 
 import { SeekBar } from './SeekBar';
 import { Waveform } from './Waveform';
@@ -229,7 +229,7 @@ function PlayPause({ playing, color }: { playing: boolean; color: string }) {
   );
 }
 
-const localStyles = StyleSheet.create({
+const localStyles = textSheet({
   voice: {
     flexDirection: 'row',
     alignItems: 'center',

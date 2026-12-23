@@ -4,7 +4,6 @@ import { Mic } from 'lucide-react-native';
 import Reanimated, { cancelAnimation, Easing, interpolate, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { Avatar } from '../../../components/ui';
 import { EASE } from '../../../motion';
 import { BubblePalette, createStyles, motion, spacing } from '../../../theme';
 import { t } from '../../../i18n';
@@ -68,12 +67,10 @@ export function TypingBubble({
   typing,
   recording = false,
   palette,
-  avatar,
 }: {
   typing: boolean;
   recording?: boolean;
   palette: BubblePalette;
-  avatar?: string | null;
 }) {
   const styles = useStyles();
   const [shown, setShown] = useState(typing);
@@ -113,9 +110,6 @@ export function TypingBubble({
   if (!shown) return null;
   return (
     <Reanimated.View accessibilityLabel={voice ? t('chat.enregistreVocal') : t('chat.ecrit')} style={[styles.row, rowStyle]}>
-      <View style={styles.avatarSlot}>
-        <Avatar uri={avatar} size={28} />
-      </View>
       <View style={[styles.bubble, voice && styles.voiceBubble, { backgroundColor: palette.background }]}>
         {voice ? (
           <RecordingContent pulse={pulse} palette={palette} />
@@ -134,10 +128,6 @@ const useStyles = createStyles(() => ({
     alignSelf: 'flex-start',
     gap: 6,
     marginTop: 10,
-  },
-  avatarSlot: {
-    width: 28,
-    marginBottom: 2,
   },
   bubble: {
     flexDirection: 'row',

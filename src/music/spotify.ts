@@ -29,12 +29,16 @@ export type Track = {
   playing: boolean;
   // Quand c'était vrai : maintenant pour un morceau en cours, l'heure d'écoute sinon.
   at: number;
+  // Où en était le morceau à ce moment-là, et sa durée (ms). Absents : un téléphone pas encore à jour, ou un
+  // morceau déjà fini.
+  position?: number;
+  length?: number;
 };
 // history : ses derniers morceaux, gardés seulement sur ce téléphone (la pile de pochettes, planche 11).
 export type Music = { mine: Track | null; theirs: Track | null; history?: Track[] };
 
 export const HISTORY_MAX = 5;
-const sameTrack = (a: Track, b: Track) => a.title === b.title && a.artist === b.artist;
+export const sameTrack = (a: Track, b: Track) => a.title === b.title && a.artist === b.artist;
 
 // Le morceau reçu passe en haut de la pile ; s'il y était déjà plus bas, il remonte (pas de doublon).
 export function pushHistory(history: Track[] | undefined, track: Track, max = HISTORY_MAX): Track[] {
@@ -140,9 +144,9 @@ async function accessToken(): Promise<string | null> {
   return (await requestTokens({ grant_type: 'refresh_token', refresh_token: tokens.refresh }))?.access ?? null;
 }
 
-type SpotifyTrack = { name?: string; artists?: { name?: string }[]; album?: { images?: { url: string; width?: number }[] }; external_urls?: { spotify?: string } };
+type SpotifyTrack = { name?: string; duration_ms?: number; artists?: { name?: string }[]; album?: { images?: { url: string; width?: number }[] }; external_urls?: { spotify?: string } };
 
-function toTrack(item: SpotifyTrack | undefined, playing: boolean, at: number): Track | null {
+function toTrack(item: SpotifyTrack | undefined, playing: boolean, at: number, position?: number | null): Track | null {
   if (!item?.name) return null;
   const images = [...(item.album?.images ?? [])].sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
   const art = images.find((image) => (image.width ?? 0) >= 300)?.url ?? images[images.length - 1]?.url ?? null;
@@ -153,7 +157,22 @@ function toTrack(item: SpotifyTrack | undefined, playing: boolean, at: number): 
     url: item.external_urls?.spotify ?? null,
     playing,
     at,
+    ...timing(position, item.duration_ms),
   };
+}
+
+const MAX_LENGTH_MS = 24 * 3600 * 1000;
+// L'avancée et la durée, seulement si les deux sont là et se tiennent.
+function timing(position: unknown, length: unknown): { position: number; length: number } | null {
+  if (!Number.isSafeInteger(position) || !Number.isSafeInteger(length)) return null;
+  const [at, total] = [position as number, length as number];
+  return total > 0 && total <= MAX_LENGTH_MS && at >= 0 ? { position: Math.min(at, total), length: total } : null;
+}
+
+// Où en est le morceau maintenant : là où il en était, plus le temps passé depuis.
+export function trackPosition(track: Track, now: number): number | null {
+  if (track.position === undefined || track.length === undefined) return null;
+  return Math.min(track.length, track.position + (track.playing ? Math.max(0, now - track.at) : 0));
 }
 
 // Ce que j'écoute (ou mon dernier morceau), relu chez Spotify et gardé. null si non connecté ou rien.
@@ -166,8 +185,8 @@ export async function refreshMyMusic(): Promise<Track | null> {
     let track: Track | null = null;
     const current = await fetch('https://api.spotify.com/v1/me/player/currently-playing', { headers });
     if (current.status === 200) {
-      const json = (await current.json()) as { is_playing?: boolean; item?: SpotifyTrack; currently_playing_type?: string };
-      if (json.currently_playing_type === 'track' || json.item) track = toTrack(json.item, json.is_playing === true, Date.now());
+      const json = (await current.json()) as { is_playing?: boolean; progress_ms?: number | null; item?: SpotifyTrack; currently_playing_type?: string };
+      if (json.currently_playing_type === 'track' || json.item) track = toTrack(json.item, json.is_playing === true, Date.now(), json.progress_ms);
     } else if (current.status !== 204) log.warn('spotify', `en cours ${current.status}`);
     if (!track || !track.playing) {
       const recent = await fetch('https://api.spotify.com/v1/me/player/recently-played?limit=1', { headers });
@@ -207,7 +226,7 @@ export function receiveMusic(value: unknown) {
   const music = getMusic();
   if (music.theirs && music.theirs.at > value.at && music.theirs.playing === value.playing) return;
   const safe = (url: unknown) => (typeof url === 'string' && /^https:\/\/[a-z0-9.-]+\.(scdn\.co|spotify\.com|spotifycdn\.com)\//i.test(url) ? url : null);
-  const theirs: Track = { title: value.title.slice(0, 120), artist: value.artist.slice(0, 120), art: safe(value.art), url: safe(value.url), playing: value.playing, at: Math.min(value.at, Date.now()) };
+  const theirs: Track = { title: value.title.slice(0, 120), artist: value.artist.slice(0, 120), art: safe(value.art), url: safe(value.url), playing: value.playing, at: Math.min(value.at, Date.now()), ...timing(value.position, value.length) };
   writeJson(MUSIC_KEY, { ...music, theirs, history: pushHistory(music.history, theirs) });
 }
 

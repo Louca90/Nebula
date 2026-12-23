@@ -36,7 +36,9 @@ import kotlin.math.min
 // - 2, fond liquide : le dégradé plein ;
 // - 3, bouton : le dégradé plus étalé, avec le reflet clair du haut ;
 // - 4 à 8, les autres dégradés de la planche « Boutons vivants » : encre, horizon, marbre, tourbillon,
-//   éclipse ; 9, liquide sans reflet (fenêtres, onglets, boutons qui changent de forme).
+//   éclipse ; 9, liquide sans reflet (fenêtres, onglets, boutons qui changent de forme) ;
+// - 10 à 12, la planche « Une seule lumière » : 10, une lueur qui fait le tour du bord, à l'intérieur (bulles,
+//   carte, photo) ; 11, un bouton plein qui se remplit avec progress ; 12, une pochette. unit : largeur de la lueur.
 // palette : les cinq couleurs (une par type d'action) ; un changement de couleur fond doucement.
 // unit : la taille du motif, en points (sinon la hauteur de la vue) : un bouton qui grandit ne le grossit pas.
 // text : le dégradé ne se voit plus que dans ce texte (grand chiffre) ; lift l'éclaircit sur fond sombre.
@@ -58,6 +60,8 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
   @Volatile private var unitPx = 0f
   @Volatile private var text = ""
   @Volatile private var lift = 0f
+  // Le rayon des coins pour le dessin seul (une bulle a un coin plus petit : c'est son parent qui la rogne).
+  @Volatile private var innerPx = 0f
   // Un réglage a changé : une vue figée se redessine une fois.
   @Volatile private var stale = false
 
@@ -121,6 +125,11 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
   fun setRadius(dp: Double) {
     radiusPx = dp.toFloat() * density
     invalidateOutline()
+  }
+
+  fun setInner(dp: Double) {
+    innerPx = dp.toFloat() * density
+    stale = true
   }
 
   fun setSeed(value: Double) {
@@ -219,6 +228,8 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
       val uU = GLES20.glGetUniformLocation(program, "U")
       val uX = GLES20.glGetUniformLocation(program, "X")
       val uL = GLES20.glGetUniformLocation(program, "L")
+      val uD = GLES20.glGetUniformLocation(program, "D")
+      val uZ = GLES20.glGetUniformLocation(program, "Z")
       val colors = palette.copyOf()
       // Le texte découpé dans le dégradé, refait seulement quand il change (ou que la vue change de taille).
       val textures = IntArray(1)
@@ -268,7 +279,9 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
           GLES20.glUniform1f(uT, (if (frozen) 3f else clock) + seed)
           GLES20.glUniform1f(uP, shown)
           GLES20.glUniform1f(uM, mode)
-          GLES20.glUniform1f(uRad, radiusPx)
+          GLES20.glUniform1f(uRad, if (innerPx > 0f) min(innerPx, min(w, h) / 2f) else radiusPx)
+          GLES20.glUniform1f(uD, density)
+          GLES20.glUniform1f(uZ, seed)
           // Pas de lueur au-delà du cadre : la bulle est rognée à ses bords.
           GLES20.glUniform1f(uPad, 1f)
           GLES20.glUniform3fv(uC, 5, colors, 0)
@@ -377,7 +390,7 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
     // faisait apparaître des taches nettes au milieu ; la borne haute reste maintenant au-dessus de la basse.
     // Les poussières scintillantes de la planche sont retirées (jugées moches sur le téléphone).
     const val FRAGMENT = """precision highp float;
-uniform vec2 R;uniform float T,P,M,RAD,PAD,U,X,L;uniform vec3 C[5];uniform sampler2D S;
+uniform vec2 R;uniform float T,P,M,RAD,PAD,U,X,L,D,Z;uniform vec3 C[5];uniform sampler2D S;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 vec3 pal(float t){t=clamp(t,0.,1.)*4.;vec3 c=mix(C[0],C[1],clamp(t,0.,1.));c=mix(c,C[2],clamp(t-1.,0.,1.));c=mix(c,C[3],clamp(t-2.,0.,1.));return mix(c,C[4],clamp(t-3.,0.,1.));}
@@ -386,6 +399,7 @@ float sm(vec2 p){float s=0.,a=.55;for(int i=0;i<3;i++){s+=a*n2(p);p=p*1.9+vec2(3
 float fl(vec2 p,float t){vec2 q=vec2(sm(p+vec2(0.,t*.12)),sm(p+vec2(5.2,1.3)-t*.1));vec2 r=vec2(sm(p+1.7*q+vec2(1.7,9.2)+t*.15),sm(p+1.7*q+vec2(8.3,2.8)-t*.12));return smoothstep(.22,.8,sm(p+1.8*r));}
 vec3 flow(vec2 p,float t){return pal(fl(p,t));}
 float grain(vec2 f,float t){vec3 q=fract(vec3(f.xyx+fract(t*7.13)*61.)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z)-.5;}
+float s2(vec2 p){return n2(p)*.68+n2(p*2.03+vec2(3.1,7.7))*.32;}
 void main(){
  vec2 f=gl_FragCoord.xy;vec2 c=R*.5;vec2 p=f-c;float k=R.y/600.;
  vec3 base=vec3(.07,.062,.085);
@@ -393,6 +407,15 @@ void main(){
   vec3 q=flow(f/R.y*.3+vec2(T*.03,0.),T*1.3);float y=f.y/R.y;
   q+=smoothstep(.5,1.,y)*.3+smoothstep(0.,.5,y)*.06;
   q+=grain(f,T)*.13;gl_FragColor=vec4(clamp(q,0.,1.),1.);return;}
+ if(M>9.5){ // la planche « Une seule lumière »
+  float t=T-Z,gr=grain(f,floor(t*12.));vec2 u=f/D;vec3 q;
+  if(M<10.5){float e=max(-box(p,c,RAD),0.)/D,w=s2(u/110.+Z+t*.05),an=2.3+Z+t*.42;
+   float s=pow(.5+.5*dot(normalize(p/R+1e-4),vec2(cos(an),sin(an))),2.1),re=U/D*(.6+.8*w),m=clamp(exp(-e/re*2.6)*s,0.,1.);
+   q=mix(vec3(.09,.086,.102),mix(C[1],C[2],exp(-e/re*7.)*.75),m)+gr*(.012+.075*m);}
+  else if(M<11.5){float w=s2(u/120.+Z+vec2(t*.2,-t*.13));q=mix(C[1]*.92,C[2],smoothstep(.3,.85,w)*.2+f.y/R.y*.05);
+   if(P<.999)q=mix(vec3(.137,.129,.153),q,1.-smoothstep(P*1.04-.03,P*1.04,f.x/R.x));q+=gr*.06;}
+  else{vec2 z=f/R;float w=s2(z*1.6+t*.11),b=z.y-.25-z.x*.5+.09*sin(t*.7)+(w-.5)*.5;q=mix(C[0]*.7,C[1],exp(-b*b*7.));q=mix(q,C[2],exp(-b*b*46.)*.75)+gr*.075;}
+  gl_FragColor=vec4(clamp(q,0.,1.),1.);return;}
  if(M>3.5){ // les dégradés de la planche « Boutons vivants »
   float t=T*1.3;vec2 u=f/U;vec2 s=u*.3+vec2(T*.03,0.);vec2 a=(f-R*.5)/U;vec3 q;float v;
   if(M<4.5){v=fl(s*1.6,t*1.1);q=mix(C[0]*.55,pal(.18+v*.46),smoothstep(.05,.75,v));}

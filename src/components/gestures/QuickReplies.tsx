@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Reanimated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { Check, Heart } from 'lucide-react-native';
 
 import { haptics } from '../../haptics';
 import { t } from '../../i18n';
 import { spring } from '../../motion';
-import { fixed } from '../../theme';
+import { fixed, textSheet } from '../../theme';
 
 type Reply = { id: string; label?: string; heart?: boolean };
 const REPLIES: Reply[] = [{ id: 'moi', label: t('nous.repMoiAussi') }, { id: 'arrive', label: t('nous.repJarrive') }, { id: 'coeur', heart: true }];
@@ -66,7 +66,7 @@ export function QuickReplies({ messageId, onText, onHeart }: { messageId: string
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   row: { marginTop: 8, marginHorizontal: 12, minHeight: 34, justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: fixed.card, alignItems: 'center', justifyContent: 'center' },

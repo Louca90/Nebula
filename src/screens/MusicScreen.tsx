@@ -1,94 +1,48 @@
 import { useEffect, useState } from 'react';
-import { GestureResponderEvent, Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { fingerRect, showPopMenu } from '../components/popMenu';
-import Reanimated, { FadeIn, FadeOut, type SharedValue, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import { GestureResponderEvent, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Reanimated, { FadeIn, type SharedValue, useAnimatedReaction, useAnimatedStyle, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { ArrowLeft, Check, Heart, Play, Send } from 'lucide-react-native';
+import { Heart, Play } from 'lucide-react-native';
 
+import { getContactProfile } from '../chat/database';
 import { chat } from '../chat/manager';
+import { fingerRect, showPopMenu } from '../components/popMenu';
+import { useInsets, useNavigationBarHeight } from '../components/ui';
 import { haptics } from '../haptics';
 import { t } from '../i18n';
-import { enterUp, spring } from '../motion';
+import { ANGLE, FORCE, passing, pulse, sway, Y, type Light } from '../light/arcs';
+import { LIGHT_EASE, Rise, useInFront, useLight, useLightScroll, useUnits } from '../light/page';
+import { CoverGlow, EASE_CSS, Face, Idle, LightButton, LightHeader, PageDots, Round, SwapText } from '../light/parts';
 import { log } from '../log';
-import { connectSpotify, isListeningNow, type Track, useMusic, useSpotifyConnected } from '../music/spotify';
 import { musicText } from '../music/share';
+import { connectSpotify, isListeningNow, sameTrack, type Track, trackPosition, useMusic, useSpotifyConnected } from '../music/spotify';
 import { Contact } from '../storage';
-import { createStyles, fixed } from '../theme';
-import { GrainButton } from '../components/nebula';
-import { IconButton, useInsets } from '../components/ui';
-import { VinylCover } from '../components/gestures/Vinyl';
+import { fixed, motion, textSheet } from '../theme';
 import { relativeTime } from './home/listFormat';
-import { Morph, MorphLabel } from '../components/morph';
 
+// Sa musique (planche « Une seule lumière ») : la pochette pivote à peine, l'onde ne bouge que là où le morceau en
+// est, et le bouton du bas ouvre le même morceau pour l'écouter à deux. Ses derniers morceaux sont sous la
+// pochette : on la glisse pour voir celui d'avant.
 type Props = { partner: Contact | null; onBack: () => void };
 
-// Planche 11 : la carte suit le doigt, tourne de déplacement × 0,04°, et part au-delà de 35 % de la largeur.
+const L = fixed.light;
+const SIDE = 20;
+const COVER = 264;
 const AWAY = 0.35;
 const TILT = 0.04;
 const FLING_V = 900;
-const UNDER_Y = 22;
-const UNDER_SCALE = 0.94;
 const SENT_MS = 1600;
+const DUO = 28;
 
-function whenLabel(track: Track, now: number, name: string) {
-  return isListeningNow(track, now) ? t('musique.ecouteMaintenant', { nom: name }) : t('musique.ecouteIlYa', { quand: relativeTime(track.at, now) });
-}
-
-function SongCard({ track, width, live, now, name, vinylDelay, bare }: { track: Track; width: number; live: boolean; now: number; name: string; vinylDelay: number; bare?: boolean }) {
-  const styles = useStyles();
-  const cover = Math.round(width * 0.74);
-  const peek = Math.round(cover * 0.2);
-  return (
-    <View style={[styles.card, { width }]}>
-      {/* La pochette et son disque, centrés ensemble : le disque sort à droite sans décaler la pochette. */}
-      <View style={[styles.coverRow, { paddingLeft: peek }]}>
-        <View>
-          {/* L'ombre a la taille de la pochette, sans la place du disque : autour des deux, elle dessinait un cadre. */}
-          <View style={[styles.coverShadow, { width: cover, height: cover }]} />
-          <VinylCover art={track.art} size={cover} live={live} peek={peek} radius={20} delay={vinylDelay} />
-        </View>
-      </View>
-      {bare ? null : (
-        <Reanimated.View entering={FadeIn.duration(180)} style={styles.cardTexts}>
-          <Text style={styles.cardTitle} numberOfLines={2}>
-            {track.title}
-          </Text>
-          <Text style={styles.cardArtist} numberOfLines={1}>
-            {track.artist}
-          </Text>
-          <Text style={styles.cardWhen} numberOfLines={1}>
-            {whenLabel(track, now, name)}
-          </Text>
-        </Reanimated.View>
-      )}
-    </View>
-  );
-}
-
-// « Lui dire que tu aimes » : discret au repos ; touché, il devient rose, sa taille suit le texte et il
-// annonce « … le saura ».
-function LikeButton({ liked, disabled, name, onPress }: { liked: boolean; disabled: boolean; name: string; onPress: () => void }) {
-  const label = liked ? t('musique.elleLeSaura', { nom: name }) : t('musique.direAime');
-  return (
-    <Morph step={liked ? 'on' : 'off'} tone="rose" surface={liked ? 'liquid' : 'smoke'} disabled={disabled} onPress={onPress} label={label}>
-      <MorphLabel icon={<Heart size={18} color={liked ? fixed.white : fixed.heart} fill={liked ? fixed.white : fixed.heart} strokeWidth={1.5} />} text={label} />
-    </Morph>
-  );
-}
+// --- La pochette ---
 
 type Lift = { card: number; k: number };
 
-// Une carte de la pile. Elle garde sa vue du début à la fin : en dessous, elle monte quand celle du dessus
-// s'en va, puis devient elle-même celle du dessus sans être recréée. Chacune a sa propre position : celle
-// qui part reste hors de l'écran jusqu'à disparaître. Avant, une seule position servait aux deux, et la
-// remettre à zéro ramenait l'ancienne pochette au centre un instant.
-function PileCard({ card, top, first, swipe, lift, width, away, track, live, now, name, onNext, onMenu }: { card: number; top: boolean; first: boolean; swipe: boolean; lift: SharedValue<Lift>; width: number; away: number; track: Track; live: boolean; now: number; name: string; onNext: () => void; onMenu: (event: GestureResponderEvent) => void }) {
-  const styles = useStyles();
+// Une pochette de la pile. Elle garde sa vue du début à la fin : cachée dessous, elle monte quand celle du dessus
+// s'en va, puis devient celle du dessus sans être recréée. Chacune a sa propre position.
+function Cover({ card, top, swipe, lift, size, width, track, onNext, onMenu }: { card: number; top: boolean; swipe: boolean; lift: SharedValue<Lift>; size: number; width: number; track: Track; onNext: () => void; onMenu: (event: GestureResponderEvent) => void }) {
   const x = useSharedValue(0);
-  const pressed = useSharedValue(1);
-  // De combien la carte du dessous est montée (0 à 1) : lu par la suivante seulement (card + 1).
   useAnimatedReaction(
     () => (top ? Math.min(1, Math.abs(x.get()) / (width * AWAY)) : -1),
     (k) => {
@@ -106,29 +60,26 @@ function PileCard({ card, top, first, swipe, lift, width, away, track, live, now
     onDeactivate: (event) => {
       'worklet';
       if (!event.canceled && (Math.abs(event.translationX) > width * AWAY || Math.abs(event.velocityX) > FLING_V)) {
-        const dir = event.translationX + event.velocityX * 0.05 < 0 ? -1 : 1;
+        const side = event.translationX + event.velocityX * 0.05 < 0 ? -1 : 1;
         x.set(
-          withTiming(dir * away, { duration: 220 }, (finished) => {
+          withTiming(side * width * 1.2, { duration: 260, easing: LIGHT_EASE }, (finished) => {
             if (finished) scheduleOnRN(onNext);
           }),
         );
-      } else x.set(spring(0, 'souple', event.velocityX));
+      } else x.set(withTiming(0, { duration: 320, easing: LIGHT_EASE }));
     },
   });
   const style = useAnimatedStyle(() => {
-    if (top) return { opacity: 1, transform: [{ translateX: x.get() }, { translateY: 0 }, { rotate: `${x.get() * TILT}deg` }, { scale: pressed.get() }] };
+    if (top) return { opacity: 1, transform: [{ translateX: x.get() }, { rotate: `${x.get() * TILT}deg` }, { scale: 1 }] };
     const from = lift.get();
     const k = from.card === card - 1 ? from.k : 0;
-    return { opacity: 0.7 + 0.3 * k, transform: [{ translateX: 0 }, { translateY: UNDER_Y * (1 - k) }, { rotate: '0deg' }, { scale: UNDER_SCALE + (1 - UNDER_SCALE) * k }] };
+    return { opacity: k, transform: [{ translateX: 0 }, { rotate: '0deg' }, { scale: 0.92 + 0.08 * k }] };
   });
   return (
     <GestureDetector gesture={pan}>
-      <Reanimated.View entering={first ? enterUp(12, 320) : undefined} collapsable={false} pointerEvents={top ? 'auto' : 'none'} style={[top ? styles.over : styles.under, style]}>
+      <Reanimated.View collapsable={false} pointerEvents={top ? 'auto' : 'none'} style={[top ? styles.over : styles.under, style]}>
         <Pressable
-          onLongPress={(event) => {
-            pressed.set(withSequence(withTiming(0.96, { duration: 120 }), spring(1, 'souple')));
-            onMenu(event);
-          }}
+          onLongPress={onMenu}
           delayLongPress={350}
           accessibilityElementsHidden={!top}
           importantForAccessibility={top ? 'auto' : 'no-hide-descendants'}
@@ -136,72 +87,157 @@ function PileCard({ card, top, first, swipe, lift, width, away, track, live, now
           accessibilityLabel={`${track.title}, ${track.artist}`}
           accessibilityHint={t('musique.pileAide')}
         >
-          <SongCard track={track} width={width} live={live} now={now} name={name} vinylDelay={top ? 120 : 0} bare={!top} />
+          <Art art={track.art} size={size} />
         </Pressable>
       </Reanimated.View>
     </GestureDetector>
   );
 }
 
-// « Ce qu'elle écoute » : ses derniers morceaux en pile de cartes. Un revers jette celle du dessus, la
-// suivante monte et le fond prend les couleurs de sa pochette. Appui long : écouter ou lui dire que tu aimes.
+function Art({ art, size }: { art: string | null; size: number }) {
+  return (
+    <Idle kind="tilt" style={[styles.art, { width: size, height: size }]}>
+      {art ? <Image source={{ uri: art }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <CoverGlow />}
+    </Idle>
+  );
+}
+
+// --- L'onde ---
+
+const BARS = 52;
+const NEAR = 5;
+const HEIGHTS = Array.from({ length: BARS }, (_, i) => 5 + Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6)) * 24);
+
+function MovingBar({ index, near, on, k, clock }: { index: number; near: number; on: boolean; k: number; clock: SharedValue<number> }) {
+  const move = useAnimatedStyle(() => ({ transform: [{ scaleY: 1 + (1 - near / NEAR) * 0.28 * Math.sin(clock.get() * 7 + index * 1.9) }] }));
+  return <Reanimated.View style={[styles.bar, { height: HEIGHTS[index] * k, opacity: on ? 1 : 0.28 }, fadeBar, move]} />;
+}
+
+// at : là où en est le morceau, de 0 à 1 (null : on ne le sait pas, l'onde reste posée).
+function Wave({ at, k, moving }: { at: number | null; k: number; moving: boolean }) {
+  const clock = useSharedValue(0);
+  const frame = useFrameCallback(({ timeSinceFirstFrame }) => clock.set(timeSinceFirstFrame / 1000), false);
+  const alive = moving && at !== null && !motion.reduced;
+  useEffect(() => {
+    frame.setActive(alive);
+    return () => frame.setActive(false);
+  }, [alive, frame]);
+  const head = at === null ? 0 : Math.ceil(at * BARS);
+  return (
+    <View style={[styles.wave, { height: 36 * k }]}>
+      {HEIGHTS.map((height, i) => {
+        const near = Math.abs(i - head + 0.5);
+        const on = i < head;
+        return alive && near < NEAR ? (
+          <MovingBar key={i} index={i} near={near} on={on} k={k} clock={clock} />
+        ) : (
+          <Reanimated.View key={i} style={[styles.bar, { height: height * k, opacity: on ? 1 : 0.28 }, fadeBar]} />
+        );
+      })}
+    </View>
+  );
+}
+
+const fadeBar = { transitionProperty: 'opacity', transitionDuration: '200ms' } as const;
+const time = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, '0')}`;
+
+// Vos deux photos sur le bouton : elles se rejoignent quand vous écoutez le même morceau.
+function Duo({ mine, theirs, joined }: { mine: { photo: string | null; name: string }; theirs: { photo: string | null; name: string }; joined: boolean }) {
+  return (
+    <View style={styles.duo}>
+      <View style={styles.duoRing}>
+        <Face uri={mine.photo} name={mine.name} size={DUO} />
+      </View>
+      <Reanimated.View style={[styles.duoRing, { marginLeft: joined ? -11 : 4 }, joinDuo]}>
+        <Face uri={theirs.photo} name={theirs.name} size={DUO} />
+      </Reanimated.View>
+    </View>
+  );
+}
+const joinDuo = { transitionProperty: 'marginLeft', transitionDuration: '500ms', transitionTimingFunction: EASE_CSS } as const;
+
 export function MusicScreen({ partner, onBack }: Props) {
-  const styles = useStyles();
   const { top } = useInsets();
-  const { width } = useWindowDimensions();
+  const bottom = useNavigationBarHeight();
+  const { width, k, u } = useUnits();
+  const onScroll = useLightScroll();
+  const inFront = useInFront();
   const { theirs, history, mine } = useMusic();
   const connected = useSpotifyConnected();
   const name = partner?.name ?? '';
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  const me = chat.getMyProfile();
+
   const tracks = history?.length ? history : theirs ? [theirs] : [];
   const [index, setIndex] = useState(0);
   const count = tracks.length;
-  const shown = count ? tracks[index % count] : null;
-  const below = count > 1 ? tracks[(index + 1) % count] : null;
-  const live = index % Math.max(1, count) === 0 && isListeningNow(theirs, now);
-  const cardWidth = Math.min(width - 32, 380);
+  // Le morceau en cours a l'avancée la plus fraîche : c'est lui qu'on montre en haut de la pile.
+  const at = (place: number) => (count === 0 ? null : place % count === 0 && theirs ? theirs : tracks[place % count]);
+  const shown = at(index);
+  const below = count > 1 ? at(index + 1) : null;
+
+  const [now, setNow] = useState(Date.now);
+  const live = shown !== null && shown === theirs && isListeningNow(theirs, now);
+  const playing = live && inFront && shown?.position !== undefined;
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), playing ? 1000 : 30_000);
+    return () => clearInterval(timer);
+  }, [playing]);
+  const position = shown && live ? trackPosition(shown, now) : null;
+  const length = shown?.length ?? null;
+
+  // Vous écoutez ensemble : le même morceau joue chez vous deux.
+  const joined = live && !!mine && sameTrack(mine, shown) && isListeningNow(mine, now);
+
+  const cover = COVER * k;
+  const coverTop = top + 10 + 44 + 20;
+  const y = u(coverTop + cover / 2);
+  const light: Light = {
+    arc: joined ? [0.5, y, -112, 0.12, 0.24, 0.42, 1.4, 1] : [0.5, y, -112, 0.12, 0.16, 0.3, 1.1, 0.75],
+    idle: [...sway(ANGLE, 5, 14), ...sway(Y, 0.05, 9), ...pulse(FORCE, 0.2, 4.5)],
+    glint: passing(7, 1),
+  };
+  useLight(light);
 
   const [liked, setLiked] = useState<string | null>(null);
-  const [sentMine, setSentMine] = useState(false);
+  const [said, setSaid] = useState(false);
   useEffect(() => {
-    if (!liked) return;
-    const timer = setTimeout(() => setLiked(null), SENT_MS);
+    if (!said) return;
+    const timer = setTimeout(() => setSaid(false), SENT_MS);
     return () => clearTimeout(timer);
-  }, [liked]);
+  }, [said]);
+  const [sentMine, setSentMine] = useState(false);
   useEffect(() => {
     if (!sentMine) return;
     const timer = setTimeout(() => setSentMine(false), SENT_MS);
     return () => clearTimeout(timer);
   }, [sentMine]);
 
+  const connect = () => connectSpotify().catch((e) => log.warn('spotify', e));
   const listen = (track: Track | null) => {
-    if (!connected) connectSpotify().catch((e) => log.warn('spotify', e));
+    if (!connected) connect();
     else if (track?.url) Linking.openURL(track.url).catch((e) => log.warn('spotify', e));
   };
+  const idOf = (track: Track) => `${track.title}|${track.artist}`;
   const like = (track: Track | null) => {
-    if (!track || !partner) return;
+    if (!track || !partner || liked === idOf(track)) return;
     haptics.thud();
-    setLiked(`${track.title}|${track.artist}`);
+    setLiked(idOf(track));
+    setSaid(true);
     chat.send(partner.publicKey, musicText(track, true));
   };
   const sendMine = () => {
-    if (!mine || !partner) return;
-    haptics.thud();
+    if (!mine || !partner || sentMine) return;
     setSentMine(true);
     chat.send(partner.publicKey, musicText(mine, false));
   };
 
-  // La pile : la carte du dessus dit à celle du dessous de monter (voir PileCard).
-  const lift = useSharedValue({ card: 0, k: 0 });
+  // La pochette du dessus dit à celle du dessous de monter (voir Cover).
+  const lift = useSharedValue<Lift>({ card: 0, k: 0 });
   const next = () => {
     haptics.tick();
     setIndex((i) => i + 1);
   };
-  // Appui long : le menu sort de la pochette, là où est le doigt (planche « Interactions »), et s'étire.
+  // Appui long : le menu sort de la pochette, là où est le doigt.
   const openMenu = (event: GestureResponderEvent) => {
     haptics.action();
     const track = shown;
@@ -211,132 +247,109 @@ export function MusicScreen({ partner, onBack }: Props) {
     ]);
   };
 
-  const likedShown = !!shown && liked === `${shown.title}|${shown.artist}`;
+  const title = shown ? (live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })) : t('musique.titre');
+  const loved = !!shown && liked === idOf(shown);
 
   return (
-    <View style={[styles.screen, { paddingTop: top }]}>
-      {/* Les couleurs de la pochette : elle-même, très floutée, sur toute la page, assombrie vers le bas. */}
-      {shown?.art && (
-        <Reanimated.View key={shown.art} entering={FadeIn.duration(400)} exiting={FadeOut.duration(400)} style={styles.glow} pointerEvents="none">
-          <Image source={{ uri: shown.art }} blurRadius={80} style={styles.glowImage} resizeMode="cover" />
-        </Reanimated.View>
-      )}
-      <View pointerEvents="none" style={styles.glow}>
-        <Svg width="100%" height="100%">
-          <Defs>
-            <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={fixed.musicShade} stopOpacity={0.35} />
-              <Stop offset="0.45" stopColor={fixed.musicShade} stopOpacity={0.6} />
-              <Stop offset="1" stopColor={fixed.musicShade} stopOpacity={0.94} />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#fade)" />
-        </Svg>
-      </View>
+    <View style={styles.screen}>
+      <Reanimated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingTop: top + 10, paddingBottom: bottom + 24 }]}>
+        <Rise>
+          <LightHeader title={title} onBack={onBack} backLabel={t('commun.retour')} />
+        </Rise>
+        <Rise i={1} style={[styles.stack, { height: cover }]}>
+          {shown ? (
+            [shown, below].map(
+              (track, place) =>
+                track && <Cover key={index + place} card={index + place} top={place === 0} swipe={count > 1} lift={lift} size={cover} width={width} track={track} onNext={next} onMenu={openMenu} />,
+            )
+          ) : (
+            <Art art={null} size={cover} />
+          )}
+        </Rise>
+        {count > 1 && <PageDots count={count} at={index % count} />}
 
-      <View style={styles.header}>
-        <IconButton onPress={onBack} label={t('commun.retour')}>
-          <ArrowLeft size={22} color={fixed.white} strokeWidth={1.8} />
-        </IconButton>
-        <Text style={styles.title} numberOfLines={1}>
-          {t('musique.pageTitre', { nom: name })}
-        </Text>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {shown ? (
           <>
-            <View style={styles.stack}>
-              {[shown, below].map(
-                (track, place) =>
-                  track && (
-                    <PileCard
-                      key={index + place}
-                      card={index + place}
-                      top={place === 0}
-                      first={index + place === 0}
-                      swipe={count > 1}
-                      lift={lift}
-                      width={cardWidth}
-                      away={width * 1.2}
-                      track={track}
-                      live={place === 0 && live}
-                      now={now}
-                      name={name}
-                      onNext={next}
-                      onMenu={openMenu}
-                    />
-                  ),
-              )}
-            </View>
-            {count > 1 && (
-              <View style={styles.dots}>
-                {tracks.map((track, i) => (
-                  <View key={`${track.title}|${track.artist}`} style={[styles.dot, i === index % count && styles.dotOn]} />
-                ))}
+            <Rise i={2} style={[styles.head, { marginTop: 28 * k }]}>
+              <View style={styles.flex}>
+                <SwapText id={idOf(shown)} text={shown.title} style={styles.title} numberOfLines={2} />
+                <SwapText id={said ? 'said' : idOf(shown)} text={said ? t('musique.elleLeSaura', { nom: name }) : shown.artist} style={styles.artist} numberOfLines={1} />
               </View>
-            )}
-
-            <View style={styles.actions}>
-              <GrainButton
-                variant="liquid"
-                look="encre"
-                label={connected ? t('musique.ecouterSpotify') : t('musique.connecterCourt')}
-                icon={<Play size={18} color={fixed.white} fill={fixed.white} strokeWidth={1.5} />}
-                onPress={() => listen(shown)}
-              />
-              <LikeButton liked={likedShown} disabled={!partner} name={name} onPress={() => like(shown)} />
-              {mine && partner && (
-                <Pressable onPress={sendMine} accessibilityRole="button" style={styles.mineRow}>
-                  <Image source={mine.art ? { uri: mine.art } : undefined} style={styles.mineArt} />
-                  <View style={styles.flex}>
-                    <Text style={styles.mineLabel}>{sentMine ? t('musique.envoye') : t('musique.envoyerMien')}</Text>
-                    <Text style={styles.mineTitle} numberOfLines={1}>
-                      {mine.title} · {mine.artist}
-                    </Text>
-                  </View>
-                  {sentMine ? <Check size={18} color={fixed.lilac} strokeWidth={2.4} /> : <Send size={18} color={fixed.lilac} strokeWidth={2} />}
-                </Pressable>
+              {partner && <Round icon="heart" size={44} label={t('musique.direAime')} active={loved} onPress={() => like(shown)} />}
+            </Rise>
+            <Rise i={3} style={styles.waveBox}>
+              <Wave at={position !== null && length ? position / length : null} k={k} moving={playing} />
+            </Rise>
+            <Rise i={4} style={styles.times}>
+              {position !== null && length ? (
+                <>
+                  <Text style={styles.time}>{time(position)}</Text>
+                  <Text style={styles.time}>{time(length)}</Text>
+                </>
+              ) : (
+                <Text style={styles.time}>{live ? t('musique.ecouteMaintenant', { nom: name }) : t('musique.ecouteIlYa', { quand: relativeTime(shown.at, now) })}</Text>
               )}
-            </View>
+            </Rise>
           </>
         ) : (
-          <Reanimated.View entering={enterUp(12, 300)} style={styles.empty}>
-            <Text style={styles.emptyText}>{connected ? t('musique.rien', { nom: name }) : t('musique.connecter')}</Text>
-            {!connected && <GrainButton variant="liquid" look="encre" label={t('musique.connecterCourt')} onPress={() => listen(null)} />}
-          </Reanimated.View>
+          <Rise i={2} style={{ marginTop: 28 * k }}>
+            <Text style={styles.empty}>{connected ? t('musique.rien', { nom: name }) : t('musique.connecter')}</Text>
+          </Rise>
         )}
-      </ScrollView>
+
+        <View style={styles.space} />
+        <Rise i={5} style={styles.buttons}>
+          {!connected ? (
+            <LightButton label={t('lumiere.connecterSpotify')} icon="note" color="violet" onPress={connect} />
+          ) : (
+            shown?.url &&
+            (live ? (
+              <LightButton
+                label={joined ? t('lumiere.vousEcoutez') : t('lumiere.ecouterEnsemble')}
+                color="violet"
+                before={<Duo mine={{ photo: me.photo, name: me.name || t('pense.toi') }} theirs={{ photo: partner ? getContactProfile(partner.publicKey).photo_uri : null, name }} joined={joined} />}
+                onPress={() => listen(shown)}
+              />
+            ) : (
+              <LightButton label={t('musique.ecouterSpotify')} icon="play" color="violet" onPress={() => listen(shown)} />
+            ))
+          )}
+          {mine && partner && !joined && (
+            <LightButton
+              label={sentMine ? t('musique.envoye') : t('lumiere.envoyerMorceau', { titre: mine.title })}
+              icon={sentMine ? 'check' : undefined}
+              color={sentMine ? 'vert' : undefined}
+              before={!sentMine && mine.art ? <Reanimated.Image entering={FadeIn} source={{ uri: mine.art }} style={styles.mineArt} /> : undefined}
+              onPress={sendMine}
+            />
+          )}
+        </Rise>
+      </Reanimated.ScrollView>
     </View>
   );
 }
 
-const useStyles = createStyles((colors) => ({
-  screen: { flex: 1, backgroundColor: fixed.musicShade },
-  flex: { flex: 1 },
-  glow: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  glowImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, transform: [{ scale: 1.3 }] },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
-  title: { flex: 1, fontSize: 17, fontWeight: '600', color: fixed.white },
-  scroll: { paddingBottom: 48, alignItems: 'center' },
-  stack: { marginTop: 8, alignItems: 'center' },
+const styles = textSheet({
+  // Transparent : la lumière de l'app passe derrière.
+  screen: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
+  content: { flexGrow: 1, paddingHorizontal: SIDE },
+  stack: { marginTop: 20, alignItems: 'center' },
   over: { zIndex: 1 },
   under: { position: 'absolute', top: 0, zIndex: 0 },
-  card: { alignItems: 'center', paddingTop: 12, paddingHorizontal: 8 },
-  coverRow: { alignItems: 'center', marginBottom: 26 },
-  coverShadow: { position: 'absolute', left: 0, top: 0, borderRadius: 20, boxShadow: `0px 24px 48px ${fixed.scrim}` },
-  cardTexts: { alignSelf: 'stretch', alignItems: 'center' },
-  cardTitle: { fontSize: 24, fontWeight: '800', color: fixed.white, textAlign: 'center', letterSpacing: -0.4, lineHeight: 29 },
-  cardArtist: { marginTop: 4, fontSize: 15, color: fixed.mutedLight, textAlign: 'center' },
-  cardWhen: { marginTop: 10, fontSize: 12, color: fixed.mutedLight, opacity: 0.8 },
-  dots: { flexDirection: 'row', gap: 6, marginTop: 22 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: fixed.frostEdge },
-  dotOn: { width: 18, backgroundColor: fixed.lilac },
-  actions: { alignSelf: 'stretch', marginTop: 28, marginHorizontal: 24, gap: 12 },
-  mineRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: fixed.frost, borderWidth: StyleSheet.hairlineWidth, borderColor: fixed.frostEdge },
-  mineArt: { width: 44, height: 44, borderRadius: 8, backgroundColor: fixed.cardSolid },
-  mineLabel: { fontSize: 12, color: fixed.mutedLight },
-  mineTitle: { fontSize: 15, fontWeight: '600', color: fixed.white },
-  empty: { marginTop: 80, marginHorizontal: 32, alignItems: 'center', gap: 20 },
-  emptyText: { fontSize: 15, color: fixed.mutedLight, textAlign: 'center' },
-}));
+  art: { borderRadius: 26, overflow: 'hidden', backgroundColor: L.surface },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  title: { fontSize: 25, lineHeight: 29, fontWeight: '600', letterSpacing: -0.6, color: L.ink },
+  artist: { marginTop: 1, fontSize: 16, lineHeight: 22, color: L.soft },
+  waveBox: { marginTop: 22, paddingVertical: 6 },
+  wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bar: { width: 3, borderRadius: 2, backgroundColor: L.ink },
+  times: { flexDirection: 'row', justifyContent: 'space-between' },
+  time: { fontSize: 14, lineHeight: 19, color: L.soft, fontVariant: ['tabular-nums'] },
+  empty: { fontSize: 20, lineHeight: 26, fontWeight: '600', color: L.ink, textAlign: 'center' },
+  space: { flex: 1, minHeight: 24 },
+  buttons: { gap: 10 },
+  duo: { flexDirection: 'row' },
+  duoRing: { borderRadius: DUO / 2 + 2, borderWidth: 2, margin: -2, borderColor: L.duo },
+  mineArt: { width: 28, height: 28, borderRadius: 8 },
+});

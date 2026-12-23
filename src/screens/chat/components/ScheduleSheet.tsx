@@ -6,7 +6,7 @@ import { Minus, Plus } from 'lucide-react-native';
 import { Sheet } from '../../../components/Sheet';
 import { EASE } from '../../../motion';
 import { dateLocale, t } from '../../../i18n';
-import { LiquidFill } from '../../../components/liquid';
+import { ToneFill } from '../../../light/parts';
 import { GrainButton } from '../../../components/nebula';
 import { createStyles, fixed, radius, spacing, useColors } from '../../../theme';
 import { toneSolid } from '../../../tones';
@@ -107,7 +107,7 @@ export function ScheduleSheet({ onSchedule, onClose }: { onSchedule: (time: numb
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days}>
             {Array.from({ length: DAYS }, (_, offset) => (
               <Pressable key={offset} onPress={() => setDay(offset)} accessibilityState={{ selected: day === offset }} style={[styles.day, day === offset && styles.dayOn]}>
-                {day === offset && <LiquidFill look="liquide" />}
+                {day === offset && <ToneFill />}
                 <Text style={[styles.dayLabel, day === offset && styles.dayLabelOn]}>{dayLabel(offset)}</Text>
               </Pressable>
             ))}

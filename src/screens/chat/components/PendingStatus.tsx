@@ -1,11 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 
 import { Message } from '../../../chat/database';
 import { chat } from '../../../chat/manager';
 import { PendingLabel, PendingState, pendingLabel, unreachableAt } from '../../../chat/pending';
-import { useColors } from '../../../theme';
+import { useColors, textSheet } from '../../../theme';
 import { enterUp, exitFade } from '../../../motion';
 import { t } from '../../../i18n';
 
@@ -84,7 +84,7 @@ export function PendingStatus({ message }: { message: Message }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   wrap: {
     alignItems: 'flex-end',
     marginTop: 3,

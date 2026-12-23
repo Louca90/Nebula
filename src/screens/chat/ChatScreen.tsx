@@ -1,27 +1,29 @@
 import { ComponentRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { FlatList, Image, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Reanimated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { EASE, spring } from '../../motion';
 import { BlurTargetView } from 'expo-blur';
-import { Backdrop } from '../../components/nebula';
+import { CoverBackdrop } from '../../components/PageBackdrop';
 import { ComposerShade } from './components/ComposerShade';
 import { EphemeralBanner } from './components/EphemeralBanner';
 import { useChatBackdrop } from '../../couple/backdrop';
+import { FORCE, type Light, OUTER, passing, pulse, sway, Y } from '../../light/arcs';
+import { useLight, useUnits } from '../../light/page';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { haptics } from '../../haptics';
 import * as Sharing from 'expo-sharing';
-import { Bell, Copy, Download, Forward, Images, Pencil, Pin, PinOff, Reply, Search, Send, Sticker, Timer, Trash2, UserRound } from 'lucide-react-native';
+import { Bell, Copy, Download, Images, Pencil, Pin, PinOff, Reply, Search, Send, Sticker, Timer, Trash2, UserRound } from 'lucide-react-native';
 
-import { deleteMessages, getContactProfile, getLastMessage, getContactRows, getConversationSettings, getMutedKinds, getDraft, getMessagePosition, getMessages, getMessageTimeAt, getNewerMessageTime, getPeerState, getPinnedMessages, isBlocked, Message, setDraft as saveDraft } from '../../chat/database';
+import { deleteMessages, getContactProfile, getLastMessage, getConversationSettings, getMutedKinds, getDraft, getMessagePosition, getMessages, getMessageTimeAt, getNewerMessageTime, getPeerState, getPinnedMessages, isBlocked, Message, setDraft as saveDraft } from '../../chat/database';
 import { formatSize, MAX_FILE_BYTES } from '../../chat/files';
 import { exportCopy, openMedia, retainOpenedMedia, saveToGallery, useMediaUri, videoThumbnail } from '../../chat/media';
 import { ALBUM_MAX, albumAt, GroupPosition, groupPosition } from '../../chat/grouping';
 import { chat, PickedFile } from '../../chat/manager';
 import { MESSAGE_PAGE_SIZE } from '../../config';
+import { shareLocation as sendLocation } from '../../couple/shareLocation';
 import { showDialog } from '../../components/dialog';
-import { ContactPickerSheet } from '../../components/ContactPickerSheet';
 import { MediaPicker } from '../../components/MediaPicker';
 import { LilyMark } from '../../components/Lily';
 import { Screen } from '../../components/ui';
@@ -34,13 +36,14 @@ import { ChatMenu, ChatMenuItem } from './components/ChatMenu';
 import { CallDrop } from './components/CallDrop';
 import { ProfilePeek } from './components/ProfilePeek';
 
-import { BellIcon, CopyIcon, PinIcon, SearchIcon, TrashIcon, SendIcon, ReplyIcon, PencilIcon, DownloadIcon, ForwardIcon, PinOffIcon, UserRoundIcon, TimerIcon, ImagesIcon, StickerIcon } from '../../components/AnimatedIcons';
+import { BellIcon, CopyIcon, PinIcon, SearchIcon, TrashIcon, SendIcon, ReplyIcon, PencilIcon, DownloadIcon, PinOffIcon, UserRoundIcon, TimerIcon, ImagesIcon, StickerIcon } from '../../components/AnimatedIcons';
 import { LocationSheet, ShareChoice } from './components/LocationSheet';
+import { DeletePreview } from './components/DeletePreview';
 import { DraftPreviewCard } from './components/LinkPreview';
 import { PreparingCard } from './components/PreparingCard';
 import { StickerSheet } from './components/StickerSheet';
 import { useDraftPreview } from '../../chat/linkPreview';
-import { isSelf, SELF } from '../../chat/self';
+import { isSelf } from '../../chat/self';
 import { EPHEMERAL_CHOICES } from '../../chat/ephemeral';
 import { useEphemeralPull } from './hooks/useEphemeralPull';
 import { PullPear, PullView } from '../../components/pull';
@@ -60,8 +63,7 @@ import { dayLabel, ephemeralLabel, isMediaDeleted, isSticker, nextVoice } from '
 import { addStickerFrom, hasStickerFrom } from '../../chat/stickers';
 import { JUMP_PULSE_DELAY_MS, LIKE } from './constants';
 import { useChatScroll } from './hooks/useChatScroll';
-import { requestLocation } from '../../locationPermission';
-import { freshLocation, measureLocation } from '../../../modules/pear-native';
+
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { useChatStyles } from './styles';
 import { Action, Palettes, Rect, ViewRef } from './types';
@@ -112,7 +114,6 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   // 'once' : ouverte par la tuile « Une fois », vue unique déjà choisie.
   const [galleryOpen, setGalleryOpen] = useState<boolean | 'once'>(false);
   const [toast, setToast] = useState<{ text: string; token: number; tone?: Tone } | null>(null);
-  const [forwarding, setForwarding] = useState<Message | null>(null);
   const [showingReactions, setShowingReactions] = useState<Message | null>(null);
   const [scheduling, setScheduling] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -280,6 +281,36 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   // Messages éphémères (lot 4.7) : le geste bascule le mode, la pastille de l'en-tête règle la durée.
   const ephemeral = settings.ephemeral;
   const chatBackdrop = useChatBackdrop();
+  // Planche « Une seule lumière » : elle respire sous le champ (au-dessus du clavier s'il est ouvert), et se
+  // lève d'un coup quand un message part. En mode éphémère elle passe au bleu.
+  const lit = !wallpaper && chatBackdrop === 'light';
+  const { width: pageWidth, tall } = useUnits();
+  const [keyboardTop, setKeyboardTop] = useState(0);
+  useEffect(() => {
+    const open = Keyboard.addListener('keyboardDidShow', (event) => setKeyboardTop(event.endCoordinates.height));
+    const close = Keyboard.addListener('keyboardDidHide', () => setKeyboardTop(0));
+    return () => {
+      open.remove();
+      close.remove();
+    };
+  }, []);
+  const [burst, setBurst] = useState(false);
+  useEffect(() => {
+    if (!burst) return;
+    const timer = setTimeout(() => setBurst(false), BURST_MS);
+    return () => clearTimeout(timer);
+  }, [burst]);
+  const lightY = tall - keyboardTop / pageWidth;
+  const light: Light = burst
+    ? { arc: [0.5, lightY - 0.13, -90, 0.5, 0.42, 0.12, 0.8, 1], color: ephemeral ? 'bleu' : 'violet', speed: 0.16 }
+    : {
+        arc: [0.5, lightY + 0.025, -90, 0.5, 0.24, 0.1, 0.6, 0.62],
+        color: ephemeral ? 'bleu' : 'violet',
+        idle: [...sway(Y, 0.025, 6), ...pulse(OUTER, 0.3, 6), ...pulse(FORCE, 0.25, 6)],
+        glint: passing(9, 0.6),
+        speed: 0.06,
+      };
+  useLight(lit ? light : null);
   const canWrite = !pending && !blockedByMe && peerState === null && !isSelf(contactKey);
   const pull = useEphemeralPull(
     () => canWrite && !preview && !keyboardOpen && scroll.isAtEdge() && !selection && !viewing,
@@ -323,6 +354,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const send = (special = false) => {
     const text = draft.trim();
     if (!text) return;
+    if (!editing) setBurst(true);
     if (editing) {
       chat.edit(contactKey, editing.id, text);
       setEditing(null);
@@ -340,14 +372,15 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const confirmDelete = (message: Message) => {
     const forMe = { label: t('chat.pourMoi'), style: 'danger' as const, onPress: () => chat.deleteForMe(contactKey, message.id) };
     const cancel = { label: t('commun.annuler'), style: 'cancel' as const };
+    const options = { above: <DeletePreview message={message} palettes={palettes} /> };
     if (message.mine === 1) {
       showDialog(t('chat.supprimerQuestion'), undefined, [
         { label: t('chat.pourToutLeMonde'), style: 'danger', onPress: () => chat.deleteForEveryone(contactKey, message.id) },
         forMe,
         cancel,
-      ]);
+      ], options);
     } else {
-      showDialog(t('chat.supprimerPourVous'), undefined, [{ ...forMe, label: t('commun.supprimer') }, cancel]);
+      showDialog(t('chat.supprimerPourVous'), undefined, [{ ...forMe, label: t('commun.supprimer') }, cancel], options);
     }
   };
 
@@ -514,9 +547,6 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     ...(isSticker(message) && !message.mine && message.file_uri && !isMediaDeleted(message) && message.status !== 'receiving' && message.status !== 'offered'
       ? [{ label: t('stickers.ajouterAMes'), icon: Sticker, animated: StickerIcon, onPress: () => keepSticker(message) }]
       : []),
-    ...(message.kind !== 'text' && (!message.file_uri || message.status === 'offered' || message.status === 'receiving')
-      ? []
-      : [{ label: t('transfert.transferer'), icon: Forward, animated: ForwardIcon, onPress: () => setForwarding(message) }]),
     message.pinned
       ? { label: t('chat.desepingler'), icon: PinOff, animated: PinOffIcon, onPress: () => chat.pin(contactKey, message.id, false) }
       : { label: t('chat.epingler'), icon: Pin, animated: PinIcon, onPress: () => chat.pin(contactKey, message.id, true) },
@@ -583,24 +613,9 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     setAttachOpen(false);
     setLocationOpen(true);
   };
-  const startSharing = async ({ seconds, open, once }: ShareChoice) => {
+  const startSharing = async (choice: ShareChoice) => {
     setLocationOpen(false);
-    try {
-      const granted = (await requestLocation()) === 'granted';
-      if (!granted) {
-        showDialog(t('position.refusee'), t('position.refuseeAide'), [
-          { label: t('commun.ouvrirReglages'), onPress: () => Linking.openSettings() },
-          { label: t('commun.annuler'), style: 'cancel' },
-        ]);
-        return;
-      }
-      // Une mesure fraîche avant de partager (elle devient la dernière position connue), sinon la dernière connue.
-      if (!(await measureLocation(6000))) await freshLocation();
-      if (once ? chat.sendCurrentLocation(contactKey) : chat.startLocation(contactKey, seconds, open)) scroll.followSent();
-      else showDialog(t('position.indisponible'), t('position.indisponibleAide'));
-    } catch (e) {
-      showDialog(t('position.indisponible'), String(e));
-    }
+    if (await sendLocation(contactKey, choice)) scroll.followSent();
   };
   // L'image et sa taille sont préparées dès le toucher, pendant la fenêtre du double appui : la
   // visionneuse s'ouvre sans attendre une fois l'appui simple confirmé.
@@ -707,14 +722,20 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   ];
 
   return (
-    <Screen edgeToEdgeBottom>
+    <Screen edgeToEdgeBottom lit>
       <View ref={root} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} />
       <BlurTargetView ref={blurTarget} style={styles.flex}>
-        {/* Nébula : sans photo de fond, le fond à grain choisi dans le Profil ; Soie en mode éphémère. */}
-        {wallpaper ? <Image source={{ uri: wallpaper }} style={styles.wallpaper} resizeMode="cover" /> : <Backdrop kind={ephemeral ? 'soie' : chatBackdrop} />}
+        {/* Sans photo de fond : la lumière de l'app, ou le fond à grain choisi dans le Profil. */}
+        {wallpaper ? (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
+            <Image source={{ uri: wallpaper }} style={styles.wallpaper} resizeMode="cover" />
+          </View>
+        ) : (
+          chatBackdrop !== 'light' && <CoverBackdrop kind={ephemeral ? 'soie' : chatBackdrop} />
+        )}
         <ChatHeader contactKey={contactKey} name={name} onBack={onBack} onInfo={setProfileFrom} onCall={setCallRect} callOpen={!!callRect} onMenu={() => setMenuOpen(true)} ephemeral={ephemeral} onEphemeral={chooseEphemeral} dimmed={attachOpen} onUndim={() => setAttachOpen(false)} />
         <Reanimated.View style={[styles.flex, keyboardPad]}>
-          {composerTop !== null && <ComposerShade top={composerTop} />}
+          {composerTop !== null && !lit && <ComposerShade top={composerTop} />}
           <View ref={listArea} collapsable={false} style={styles.flex} onLayout={(event) => setComposerTop(event.nativeEvent.layout.y + event.nativeEvent.layout.height)}>
           {palettes.hasWallpaper && <ComposerFade />}
           {!!ephemeral && <EphemeralBanner seconds={ephemeral} />}
@@ -780,7 +801,6 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
                   typing={!preview && (chat.isTyping(contactKey) || chat.isRecordingVoice(contactKey))}
                   recording={!preview && chat.isRecordingVoice(contactKey)}
                   palette={palettes.theirs}
-                  avatar={contactPhoto}
                 />
               }
               onViewableItemsChanged={onViewableItemsChanged}
@@ -818,25 +838,6 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
               name={name}
               avatar={contactPhoto}
               onClose={() => setShowingReactions(null)}
-            />
-          )}
-          {forwarding && (
-            <ContactPickerSheet
-              title={t('transfert.titre')}
-              contacts={[
-                ...getContactRows()
-                  .filter((row) => !isBlocked(row.public_key))
-                  .map((row) => ({ publicKey: row.public_key, name: row.name, ...(row.state === 'pending' ? { pending: true } : {}) })),
-                // Garder un message pour soi : il se transfère aussi vers ses notes.
-                ...(isSelf(contactKey) ? [] : [{ publicKey: SELF, name: t('notes.titre') }]),
-              ]}
-              onClose={() => setForwarding(null)}
-              onSend={(keys) => {
-                chat
-                  .forward(forwarding, keys)
-                  .then(() => setToast({ text: keys.length > 1 ? t('transfert.envoyesN', { n: keys.length }) : t('transfert.envoye'), token: Date.now() }))
-                  .catch((e) => showDialog(t('chat.envoiImpossible'), String(e)));
-              }}
             />
           )}
           </View>
@@ -981,6 +982,8 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
 }
 
 const STICKY_HIDE_MS = 1300;
+// Le temps que la lumière reste levée quand un message part.
+const BURST_MS = 420;
 // En deçà (points), la liste est considérée revenue en bas : la date s'efface.
 const STICKY_BOTTOM = 60;
 // Saut vers un message : au-delà de cette place, pas d'animation (trop de bulles à traverser).
@@ -998,9 +1001,7 @@ const useLocalStyles = createStyles((colors) => ({
     paddingHorizontal: spacing.md,
     paddingVertical: 4,
     borderRadius: radius.full,
-    backgroundColor: colors.background,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    backgroundColor: fixed.light.bar,
   },
   stickyText: {
     fontSize: 13,
@@ -1012,7 +1013,6 @@ const useLocalStyles = createStyles((colors) => ({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
-    backgroundColor: colors.background,
   },
   pendingTitle: {
     fontSize: 15,

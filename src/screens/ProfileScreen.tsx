@@ -1,7 +1,7 @@
-import { ComponentRef, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { Bell, Camera, Check, Eye, FileDown, HardDrive, KeyRound, Lock, CalendarHeart, Moon, Music, Pencil, RefreshCw, Settings } from 'lucide-react-native';
+import { ComponentRef, useRef, useState } from 'react';
+import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
+import Reanimated from 'react-native-reanimated';
+import { Bell, CalendarHeart, Camera, Eye, FileDown, HardDrive, KeyRound, Lock, Moon, Music, Pencil, RefreshCw, Settings, Trash2 } from 'lucide-react-native';
 import { connectSpotify, disconnectSpotify, spotifyAvailable, useSpotifyConnected } from '../music/spotify';
 import { log } from '../log';
 import { usePermissionsMissing } from '../onboarding/permissionStatus';
@@ -14,64 +14,51 @@ import { MediaPicker } from '../components/MediaPicker';
 import { ProfilePhotoCropper } from '../components/ProfilePhotoCropper';
 import { useBottomBarSpace } from '../components/BottomBar';
 import { showDialog } from '../components/dialog';
+import { popFrom } from '../components/popMenu';
 import { SettingRow, SettingsGroup } from '../components/SettingsGroup';
 import type { SettingsPage } from './settings/SettingsPages';
-import { Avatar, Header, Screen, usePressFeedback } from '../components/ui';
+import { useInsets } from '../components/ui';
+import { useDates } from '../couple/dates';
 import { haptics } from '../haptics';
-import { DURATION, enterUp, timing } from '../motion';
+import { ANGLE, sway, X, Y, type Light } from '../light/arcs';
+import { Rise, useLightScroll, useUnits } from '../light/page';
+import { EdgeGlow, Face, LightButton, Round, SwapText } from '../light/parts';
 import { useScrollTopOnReselect } from '../navigation/tabReselect';
-import { GrainButton } from '../components/nebula';
-import { createStyles, fixed, radius, spacing, useColors } from '../theme';
+import { fixed, textSheet } from '../theme';
 import { BackdropPicker } from '../components/BackdropPicker';
 import { t } from '../i18n';
 import { PageBackdrop } from '../components/PageBackdrop';
 
-const AVATAR = 72;
-// Les blocs de la page arrivent l'un après l'autre à l'ouverture.
-const STEP_MS = 40;
+const L = fixed.light;
+const SIDE = 20;
+const PHOTO = 96;
+const GLOW = 26;
+
+// La lumière passe lentement au-dessus de ta photo.
+const LIGHT: Light = {
+  arc: [0.1, -0.06, -60, 0.3, 0.3, 0.42, 0.6, 0.5],
+  idle: [...sway(X, 0.22, 14), ...sway(Y, 0.05, 9), ...sway(ANGLE, 12, 14)],
+};
 
 // partnerName : la personne liée (planche « Réglages » : « Lié à Elvira · vérifié »). onUnlink : délier ce téléphone.
 type Props = { onSettings: () => void; onStorage: () => void; onPage: (page: SettingsPage) => void; onDates: () => void; partnerName: string | null; partnerVerified: boolean; onUnlink: (() => void) | null };
 
-// Le bouton rond à droite de la carte : un crayon, qui devient une coche pendant qu'on écrit le nom.
-function EditButton({ editing, onPress }: { editing: boolean; onPress: () => void }) {
-  const colors = useColors();
-  const styles = useStyles();
-  const feedback = usePressFeedback();
-  const progress = useSharedValue(editing ? 1 : 0);
-  useEffect(() => {
-    progress.set(timing(editing ? 1 : 0, DURATION.small));
-  }, [editing, progress]);
-  const pencil = useAnimatedStyle(() => ({ opacity: 1 - progress.get(), transform: [{ rotate: `${-30 * progress.get()}deg` }] }));
-  const check = useAnimatedStyle(() => ({ opacity: progress.get(), transform: [{ scale: 0.7 + 0.3 * progress.get() }] }));
-  return (
-    <Pressable onPress={onPress} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} accessibilityRole="button" accessibilityLabel={editing ? t('commun.enregistrer') : t('profil.modifierNom')} hitSlop={6}>
-      <Reanimated.View style={[styles.edit, editing && styles.editOn, feedback.style]}>
-        <Reanimated.View style={[StyleSheet.absoluteFill, styles.center, pencil]}>
-          <Pencil size={18} color={colors.text} strokeWidth={1.8} />
-        </Reanimated.View>
-        <Reanimated.View style={[StyleSheet.absoluteFill, styles.center, check]}>
-          <Check size={20} color={colors.onSignature} strokeWidth={2.2} />
-        </Reanimated.View>
-      </Reanimated.View>
-    </Pressable>
-  );
-}
-
-// L'onglet Profil : ma carte (photo et nom, tels que mes contacts les voient), puis les réglages
-// les plus utiles, rangés par groupes. « Tous les réglages » ouvre le reste.
+// L'onglet Profil (planche « Une seule lumière ») : ta photo, dont une lueur fait lentement le tour, ton nom en
+// grand, puis les réglages les plus utiles. « Tous les réglages » ouvre le reste.
 export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerName, partnerVerified, onUnlink }: Props) {
   const permissionsMissing = usePermissionsMissing();
   const spotifyConnected = useSpotifyConnected();
-  const colors = useColors();
-  const styles = useStyles();
+  const dates = useDates();
+  const { top } = useInsets();
+  const { k } = useUnits();
+  const onScroll = useLightScroll();
   const barSpace = useBottomBarSpace();
   const saved = chat.getMyProfile();
   const [name, setName] = useState(saved.name ?? '');
   const [photo, setPhoto] = useState(saved.photo);
   const [editingName, setEditingName] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollRef = useRef<ComponentRef<typeof Reanimated.ScrollView>>(null);
   useScrollTopOnReselect('profile', scrollRef);
   const [lockOn, setLockOn] = useState(() => getSetting('app_lock') === '1');
   // On vérifie que l'empreinte ou le code marche avant d'activer : sinon on s'enfermerait dehors.
@@ -105,126 +92,116 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
       return;
     }
     haptics.action();
+    Keyboard.dismiss();
     setEditingName(false);
     input.current?.blur();
     if (name.trim() !== (saved.name ?? '')) save(name, photo);
   };
 
-  const choosePhoto = () => {
-    if (!photo) return setGalleryOpen(true);
-    showDialog(t('profil.choisirPhoto'), undefined, [
-      { label: t('profil.choisirPhoto'), onPress: () => setGalleryOpen(true) },
-      {
-        label: t('profil.retirerPhoto'),
-        style: 'danger',
-        onPress: () => {
-          setPhoto(null);
-          save(name, null);
-        },
-      },
-      { label: t('commun.annuler'), style: 'cancel' },
+  const removePhoto = () => {
+    setPhoto(null);
+    save(name, null);
+  };
+  // Le crayon : le menu sort du rond (nom, photo) ; pendant qu'on écrit le nom, il devient une coche.
+  const pencil = useRef<ComponentRef<typeof View>>(null);
+  const edit = () => {
+    if (editingName) return toggleName();
+    popFrom(pencil, [
+      { icon: Pencil, label: t('profil.modifierNom'), onPress: toggleName },
+      { icon: Camera, label: t('profil.choisirPhoto'), onPress: () => setGalleryOpen(true) },
+      ...(photo ? [{ icon: Trash2, label: t('profil.retirerPhoto'), danger: true, onPress: removePhoto }] : []),
     ]);
   };
 
-
   return (
-    <Screen>
-      <PageBackdrop page="profil" />
-      <Header title={t('profil.titre')} />
-      <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-        <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: barSpace + spacing.lg }]} keyboardShouldPersistTaps="handled">
-          <Reanimated.View entering={enterUp(10, 260)} style={styles.card}>
-            <Pressable onPress={choosePhoto} accessibilityRole="button" accessibilityLabel={t('profil.choisirPhoto')}>
-              <Avatar uri={photo} size={AVATAR} />
-              <View style={styles.photoBadge}>
-                <Camera size={14} color={colors.background} strokeWidth={2.2} />
-              </View>
-            </Pressable>
-            <View style={styles.flex}>
-              {editingName ? (
-                <TextInput
-                  ref={input}
-                  style={styles.nameInput}
-                  value={name}
-                  onChangeText={setName}
-                  onSubmitEditing={toggleName}
-                  placeholder={t('profil.commentPresenter')}
-                  placeholderTextColor={colors.textMuted}
-                  maxLength={MAX_PROFILE_NAME_LENGTH}
-                  returnKeyType="done"
-                />
-              ) : (
-                <Text style={styles.name} numberOfLines={1}>
-                  {name || t('profil.commentPresenter')}
-                </Text>
-              )}
-              <Text style={[styles.visible, partnerName ? styles.linked : null]}>
-                {partnerName ? (partnerVerified ? t('profil.lieVerifie', { nom: partnerName }) : t('profil.lie', { nom: partnerName })) : t('profil.pasLie')}
-              </Text>
-            </View>
-            <EditButton editing={editingName} onPress={toggleName} />
-          </Reanimated.View>
-
-
-          {/* Nébula : ce qui est à vous deux. */}
-          <Reanimated.View entering={enterUp(10, 260, STEP_MS * 2)}>
-            <SettingsGroup title={t('profil.nousDeux')}>
-              <SettingRow icon={CalendarHeart} label={t('nous.nosDates')} onPress={onDates} />
-              {spotifyAvailable() && (
-                <SettingRow
-                  icon={Music}
-                  label="Spotify"
-                  // L'état actuel (« Connecté »), pas l'action suivante. Se déconnecter demande confirmation.
-                  detail={spotifyConnected ? t('musique.connecteAide') : t('musique.connecterAide')}
-                  value={spotifyConnected ? t('musique.etatConnecte') : t('musique.etatDeconnecte')}
-                  onPress={() => {
-                    if (!spotifyConnected) {
-                      connectSpotify().catch((e) => log.warn('spotify', e));
-                      return;
-                    }
-                    showDialog(t('musique.deconnecterQuestion'), t('musique.deconnecterAide'), [
-                      { label: t('musique.deconnecter'), style: 'danger', onPress: () => disconnectSpotify().catch((e) => log.warn('spotify', e)) },
-                      { label: t('commun.annuler'), style: 'cancel' },
-                    ]);
-                  }}
-                />
-              )}
-            </SettingsGroup>
-            <SettingsGroup title={t('fonds.titre')} before={<BackdropPicker />} />
-          </Reanimated.View>
-
-          <Reanimated.View entering={enterUp(10, 260, STEP_MS * 2)}>
-            <SettingsGroup title={t('profil.groupeGeneral')}>
-              <SettingRow icon={Moon} label={t('profil.apparence')} onPress={() => onPage('appearance')} />
-              <SettingRow icon={Bell} label={t('commun.notifications')} onPress={() => onPage('notifications')} />
-              <SettingRow icon={KeyRound} label={t('priseEnMain.pageTitre')} right={permissionsMissing ? <View style={styles.dot} /> : undefined} onPress={() => onPage('permissions')} />
-              <SettingRow icon={HardDrive} label={t('stockage.titre')} onPress={onStorage} />
-            </SettingsGroup>
-          </Reanimated.View>
-
-          <Reanimated.View entering={enterUp(10, 260, STEP_MS * 3)}>
-            <SettingsGroup title={t('reglages.confidentialite')}>
-              <SettingRow icon={Lock} label={t('reglages.verrou')} detail={lockOn ? t('reglages.verrouActif') : t('profil.desactive')} right={<Toggle value={lockOn} onChange={changeLock} label={t('reglages.verrou')} />} />
-              <SettingRow icon={Eye} label={t('reglages.confidentialite')} detail={t('profil.confidentialiteAide')} onPress={() => onPage('privacy')} />
-            </SettingsGroup>
-          </Reanimated.View>
-
-          <Reanimated.View entering={enterUp(10, 260, STEP_MS * 4)}>
-            <SettingsGroup title="Nébula">
-              <SettingRow icon={FileDown} label={t('sauvegarde.chiffree')} onPress={() => onPage('backup')} />
-              <SettingRow icon={RefreshCw} label={t('profil.misesAJour')} value={appVersionName() ?? ''} onPress={() => onPage('updates')} />
-              <SettingRow icon={Settings} label={t('profil.tousReglages')} onPress={onSettings} />
-            </SettingsGroup>
-          </Reanimated.View>
-
-          {/* Planche « Réglages » : délier ce téléphone, en bas, en rouge, toujours confirmé. */}
-          {onUnlink && (
-            <Reanimated.View entering={enterUp(10, 260, STEP_MS * 5)}>
-              <GrainButton variant="danger" label={t('profil.delier')} onPress={onUnlink} />
-            </Reanimated.View>
+    <View style={styles.screen}>
+      <PageBackdrop page="profil" light={LIGHT} />
+      <Reanimated.ScrollView
+        ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: top + 22, paddingBottom: barSpace + 24, paddingHorizontal: SIDE }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Rise style={styles.head}>
+          <Pressable onPress={() => setGalleryOpen(true)} accessibilityRole="button" accessibilityLabel={t('profil.choisirPhoto')} style={styles.photo}>
+            <EdgeGlow color="violet" width={GLOW} corner={PHOTO / 2} />
+            <Face uri={photo} name={name} size={PHOTO - 8} />
+          </Pressable>
+          <Round icon={editingName ? 'check' : 'pencil'} size={44} active={editingName} viewRef={pencil} label={editingName ? t('commun.enregistrer') : t('lumiere.modifierProfil')} onPress={edit} />
+        </Rise>
+        <Rise i={1} style={styles.who}>
+          {editingName ? (
+            <TextInput
+              ref={input}
+              style={[styles.name, styles.nameInput, { fontSize: 34 * k, lineHeight: 40 * k }]}
+              value={name}
+              onChangeText={setName}
+              onSubmitEditing={toggleName}
+              placeholder={t('profil.commentPresenter')}
+              placeholderTextColor={L.idle}
+              maxLength={MAX_PROFILE_NAME_LENGTH}
+              returnKeyType="done"
+            />
+          ) : (
+            <Text onPress={toggleName} style={[styles.name, { fontSize: 34 * k, lineHeight: 40 * k }]} numberOfLines={1}>
+              {name || t('profil.commentPresenter')}
+            </Text>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+          <SwapText text={partnerName ? (partnerVerified ? t('profil.lieVerifie', { nom: partnerName }) : t('profil.lie', { nom: partnerName })) : t('profil.pasLie')} style={styles.linked} numberOfLines={1} />
+        </Rise>
+
+        <Rise i={2} style={styles.groups}>
+          <SettingsGroup>
+            <SettingRow icon={Bell} label={t('commun.notifications')} onPress={() => onPage('notifications')} />
+            <SettingRow icon={Lock} label={t('reglages.verrou')} detail={lockOn ? t('reglages.verrouActif') : t('profil.desactive')} right={<Toggle value={lockOn} onChange={changeLock} label={t('reglages.verrou')} />} />
+            <SettingRow icon={CalendarHeart} label={t('nous.nosDates')} value={dates.dates.length > 0 ? String(dates.dates.length) : undefined} onPress={onDates} />
+            {spotifyAvailable() && (
+              <SettingRow
+                icon={Music}
+                label="Spotify"
+                // L'état actuel (« Connecté »), pas l'action suivante. Se déconnecter demande confirmation.
+                detail={spotifyConnected ? t('musique.connecteAide') : t('musique.connecterAide')}
+                value={spotifyConnected ? t('musique.etatConnecte') : t('musique.etatDeconnecte')}
+                onPress={() => {
+                  if (!spotifyConnected) {
+                    connectSpotify().catch((e) => log.warn('spotify', e));
+                    return;
+                  }
+                  showDialog(t('musique.deconnecterQuestion'), t('musique.deconnecterAide'), [
+                    { label: t('musique.deconnecter'), style: 'danger', onPress: () => disconnectSpotify().catch((e) => log.warn('spotify', e)) },
+                    { label: t('commun.annuler'), style: 'cancel' },
+                  ]);
+                }}
+              />
+            )}
+            <SettingRow icon={RefreshCw} label={t('profil.misesAJour')} value={appVersionName() ?? ''} onPress={() => onPage('updates')} />
+          </SettingsGroup>
+        </Rise>
+
+        <Rise i={3} style={styles.groups}>
+          <SettingsGroup title={t('fonds.titre')} before={<BackdropPicker />} />
+        </Rise>
+
+        <Rise i={4} style={styles.groups}>
+          <SettingsGroup title={t('profil.groupeGeneral')}>
+            <SettingRow icon={Moon} label={t('profil.apparence')} onPress={() => onPage('appearance')} />
+            <SettingRow icon={Eye} label={t('reglages.confidentialite')} detail={t('profil.confidentialiteAide')} onPress={() => onPage('privacy')} />
+            <SettingRow icon={KeyRound} label={t('priseEnMain.pageTitre')} right={permissionsMissing ? <View style={styles.dot} /> : undefined} onPress={() => onPage('permissions')} />
+            <SettingRow icon={HardDrive} label={t('stockage.titre')} onPress={onStorage} />
+            <SettingRow icon={FileDown} label={t('sauvegarde.chiffree')} onPress={() => onPage('backup')} />
+            <SettingRow icon={Settings} label={t('profil.tousReglages')} onPress={onSettings} />
+          </SettingsGroup>
+        </Rise>
+
+        {/* Délier ce téléphone, tout en bas, en rouge, toujours confirmé. */}
+        {onUnlink && (
+          <Rise i={5} style={styles.groups}>
+            <LightButton label={t('profil.delier')} icon="out" color="rouge" onPress={onUnlink} />
+          </Rise>
+        )}
+      </Reanimated.ScrollView>
       {galleryOpen && (
         <MediaPicker
           single
@@ -245,78 +222,20 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
           onClose={() => setCropping(null)}
         />
       )}
-    </Screen>
+    </View>
   );
 }
 
-const useStyles = createStyles((colors) => ({
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.textMuted,
-  },
-  flex: {
-    flex: 1,
-  },
-  center: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  content: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    gap: 18,
-  },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: 18,
-    borderRadius: 22,
-    backgroundColor: colors.surface,
-  },
-  photoBadge: {
-    position: 'absolute',
-    right: -4,
-    bottom: -4,
-    width: 30,
-    height: 30,
-    borderRadius: radius.full,
-    borderWidth: 3,
-    borderColor: colors.surface,
-    backgroundColor: colors.text,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  name: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  nameInput: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: colors.text,
-    padding: 0,
-    borderBottomWidth: 1.5,
-    borderBottomColor: colors.signatureStrong,
-  },
-  visible: {
-    fontSize: 13,
-    color: colors.textMuted,
-    marginTop: 3,
-  },
-  edit: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.full,
-    backgroundColor: colors.elevated,
-  },
-  editOn: {
-    backgroundColor: colors.signature,
-  },
-  linked: {
-    color: fixed.lilac,
-  },
-}));
+const styles = textSheet({
+  // Transparent : la lumière de l'app passe derrière.
+  screen: { flex: 1 },
+  head: { flexDirection: 'row', justifyContent: 'space-between' },
+  // C'est la photo qui rogne la lueur : elle ne dépasse jamais du rond.
+  photo: { width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2, marginLeft: -4, padding: 4, overflow: 'hidden' },
+  who: { marginTop: 18 },
+  name: { fontWeight: '600', letterSpacing: -1, color: L.ink },
+  nameInput: { padding: 0, borderBottomWidth: 1.5, borderBottomColor: L.lilac },
+  linked: { marginTop: 1, fontSize: 16, lineHeight: 22, color: L.soft },
+  groups: { marginTop: 22 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: L.lilac },
+});

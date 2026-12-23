@@ -20,8 +20,7 @@ import { HoldRing } from './HoldRing';
 import { AttachButton, AttachScrim, AttachSheet } from './AttachMenu';
 import { useBackInterceptor } from '../../../navigation/backInterceptors';
 import { t } from '../../../i18n';
-import { LiquidFill } from '../../../components/liquid';
-import { GrainOverlay } from '../../../components/nebula';
+import { toneSolid } from '../../../tones';
 import { showSendMenu } from '../../../components/popMenu';
 
 type Props = {
@@ -222,9 +221,8 @@ export function Composer({
             disabled={!draft.trim()}
             label={editing ? t('commun.enregistrer') : t('chat.envoyer')}
             hitSlop={0}
-            style={[styles.send, !draft.trim() && styles.sendDisabled]}
+            style={[styles.send, editing && styles.sendEdit, !draft.trim() && styles.sendDisabled]}
           >
-            {!!draft.trim() && <LiquidFill look="liquide" tone={editing ? 'vert' : 'violet'} />}
             {editing ? <Check size={20} color={fixed.white} strokeWidth={2} /> : <SendIcon size={20} color={fixed.white} strokeWidth={2} play={sent} />}
           </IconButton>
           </View>
@@ -235,14 +233,13 @@ export function Composer({
             accessibilityLabel={t('chat.enregistrerVocal')}
             style={[styles.send, micStyle]}
           >
-            <GrainOverlay opacity={0.4} />
             <Reanimated.View style={styles.micLayer}>
-              <MicIcon size={20} color={colors.onSignature} strokeWidth={2} play={holds} />
+              <MicIcon size={20} color={fixed.white} strokeWidth={2} play={holds} />
             </Reanimated.View>
             {/* Le message vient de partir : l'avion s'envole par-dessus le micro qui a repris sa place. */}
             {sent > 0 && (
               <View key={sent} pointerEvents="none" style={styles.micLayer}>
-                <SendIcon size={20} color={colors.onSignature} strokeWidth={2} away autoPlay />
+                <SendIcon size={20} color={fixed.white} strokeWidth={2} away autoPlay />
               </View>
             )}
           </Reanimated.View>
@@ -257,8 +254,8 @@ export function Composer({
 
 // Brouillon « long » : le « + » se replie en flèche au-delà.
 const LONG_DRAFT = 30;
-const MIN_BOX = 44;
-const SEND_SIZE = 44;
+const MIN_BOX = 50;
+const SEND_SIZE = 50;
 const MAX_BOX = 164;
 // Maintien d'Envoyer : l'anneau attend un instant (simple appui) puis se remplit jusqu'à la programmation.
 const HOLD_START_MS = 120;
@@ -312,15 +309,15 @@ const useLocalStyles = createStyles((colors) => ({
     gap: spacing.sm,
   },
   attachSpace: {
-    width: 44,
-    height: 44,
+    width: SEND_SIZE,
+    height: SEND_SIZE,
   },
-  // La barre du vocal se pose sur toute la ligne de saisie (52 de haut, centrée sur les 44 du champ).
+  // La barre du vocal se pose sur toute la ligne de saisie (52 de haut, centrée sur les 50 du champ).
   voiceLayer: {
     position: 'absolute',
     left: spacing.md,
     right: spacing.md,
-    top: spacing.sm - 4,
+    top: spacing.sm - 1,
     height: 52,
     flexDirection: 'row',
   },
@@ -337,23 +334,23 @@ const useLocalStyles = createStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'flex-end',
     minHeight: MIN_BOX,
-    borderRadius: 22,
+    borderRadius: MIN_BOX / 2,
     overflow: 'hidden',
-    backgroundColor: fixed.card,
+    backgroundColor: fixed.light.small,
     paddingLeft: spacing.md,
     paddingRight: 4,
   },
   input: {
     flex: 1,
     maxHeight: MAX_BOX,
-    paddingVertical: 11,
+    paddingVertical: 14,
     fontSize: 16,
     color: colors.text,
   },
   emoji: {
     width: 36,
     height: 36,
-    marginBottom: 4,
+    marginBottom: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -375,9 +372,12 @@ const useLocalStyles = createStyles((colors) => ({
     width: SEND_SIZE,
     height: SEND_SIZE,
     borderRadius: radius.full,
-    backgroundColor: colors.signature,
+    backgroundColor: fixed.light.switchOn,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  sendEdit: {
+    backgroundColor: toneSolid('vert'),
   },
   sendDisabled: {
     backgroundColor: colors.disabled,

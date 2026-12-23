@@ -14,16 +14,16 @@ import { RoundFiltered } from '../../components/editor/FilterStrip';
 import type { FilterId } from '../../components/editor/filters';
 import { t } from '../../i18n';
 import { DURATION, EASE, timing } from '../../motion';
-import { createMediaStyles, spacing, useMediaColors } from '../../theme';
+import { createMediaStyles, fixed } from '../../theme';
 
 const FLASH_OPACITY = 0.85;
-const FLASH_MS = 260;
-export const LAST_SHOT_SIZE = 48;
-const LAST_SHOT_RADIUS = 12;
+const FLASH_MS = 420;
+export const LAST_SHOT_SIZE = 50;
+const LAST_SHOT_RADIUS = 16;
 const LAND_MS = 300;
 const LAND_SCALE = 3;
 
-// L'éclair blanc bref sur l'aperçu, à chaque photo. Supprimé avec les animations (pas d'éclair du tout).
+// À chaque photo, l'image s'assombrit d'un coup puis revient. Supprimé avec les animations.
 export function PhotoFlash({ shots }: { shots: number }) {
   const styles = useStyles();
   const reduced = useReducedMotion();
@@ -94,7 +94,7 @@ export function LastShot({ uri, filter, hidden, bottom, left, onPress }: Props) 
 
 const useStyles = createMediaStyles((colors) => ({
   flash: {
-    backgroundColor: colors.background,
+    backgroundColor: fixed.cameraSurface,
   },
   corner: {
     position: 'absolute',

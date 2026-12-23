@@ -16,16 +16,10 @@ import Reanimated, {
 import { haptics } from "../haptics";
 import { DURATION, timing } from "../motion";
 import { createStyles, fixed } from "../theme";
-import { toneMid, toneSolid, type Tone } from "../tones";
+import { ToneFill } from "../light/parts";
+import { toneSolid, type Tone } from "../tones";
 import { useFollow } from "./follow";
-import { LiquidFill, type Look } from "./liquid";
-import {
-  PressGlow,
-  PressSheen,
-  PressWake,
-  usePressLight,
-  useSize,
-} from "./pressLight";
+import { PressWake, usePressLight } from "./pressLight";
 
 // Les fonds violets à grain des planches, déjà calculés en images (scripts/make-backgrounds.mjs) :
 // rien n'est dessiné en direct, aucun coût de batterie.
@@ -44,7 +38,6 @@ const BACKDROPS = {
   eclipse: require("../../assets/backgrounds/eclipse.webp"),
 };
 export type BackdropKind = keyof typeof BACKDROPS;
-const GRAIN = require("../../assets/backgrounds/grain.webp");
 
 // Une image locale garde sinon sa taille d'origine en points (1080 × 2337 pour un fond, 256 pour le grain),
 // qui l'emporte sur absoluteFill : le fond était 2,6 fois trop grand (zoomé) et le grain s'arrêtait en carré.
@@ -62,52 +55,34 @@ export function Backdrop({ kind }: { kind: BackdropKind }) {
   );
 }
 
-// Le grain des fonds, en incrustation sur un bouton (Grain : 0,45 ; Fumé : 0,25).
-export function GrainOverlay({ opacity }: { opacity: number }) {
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Image
-        source={GRAIN}
-        resizeMode="cover"
-        style={[fill, { opacity, mixBlendMode: "overlay" }]}
-      />
-    </View>
-  );
-}
+// Deux boutons sur le même écran n'ont pas leur nappe claire au même endroit.
+const seedOf = (label: string) => (label.length * 3.7) % 20;
 
-// Deux pilules sur le même écran ne coulent pas pareil.
-const seedOf = (label: string) => (label.length * 7.3) % 60;
+type Variant = "liquid" | "danger" | "grain" | "smoke";
 
-// Le fond et la lueur d'un bouton vivant suivent la couleur de l'action.
-const toneStyle = (tone: Tone) =>
-  tone === "violet"
-    ? null
-    : { backgroundColor: toneSolid(tone), boxShadow: `0px 0px 20px ${toneMid(tone)}73` };
+// Le fond d'un bouton (planche « Une seule lumière ») : la couleur de l'action, en grain vivant ; ou uni,
+// clair (grain) ou gris (smoke, et le ton gris).
+const live = (variant: Variant, tone: Tone) =>
+  (variant === "liquid" || variant === "danger") && tone !== "gris";
 
 type GrainButtonProps = {
   label: string;
   onPress: () => void;
-  // Sans précision : Liquide, l'action principale. Grain : le même en lilas uni. Fumé : l'action d'à côté (sombre, translucide).
-  // Liquide : la pilule lumineuse (planche « Dégradés vivants ») : le dégradé qui coule dedans, givre,
-  // liseré clair et lueur violette fixe. Pour l'action phare d'un écran, une seule à la fois.
-  // Danger : l'action destructrice, le même bouton vivant en rouge.
-  variant?: "grain" | "smoke" | "liquid" | "danger";
-  // La couleur de l'action (voir tones.ts), et le dessin du dégradé (voir liquid.tsx), pour Liquide.
+  // Sans précision : l'action principale, dans sa couleur. Grain : clair, uni. Fumé : l'action d'à côté, grise.
+  // Danger : l'action destructrice, en rouge.
+  variant?: Variant;
+  // La couleur de l'action (voir tones.ts).
   tone?: Tone;
-  look?: Look;
-  // Compact : 44 points de haut, pour les panneaux (éditeur) où 52 serait trop.
+  // Compact : 44 points de haut, pour les panneaux (éditeur) où 56 serait trop.
   compact?: boolean;
   // Mini : 38 points de haut, pour un bouton dans une carte ou une ligne.
   mini?: boolean;
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
-  // Un reflet traverse aussi le bouton Grain au lâcher (Accepter, Mettre à jour, Enregistrer…).
-  sheen?: boolean;
 };
 
-// Appui : le bouton rétrécit à 0,97, sans rebond (planche « Mouvement »). Sous le doigt, une lueur douce naît
-// où l'on appuie sur le Grain ; le Fumé est traversé d'un reflet au lâcher.
+// Appui : le bouton rétrécit à 0,98, sans rebond. Maintenu puis glissé, il suit un peu le doigt et revient.
 export function GrainButton({
   label,
   onPress,
@@ -115,37 +90,25 @@ export function GrainButton({
   icon,
   style,
   disabled,
-  sheen,
   compact,
   mini,
   tone = variant === "danger" ? "rouge" : "violet",
-  look,
 }: GrainButtonProps) {
   const styles = useStyles();
   const scale = useSharedValue(1);
-  // Maintenu puis glissé, le bouton suit un peu le doigt et revient.
   const follow = useFollow();
   const pressStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: follow.x.get() }, { translateY: follow.y.get() }, { scale: scale.get() }],
   }));
-  const grain = variant === "grain";
-  const liquid = variant === "liquid" || variant === "danger";
-  const light = usePressLight();
-  const { size, onLayout } = useSize();
+  const colored = live(variant, tone);
   return (
     <Pressable
       {...follow.handlers}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPressIn={(event) => {
-        scale.set(timing(0.97, DURATION.press));
-        light.onPressIn(event);
-      }}
-      onPressOut={() => {
-        scale.set(timing(1, DURATION.press));
-        light.onPressOut();
-      }}
+      onPressIn={() => scale.set(timing(0.98, DURATION.press))}
+      onPressOut={() => scale.set(timing(1, DURATION.press))}
       onPress={() => {
         haptics.action();
         onPress();
@@ -153,47 +116,23 @@ export function GrainButton({
       style={style}
     >
       <Reanimated.View
-        ref={light.ref}
-        onLayout={onLayout}
         style={[
           styles.button,
-          liquid
-            ? [styles.liquid, toneStyle(tone), look && styles.bare]
-            : grain
-              ? styles.grain
-              : styles.smoke,
+          variant === "grain" ? styles.grain : styles.smoke,
+          colored && { backgroundColor: toneSolid(tone) },
           compact && styles.compact,
           mini && styles.mini,
           disabled && styles.disabled,
           pressStyle,
         ]}
       >
-        {liquid ? (
-          <LiquidFill sheen look={look} tone={tone} seed={seedOf(label)} />
-        ) : (
-          <GrainOverlay opacity={grain ? 0.45 : 0.25} />
-        )}
-        {(grain || liquid) && !disabled && (
-          <PressGlow
-            light={light}
-            size={150}
-            color={fixed.white}
-            strength={liquid ? 0.45 : 0.6}
-          />
-        )}
-        {(!grain || sheen) && !liquid && !disabled && (
-          <PressSheen light={light} width={size.width} height={size.height} />
-        )}
+        {colored && <ToneFill tone={tone} seed={seedOf(label)} />}
         {icon}
         <Text
           style={[
             styles.label,
             mini && styles.miniLabel,
-            liquid
-              ? styles.liquidLabel
-              : grain
-                ? styles.grainLabel
-                : styles.smokeLabel,
+            variant === "grain" && styles.grainLabel,
           ]}
         >
           {label}
@@ -215,57 +154,40 @@ export function GrainRound({
   icon: ReactNode;
   label: string;
   onPress: () => void;
-  variant?: "grain" | "smoke" | "liquid";
+  variant?: Variant;
   size?: number;
   tone?: Tone;
 }) {
   const styles = useStyles();
   const scale = useSharedValue(1);
-  const light = usePressLight();
-  // Maintenu puis glissé, le bouton suit un peu le doigt et revient.
   const follow = useFollow();
   const pressStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: follow.x.get() }, { translateY: follow.y.get() }, { scale: scale.get() }],
   }));
-  const liquid = variant === "liquid";
+  const colored = live(variant, tone);
   return (
     <Pressable
       {...follow.handlers}
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={4}
-      onPressIn={(event) => {
-        scale.set(timing(0.94, DURATION.press));
-        light.onPressIn(event);
-      }}
-      onPressOut={() => {
-        scale.set(timing(1, DURATION.press));
-        light.onPressOut();
-      }}
+      onPressIn={() => scale.set(timing(0.96, DURATION.press))}
+      onPressOut={() => scale.set(timing(1, DURATION.press))}
       onPress={() => {
         haptics.action();
         onPress();
       }}
     >
       <Reanimated.View
-        ref={light.ref}
         style={[
           styles.round,
-          liquid
-            ? [styles.liquid, toneStyle(tone)]
-            : variant === "grain"
-              ? styles.grain
-              : styles.smoke,
+          variant === "grain" ? styles.grain : styles.smoke,
+          colored && { backgroundColor: toneSolid(tone) },
           { width: size, height: size, borderRadius: size / 2 },
           pressStyle,
         ]}
       >
-        {liquid ? (
-          <LiquidFill sheen tone={tone} seed={seedOf(label)} />
-        ) : (
-          <GrainOverlay opacity={variant === "grain" ? 0.45 : 0.25} />
-        )}
-        <PressGlow light={light} size={size * 1.6} color={fixed.white} strength={0.45} />
+        {colored && <ToneFill tone={tone} seed={seedOf(label)} />}
         {icon}
       </Reanimated.View>
     </Pressable>
@@ -289,7 +211,7 @@ export function Card({
 export function PressCard({
   children,
   style,
-  radius = 18,
+  radius = 26,
   onPress,
   onLongPress,
   delayLongPress,
@@ -337,36 +259,20 @@ export function PressCard({
 
 const useStyles = createStyles((colors) => ({
   button: {
-    height: 52,
-    borderRadius: 26,
+    height: 56,
+    borderRadius: 28,
     paddingHorizontal: 22,
     overflow: "hidden",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 10,
   },
   grain: {
     backgroundColor: fixed.grainButton,
-    boxShadow: `inset 0px 1px 0px ${fixed.grainHighlight}, 0px 10px 30px ${fixed.grainShadow}`,
   },
-  liquid: {
-    backgroundColor: fixed.lilacDeep,
-    borderWidth: 1.5,
-    borderColor: fixed.liquidEdge,
-    boxShadow: `0px 0px 22px ${fixed.liquidGlow}`,
-  },
-  // Un dessin à part (encre, marbre) : sans liseré ni lueur autour, le dégradé suffit.
-  bare: {
-    borderWidth: 0,
-    boxShadow: undefined,
-  },
-  liquidLabel: {
-    color: fixed.white,
-    fontWeight: "700",
-    textShadowColor: fixed.liquidText,
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 6,
+  smoke: {
+    backgroundColor: fixed.smokeButton,
   },
   compact: {
     height: 44,
@@ -378,34 +284,27 @@ const useStyles = createStyles((colors) => ({
     borderRadius: 19,
     paddingHorizontal: 16,
   },
-  miniLabel: {
-    fontSize: 14,
-  },
   round: {
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  smoke: {
-    backgroundColor: fixed.smokeButton,
-    borderWidth: 1,
-    borderColor: fixed.smokeEdge,
-  },
   disabled: {
     opacity: 0.5,
   },
   label: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "600",
+    color: colors.text,
+  },
+  miniLabel: {
+    fontSize: 14,
   },
   grainLabel: {
     color: fixed.onGrainButton,
   },
-  smokeLabel: {
-    color: colors.text,
-  },
   card: {
-    borderRadius: 18,
+    borderRadius: 26,
     backgroundColor: fixed.card,
   },
 }));

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -7,7 +7,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { haptics } from '../../haptics';
 import { t } from '../../i18n';
 import { spring } from '../../motion';
-import { fixed } from '../../theme';
+import { fixed, textSheet } from '../../theme';
 
 // Le temps restant d'un partage, en clair : « 42 min », « 3 h 05 ».
 export function remainingLabel(ms: number) {
@@ -65,7 +65,7 @@ export function LivePill({ until, open, now, onStop }: { until: number; open: bo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   pill: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10, height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: fixed.liveGreenSoft },
   dotWrap: { width: 10, height: 10, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: fixed.liveGreen },

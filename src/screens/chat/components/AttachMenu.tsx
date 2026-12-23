@@ -7,7 +7,7 @@ import { CameraIcon, type AnimatedIconProps, ImagesIcon, FileTextIcon, MapPinIco
 
 import { PickedFile } from '../../../chat/manager';
 import { Thumbnail, toPickedFile } from '../../../components/MediaPicker';
-import { LiquidFill } from '../../../components/liquid';
+import { ToneFill } from '../../../light/parts';
 import { Reveal } from '../../../components/Reveal';
 import { usePressFeedback } from '../../../components/ui';
 import { haptics } from '../../../haptics';
@@ -16,7 +16,7 @@ import { DURATION, EASE, exitFade, spring, timing } from '../../../motion';
 import { createStyles, fixed, radius, spacing, useColors } from '../../../theme';
 import { log } from '../../../log';
 
-const BUTTON = 44;
+const BUTTON = 50;
 // Largeur du « + » replié en flèche.
 const FOLDED = 32;
 const SHEET_MS = 300;
@@ -73,13 +73,13 @@ export function AttachButton({ open, onToggle, folded = false, onUnfold }: { ope
   useEffect(() => {
     fold.set(spring(folded ? 1 : 0, 'souple'));
   }, [folded, fold]);
-  const surface = colors.surface;
+  const surface = fixed.light.small;
   const ink = colors.text;
   const back = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(progress.get(), [0, 1], [surface, ink]) }));
-  // Replié : un rond de 32 points posé 7 points plus haut que le bas du champ (planche « .bar.long »).
+  // Replié : un rond de 32 points posé au milieu de la hauteur du champ.
   const shape = useAnimatedStyle(() => {
     const size = BUTTON - (BUTTON - FOLDED) * fold.get();
-    return { width: size, height: size, borderRadius: size / 2, marginBottom: 7 * fold.get() };
+    return { width: size, height: size, borderRadius: size / 2, marginBottom: ((BUTTON - FOLDED) / 2) * fold.get() };
   });
   const turn = useAnimatedStyle(() => ({ opacity: 1 - fold.get(), transform: [{ rotate: `${45 * progress.get() + 90 * fold.get()}deg` }, { scale: 1 - 0.6 * fold.get() }] }));
   const chevron = useAnimatedStyle(() => ({ opacity: fold.get(), transform: [{ rotate: `${-90 * (1 - fold.get())}deg` }, { scale: 0.4 + 0.6 * fold.get() }] }));
@@ -137,7 +137,7 @@ function Tile({ icon: Icon, animated: Animated, label, primary, index, onPress }
       <Pressable onPress={onPress} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} accessibilityRole="button" accessibilityLabel={label}>
         <Reanimated.View style={[styles.tile, feedback.style]}>
           <View style={[styles.bubble, primary && styles.bubblePrimary]}>
-            {primary && <LiquidFill look="liquide" />}
+            {primary && <ToneFill />}
             {Animated ? (
               <Animated size={22} color={primary ? fixed.white : colors.text} strokeWidth={1.8} autoPlay delay={220 + index * 40} />
             ) : (

@@ -220,7 +220,7 @@ const useStyles = createStyles((colors) => ({
     borderRadius: 22,
     backgroundColor: fixed.smokeButton,
     borderWidth: 1,
-    borderColor: fixed.smokeEdge,
+    borderColor: fixed.frostEdge,
     alignItems: 'center',
     justifyContent: 'center',
   },

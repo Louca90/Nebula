@@ -1,5 +1,35 @@
 # Journal des versions
 
+## 1.1.39 (versionCode 41)
+
+### Résumé
+
+- Une seule lumière pour toute l'app : elle change de forme et de place d'un écran à l'autre.
+- Accueil, Pense à toi, Nos dates, Musique, Cycle, Distance, appel, verrou et profil sont refaits.
+- Barre du bas : le lys, l'appareil photo, la position et le profil, avec du flou.
+- L'app est vraiment pour deux : plus jamais de personne à choisir.
+
+### Détails
+
+#### Nouveautés
+
+- Accueil : un grand nombre posé sur la lumière. Un appui change d'info (prochaine date, jours liés, pensées, humeur), la ligne dessous ouvre la page. Des réponses prêtes à côté du dernier message.
+- Pense à toi : chaque appui lance son anneau de lumière, l'enchaînement les compte, l'appui long envoie une pensée très forte. Pouce contre pouce : vos deux lumières se rejoignent.
+- Nos dates : la date choisie grandit et la lumière glisse dessous.
+- Musique : la pochette pivote, l'onde avance avec le morceau, et « Écouter ensemble » ouvre le même titre. L'avancée du morceau demande cette version sur les deux téléphones.
+- Cycle : un anneau de points à faire glisser, avec les prochaines règles au centre.
+- Position : les kilomètres entre vous en grand, et la carte à un appui.
+- Sa carte : son humeur, sa musique et sa distance. Un appui la retourne sur le code de vérification.
+- Appel, verrou, appareil photo, mise à jour et suppression d'un message : la même lumière, chacune à sa façon.
+- Nouvelle police dans toute l'app.
+
+#### Corrections
+
+- L'ancienne page des messages, « Transférer » et tous les choix de personne sont retirés.
+- Le fond de lumière remplace les anciens fonds ; ils restent disponibles dans Réglages, Apparence.
+- Points de page : plus d'espace avec le texte. Barre du bas : le texte s'efface derrière elle.
+- Tailles des fichiers écrites avec une virgule en français.
+
 ## 1.1.38 (versionCode 40)
 
 ### Résumé

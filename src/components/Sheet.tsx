@@ -2,9 +2,9 @@ import { ReactNode, useEffect, useRef } from 'react';
 import { Dimensions, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { X } from 'lucide-react-native';
 
 import { t } from '../i18n';
+import { Glyph } from '../light/Glyph';
 import { EASE, timing } from '../motion';
 import { createStyles, radius, spacing, useColors } from '../theme';
 import { useNavigationBarHeight } from './ui';
@@ -78,7 +78,7 @@ export function Sheet({ title, onClose, children, height, keyboard, locked }: Pr
               {title}
             </Text>
             <Pressable onPress={() => close()} disabled={locked} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('commun.fermer')} style={({ pressed }) => [styles.closeButton, locked && styles.dim, pressed && styles.pressed]}>
-              <X size={16} color={colors.text} strokeWidth={2.2} />
+              <Glyph name="close" color={colors.text} />
             </Pressable>
           </View>
           {children(close)}
@@ -144,16 +144,16 @@ const useStyles = createStyles((colors) => ({
     paddingTop: 10,
     paddingHorizontal: 18,
     gap: 12,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+    borderTopLeftRadius: 36,
+    borderTopRightRadius: 36,
     backgroundColor: colors.elevated,
   },
   // Une zone de saisie plus haute que la poignée elle-même : facile à attraper.
   grip: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 8, marginVertical: -8 },
-  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: colors.border },
+  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: colors.elevatedActive },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  title: { flex: 1, fontSize: 20, fontWeight: '700', color: colors.text },
-  closeButton: { width: 36, height: 36, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  title: { flex: 1, fontSize: 24, fontWeight: '600', letterSpacing: -0.6, color: colors.text },
+  closeButton: { width: 44, height: 44, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.elevatedActive },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   choice: {
     flexDirection: 'row',
@@ -162,15 +162,15 @@ const useStyles = createStyles((colors) => ({
     minHeight: 56,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 16,
+    borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
+    backgroundColor: colors.elevatedActive,
   },
   choiceFlat: { backgroundColor: 'transparent', paddingHorizontal: 8 },
   choiceTint: { backgroundColor: colors.signature, opacity: 0 },
   choiceLabel: { fontSize: 15, fontWeight: '600', color: colors.text },
   choiceDetail: { fontSize: 12, marginTop: 2, color: colors.textMuted },
-  mark: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  mark: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.textMuted, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   markSquare: { borderRadius: 8, width: 24, height: 24 },
   markFill: { backgroundColor: colors.signatureStrong },
 }));

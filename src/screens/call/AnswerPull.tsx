@@ -1,13 +1,13 @@
 import { useRef } from 'react';
-import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { ChevronUp, Phone, Video } from 'lucide-react-native';
 
 import { haptics } from '../../haptics';
 import { t } from '../../i18n';
 import { spring } from '../../motion';
-import { LiquidFill } from '../../components/liquid';
-import { fixed } from '../../theme';
+import { ToneFill } from '../../light/parts';
+import { fixed, textSheet } from '../../theme';
 import { toneSolid } from '../../tones';
 
 // Planche 05 : décrocher comme on tire une ficelle. La pilule suit le doigt vers le haut et s'étire
@@ -63,7 +63,7 @@ export function AnswerPull({ video, onAnswer }: { video: boolean; onAnswer: () =
         <Reanimated.View {...responder.panHandlers} accessible={false} style={[styles.pill, pill]}>
           {/* Le dégradé a la taille de la pilule la plus longue : la tirer le découvre, sans l'étirer. */}
           <View pointerEvents="none" style={styles.liquid}>
-            <LiquidFill look="liquide" tone="vert" unit={BASE} />
+            <ToneFill tone="vert" />
           </View>
           <Icon size={26} color={fixed.white} strokeWidth={2} />
         </Reanimated.View>
@@ -72,7 +72,7 @@ export function AnswerPull({ video, onAnswer }: { video: boolean; onAnswer: () =
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   wrap: { alignItems: 'center', gap: 10, marginBottom: 24 },
   hint: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   hintLabel: { fontSize: 13, color: fixed.mutedLight },

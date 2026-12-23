@@ -1,29 +1,33 @@
-import { Children, ComponentRef, Fragment, isValidElement, ReactNode, useRef } from 'react';
+import { Children, ComponentRef, createContext, Fragment, isValidElement, ReactNode, useContext, useRef } from 'react';
 import { Text, View } from 'react-native';
-import { ChevronRight, LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 
+import { Glyph } from '../light/Glyph';
+import { Idle } from '../light/parts';
 import { createStyles, fixed, spacing, useColors } from '../theme';
 import { popFrom, type PopItem } from './popMenu';
 import { WakePressable } from './pressLight';
 
-// Un groupe de réglages, comme la planche « Réglages » : un petit titre en capitales, puis une carte
-// #161618 aux coins de 18, lignes de 52 points séparées par un filet #222226 sur toute la largeur, icône
-// lilas dans un rond sombre (planche « Nos dates »). Sert au Profil et à toutes les pages de réglages.
-export function SettingsGroup({ title, children, before }: { title: string; children?: ReactNode; before?: ReactNode }) {
+// Un groupe de réglages (planche « Une seule lumière », écran Profil) : un titre discret, puis des lignes
+// posées à même la page, séparées par un filet, sans carte ni rond autour des icônes. Au repos, les icônes
+// penchent un peu, une par une, jamais ensemble. Sert au Profil et à toutes les pages de réglages.
+export function SettingsGroup({ title, children, before }: { title?: string; children?: ReactNode; before?: ReactNode }) {
   const styles = useStyles();
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View style={styles.group}>
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
+      {!!title && (
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+      )}
       {before}
       {rows.length > 0 && (
         <View style={styles.card}>
           {rows.map((row, index) => (
             <Fragment key={row.key ?? index}>
               {index > 0 && <View style={styles.separator} />}
-              {row}
+              <RowTurn.Provider value={index}>{row}</RowTurn.Provider>
             </Fragment>
           ))}
         </View>
@@ -31,6 +35,9 @@ export function SettingsGroup({ title, children, before }: { title: string; chil
     </View>
   );
 }
+
+// La place de la ligne dans son groupe : le tour de son icône.
+const RowTurn = createContext(0);
 
 type RowProps = {
   icon: LucideIcon;
@@ -52,18 +59,19 @@ export function SettingRow({ icon: Icon, label, detail, value, onPress, chevron 
   const colors = useColors();
   const styles = useStyles();
   const self = useRef<ComponentRef<typeof View>>(null);
+  const turn = useContext(RowTurn);
   const content = (
     <>
-      <View style={styles.icon}>
-        <Icon size={18} color={fixed.lilac} strokeWidth={1.8} />
-      </View>
+      <Idle kind="wiggle" delay={1 + (turn % 5) * 1.9}>
+        <Icon size={21} color={colors.textMuted} strokeWidth={1.7} />
+      </Idle>
       <View style={styles.text}>
         <Text style={styles.label}>{label}</Text>
         {!!detail && <Text style={styles.detail}>{detail}</Text>}
       </View>
       {!!value && <Text style={styles.value}>{value}</Text>}
       {right}
-      {chevron && <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />}
+      {chevron && <Glyph name="go" size={18} color={colors.textMuted} />}
     </>
   );
   if (!onPress && !menu) return <View style={styles.row}>{content}</View>;
@@ -80,46 +88,35 @@ const useStyles = createStyles((colors) => ({
     gap: spacing.sm,
   },
   title: {
-    marginHorizontal: 16,
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.7,
-    textTransform: 'uppercase',
+    marginHorizontal: 4,
+    fontSize: 14,
+    fontWeight: '500',
     color: colors.textMuted,
   },
   card: {
-    borderRadius: 18,
-    backgroundColor: colors.surface,
     overflow: 'hidden',
   },
   separator: {
     height: 1,
-    backgroundColor: colors.border,
+    backgroundColor: fixed.light.line,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 52,
+    gap: 14,
+    minHeight: 55,
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 4,
   },
   pressed: {
-    backgroundColor: colors.elevatedActive,
-  },
-  icon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: fixed.thumbFace,
-    alignItems: 'center',
-    justifyContent: 'center',
+    opacity: 0.6,
   },
   text: {
     flex: 1,
   },
   label: {
-    fontSize: 15,
+    fontSize: 16,
+    fontWeight: '500',
     color: colors.text,
   },
   detail: {

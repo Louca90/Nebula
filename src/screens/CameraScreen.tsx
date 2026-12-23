@@ -1,20 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, useWindowDimensions, Modal, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming, withSpring, withSequence, interpolateColor } from 'react-native-reanimated';
 import { useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { haptics } from '../haptics';
 import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
-import { Camera, Check, Download, Lock, Settings, SwitchCamera, Zap, ZapOff } from 'lucide-react-native';
+import { Camera, Lock, Settings } from 'lucide-react-native';
 
 import { setScreenBrightness } from '../../modules/pear-native';
 import { hasLastCameraFrame, PearCameraHandle, PearCameraView, wideLens } from '../../modules/pear-native/camera';
 
 import { saveToGallery } from '../chat/media';
 import { chat } from '../chat/manager';
-import { useBottomBarSpace } from '../components/BottomBar';
 import { showDialog } from '../components/dialog';
-import { ContactPickerSheet } from '../components/ContactPickerSheet';
 import { MediaEditor, MediaEditorHandle } from '../components/MediaEditor';
 import { FilteredView } from '../components/editor/FilteredView';
 import { FilterStrip, PASTILLE_SIZE, PastilleStrip } from '../components/editor/FilterStrip';
@@ -26,17 +24,20 @@ import { Ambient, formatStamp, NO_AMBIENT, StampMarks } from '../components/edit
 import Svg from 'react-native-svg';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Avatar, Button, IconButton, useInsets } from '../components/ui';
-import { getContactProfile } from '../chat/database';
 import { Contact } from '../storage';
 import { createMediaStyles, fixed, radius, spacing, useMediaColors } from '../theme';
 import { DURATION, timing } from '../motion';
 import { log } from '../log';
 import { VIDEO_BITRATE } from '../config';
 import { t } from '../i18n';
+import { FORCE, LENGTH, orbit, pulse, shutterRing, sway, type Light } from '../light/arcs';
+import { useLight } from '../light/page';
+import { Round, SwapText } from '../light/parts';
+import { jumpLight } from '../light/store';
 import { logCameraStep } from './cameraTiming';
 import { useCameraLive, useCameraVisible } from './cameraStandby';
 import { activeLevel, ZoomBar, zoomLevels } from './camera/ZoomBar';
-import { RecordingTimer, SHUTTER_SIZE, ShutterFace } from './camera/Shutter';
+import { SHUTTER_SIZE, ShutterFace } from './camera/Shutter';
 import { LastShot, PhotoFlash } from './camera/CaptureFeedback';
 
 // En dessous de ce temps, c'est une photo. Au-delà, le maintien filme.
@@ -62,18 +63,31 @@ const SECOND_TAP_MS = 250;
 // miniature et le bouton caméra. Les pastilles de zoom sont dans l'aperçu, à 18 points du bas.
 const FILTER_ROW_HEIGHT = 72;
 const MODE_TABS_HEIGHT = 36;
-const SIDE_BUTTON = 48;
-const ZOOM_INSET = 18;
+const SIDE_BUTTON = 50;
+const ZOOM_INSET = 14;
 // Les catégories de lentilles, au-dessus des pastilles de zoom ; le conseil encore au-dessus.
 const CATEGORIES_ABOVE_ZOOM = 54;
 const HINT_ABOVE_CATEGORIES = 42;
-const PREVIEW_RADIUS = 28;
+const PREVIEW_RADIUS = 36;
+const PREVIEW_SIDE = 10;
+// La photo part chez l'autre : elle monte en se réduisant, et la lumière l'emporte.
+const FLY_MS = 720;
+const SENT_MS = 700;
+// L'anneau rouge fait le tour du déclencheur en ce temps, puis reste plein.
+const LAP_SECONDS = 30;
+// Le retardateur : 3, 2, 1.
+const COUNT_MS = 850;
 
 // filter : le filtre choisi avant la prise, repris par l'éditeur (il ne touche pas encore au fichier).
 // Une fois la caméra autorisée, inutile d'attendre la relecture de la permission (asynchrone) pour
 // monter l'aperçu à la prochaine ouverture.
 const cameraKnown = { granted: false };
 const PREVIEW_FADE_MS = 200;
+
+// Le viseur et les boutons s'effacent sous la relecture, puis reviennent.
+const contentFade = { transitionProperty: 'opacity', transitionDuration: '420ms' } as const;
+// Le rayon de l'anneau de lumière autour du déclencheur.
+const RING = 47;
 
 type CameraMode = 'photo' | 'video';
 
@@ -127,19 +141,20 @@ function formatElapsed(seconds: number) {
 
 type ReviewProps = {
   capture: Capture;
-  contacts: Contact[];
+  // L'autre : c'est toujours à elle ou lui que la photo part. null : pas encore liés, on peut seulement la garder.
+  partner: Contact | null;
   onDiscard: () => void;
   onSent: (publicKey: string) => void;
-  // Ouvert depuis une conversation : « Envoyer » part directement à ce contact.
-  to?: string;
+  // Où finit la photo à l'écran : l'horizon se pose dessous. Puis la photo s'en va.
+  onFrame: (bottom: number) => void;
+  onLeaving: (leaving: boolean) => void;
 };
 
-// Après la prise : on garde, on envoie à un contact, ou on jette. Rien ne part sans un choix.
-function CaptureReview({ capture, contacts, onDiscard, onSent, to }: ReviewProps) {
+// Après la prise : on garde, on envoie, ou on jette. Rien ne part sans un choix.
+function CaptureReview({ capture, partner, onDiscard, onSent, onFrame, onLeaving }: ReviewProps) {
   const colors = useMediaColors();
   const styles = useStyles();
   const { top: topInset } = useInsets();
-  const [picking, setPicking] = useState(false);
   const [saved, setSaved] = useState(false);
   // Vue unique : le contact ne peut ouvrir la photo (ou la vidéo) qu'une fois. Désactivé à chaque nouvelle prise.
   const [once, setOnce] = useState(false);
@@ -152,6 +167,7 @@ function CaptureReview({ capture, contacts, onDiscard, onSent, to }: ReviewProps
   };
   const editor = useRef<MediaEditorHandle>(null);
   const [preparing, setPreparing] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   const finalUri = async () => {
     setPreparing(true);
@@ -175,10 +191,9 @@ function CaptureReview({ capture, contacts, onDiscard, onSent, to }: ReviewProps
     }
   };
 
-  // Un ou plusieurs contacts : le média préparé une seule fois, puis envoyé à chacun (chiffré à part).
-  // Le fichier est copié pour chaque contact sauf le dernier, qui le reçoit déplacé : avant, le premier
-  // envoi le déplaçait et les suivants échouaient (message d'erreur alors que la photo était partie).
-  const send = async (keys: string[]) => {
+  // Pour vous deux : la photo part directement chez l'autre.
+  const send = async () => {
+    if (!partner) return;
     let uri: string;
     try {
       uri = await finalUri();
@@ -188,35 +203,33 @@ function CaptureReview({ capture, contacts, onDiscard, onSent, to }: ReviewProps
     }
     const ending = extension(uri);
     const mime = capture.kind === 'video' ? 'video/mp4' : ending === '.png' ? 'image/png' : 'image/jpeg';
-    const failed: string[] = [];
-    for (const [index, key] of keys.entries()) {
-      try {
-        await chat.sendFile(key, {
-          uri,
-          name: `${capture.kind === 'video' ? 'video' : 'photo'}${ending}`,
-          size: 0,
-          mime,
-          kind: capture.kind,
-          fromCamera: true,
-          keepSource: index < keys.length - 1,
-          ...(once ? { once: true } : {}),
-        });
-      } catch (e) {
-        log.warn('envoi depuis la caméra', e);
-        failed.push(key);
-      }
+    // La photo s'envole pendant qu'elle est rangée et chiffrée.
+    const gone = new Promise((resolve) => setTimeout(resolve, FLY_MS + SENT_MS));
+    setLeaving(true);
+    onLeaving(true);
+    try {
+      await chat.sendFile(partner.publicKey, {
+        uri,
+        name: `${capture.kind === 'video' ? 'video' : 'photo'}${ending}`,
+        size: 0,
+        mime,
+        kind: capture.kind,
+        fromCamera: true,
+        ...(once ? { once: true } : {}),
+      });
+      await gone;
+      onSent(partner.publicKey);
+    } catch (e) {
+      // Elle revient à sa place : rien n'est perdu.
+      log.warn('envoi depuis la caméra', e);
+      setLeaving(false);
+      onLeaving(false);
+      showDialog(t('chat.envoiImpossible'), e instanceof Error ? e.message : String(e));
     }
-    // Seuls les vrais échecs sont signalés, avec le nom des contacts concernés.
-    if (failed.length > 0) {
-      const names = failed.map((key) => contacts.find((contact) => contact.publicKey === key)?.name || t('app.contact'));
-      showDialog(t('chat.envoiImpossible'), t('chat.envoiEchoueA', { noms: names.join(', ') }));
-    }
-    const sent = keys.find((key) => !failed.includes(key));
-    if (sent) onSent(sent);
   };
 
   return (
-    <Modal visible animationType="fade" onRequestClose={() => (picking ? setPicking(false) : onDiscard())} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible transparent animationType="fade" onRequestClose={onDiscard} statusBarTranslucent navigationBarTranslucent>
       {/* Sur Android, les gestes d'une fenêtre Modal ne marchent que si son contenu a sa propre racine. */}
       <GestureHandlerRootView style={styles.review}>
         <MediaEditor
@@ -225,9 +238,12 @@ function CaptureReview({ capture, contacts, onDiscard, onSent, to }: ReviewProps
           kind={capture.kind}
           takenAt={capture.takenAt}
           initialFilter={capture.filter}
+          onFrame={onFrame}
+          leaving={leaving}
           actions={{
             onClose: onDiscard,
-            onSend: () => (to ? send([to]) : setPicking(true)),
+            onSend: partner ? send : undefined,
+            sendLabel: partner ? t(leaving ? 'lumiere.envoyeeA' : 'lumiere.envoyerA', { nom: partner.name }) : undefined,
             onSave: save,
             saved,
             extra: (
@@ -248,9 +264,6 @@ function CaptureReview({ capture, contacts, onDiscard, onSent, to }: ReviewProps
           </Reanimated.Text>
         )}
 
-        {picking && (
-          <ContactPickerSheet title={t('camera.envoyerA')} contacts={contacts} onSend={send} onClose={() => setPicking(false)} />
-        )}
         {preparing && (
           <View style={styles.preparing} accessibilityLiveRegion="polite">
             <ActivityIndicator color={colors.background} size="large" />
@@ -263,18 +276,17 @@ function CaptureReview({ capture, contacts, onDiscard, onSent, to }: ReviewProps
 }
 
 type Props = {
-  contacts: Contact[];
-  to?: string;
+  partner: Contact | null;
   onSent: (publicKey: string) => void;
   onRecordingChange: (recording: boolean) => void;
+  onClose: () => void;
 };
 
 // Comme sur Snap : un appui prend une photo, le maintien filme, et glisser vers le cadenas libère le doigt.
-export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props) {
+export function CameraScreen({ partner, onSent, onRecordingChange, onClose }: Props) {
   const colors = useMediaColors();
   const styles = useStyles();
-  const { top: topInset } = useInsets();
-  const recipient = to ? contacts.find((contact) => contact.publicKey === to) : undefined;
+  const { top: topInset, bottom: bottomInset } = useInsets();
   const [cameraPermission, requestCamera] = useCameraPermissions();
   const [microphonePermission, requestMicrophone] = useMicrophonePermissions();
   const cameraAllowed = cameraPermission?.granted ?? cameraKnown.granted;
@@ -355,7 +367,6 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
   }, [liveStamp]);
   const window = useWindowDimensions();
   const camera = useRef<PearCameraHandle>(null);
-  const barSpace = useBottomBarSpace();
 
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wantsVideo = useRef(false);
@@ -375,6 +386,31 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
   // Position du doigt (depuis l'appui) où le dernier axe s'est libéré : le suivant se mesure à partir d'elle.
   const gestureAnchor = useRef({ x: 0, y: 0 });
   const flipFade = useSharedValue(0);
+  // L'image se trouble pendant que la caméra se retourne.
+  const flipStyle = useAnimatedStyle(() => ({ opacity: 1 - 0.65 * flipFade.get(), filter: flipFade.get() > 0.02 ? [{ blur: 16 * flipFade.get() }] : [] }));
+  // Le retardateur : le compte à rebours en cours, ou null.
+  const [timerOn, setTimerOn] = useState(false);
+  const [count, setCount] = useState<number | null>(null);
+  const countTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Quitter l'appareil photo arrête le compte à rebours : aucune photo n'est prise après.
+  useEffect(() => {
+    if (!onScreen) {
+      setCount(null);
+      setTimerOn(false);
+    }
+    return () => {
+      if (countTimer.current) clearTimeout(countTimer.current);
+      countTimer.current = null;
+    };
+  }, [onScreen]);
+  // La relecture : où finit la photo, et si elle est en train de partir.
+  const [frameBottom, setFrameBottom] = useState<number | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const closeReview = () => {
+    setCapture(null);
+    setLeaving(false);
+    setFrameBottom(null);
+  };
 
   // Vidéo avec la caméra avant et le flash : un cadre blanc doux autour de l'image et l'écran à pleine
   // luminosité éclairent le visage (pour une photo, c'est le flash d'écran de CameraX qui s'en charge).
@@ -449,7 +485,7 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
     wantsVideo.current = true;
     vibrate();
     setFilming(true);
-    animateShutter(1.2);
+    animateShutter(1);
     startRecording();
   };
 
@@ -458,8 +494,33 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
     else resetFilming();
   };
 
-  const takePhoto = async () => {
+  const pressShutter = () => {
     animateShutter(1);
+    // Un appui pendant le compte à rebours l'annule.
+    if (countTimer.current) {
+      clearTimeout(countTimer.current);
+      countTimer.current = null;
+      setCount(null);
+      return;
+    }
+    if (!timerOn) {
+      takePhoto();
+      return;
+    }
+    const step = (left: number) => {
+      setCount(left || null);
+      if (left === 0) {
+        countTimer.current = null;
+        takePhoto();
+        return;
+      }
+      haptics.tick();
+      countTimer.current = setTimeout(() => step(left - 1), COUNT_MS);
+    };
+    step(3);
+  };
+
+  const takePhoto = async () => {
     vibrate();
     setShots((count) => count + 1);
     try {
@@ -494,11 +555,12 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
         startRecording();
         return;
       }
-      animateShutter(0.88);
+      animateShutter(0.92);
       zoomStart.current = zoomRef.current;
       gestureAxis.current = null;
       gestureAnchor.current = { x: 0, y: 0 };
-      holdTimer.current = setTimeout(beginHold, HOLD_MS);
+      // Pendant le compte à rebours, le doigt ne peut que l'annuler.
+      holdTimer.current = setTimeout(countTimer.current ? () => {} : beginHold, HOLD_MS);
     },
     move: (dx: number, dy: number, fingers: number) => {
       // Un second doigt posé déplace le centre du geste : on l'ignore pour le cadenas et le zoom.
@@ -544,7 +606,7 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
       if (holdTimer.current) {
         clearTimeout(holdTimer.current);
         holdTimer.current = null;
-        takePhoto();
+        pressShutter();
       } else if (overLock.current) {
         // Lâché sur le cadenas : la vidéo continue seule, le cadenas s'efface et l'arrêt apparaît au centre.
         isLocked.current = true;
@@ -606,7 +668,7 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
     // L'autre caméra repart à ×1 ; une vidéo en cours continue dessus.
     setZoom(1);
     setLensId(null);
-    flipFade.set(withSequence(withTiming(1, { duration: 110 }), withTiming(0, { duration: 260 })));
+    flipFade.set(withSequence(withTiming(1, { duration: 280, easing: Easing.inOut(Easing.ease) }), withTiming(0, { duration: 280, easing: Easing.inOut(Easing.ease) })));
   };
 
   // Pendant une vidéo verrouillée aussi : elle continue sur l'autre caméra.
@@ -635,6 +697,33 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
     }),
   ).current;
 
+  const rowBottom = bottomInset + 44;
+  // La lueur autour du déclencheur passe entre lui et PHOTO / VIDÉO, sans être recouverte.
+  const tabsBottom = rowBottom + SHUTTER_SIZE + 26;
+  const stripBottom = tabsBottom + MODE_TABS_HEIGHT;
+  // Sans la bande des filtres, l'aperçu en reprend la place.
+  const previewBottom = stripBottom + (FILTERS_ENABLED ? FILTER_ROW_HEIGHT : 0) + 10;
+
+  // --- La lumière : l'anneau du déclencheur, qui tourne lentement ; rouge et qui se remplit quand on filme ; puis
+  // l'horizon sous la photo, qui part avec elle. ---
+  const cy = (window.height - rowBottom - SHUTTER_SIZE / 2) / window.width;
+  const r = RING / window.width;
+  const lap = Math.min(1, elapsed / LAP_SECONDS);
+  const light = useMemo<Light>(() => {
+    if (leaving) return { arc: [0.5, 0.03, -90, -0.4, 0.08, 0.2, 0.8, 1.3], speed: 0.09 };
+    if (frameBottom !== null) return { arc: [0.5, frameBottom / window.width, -90, 0.5, 0.22, 0.035, 0.62, 1], speed: 0.1 };
+    const around = Math.PI * r;
+    if (filming) {
+      const part = recording ? lap : 0;
+      return { arc: shutterRing(cy, around * (0.09 + 0.96 * part), 1.5, -90 + 180 * part, r), color: 'rouge', idle: part === 1 ? pulse(FORCE, 0.2, 3) : [], speed: 0.09 };
+    }
+    return { arc: shutterRing(cy, around * 0.45, 1, -90, r), idle: [...sway(LENGTH, around * 0.11, 5), ...orbit(0, 22, 0.5, cy)] };
+  }, [leaving, frameBottom, filming, recording, lap, cy, r, window.width]);
+  useLight(light);
+  useEffect(() => {
+    if (filming) jumpLight(shutterRing(cy, 0.02, 0, -90, r));
+  }, [filming, cy, r]);
+
   if (cameraPermission && !cameraPermission.granted) {
     return (
       <View style={styles.denied}>
@@ -649,25 +738,23 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
     );
   }
 
-  // La mise en page de la planche, du bas vers le haut : la barre de l'app, la rangée du déclencheur
-  // (miniature, déclencheur, caméra), les onglets PHOTO / VIDÉO, la bande des filtres, puis l'aperçu
-  // aux coins du bas arrondis. Les hauteurs ne changent jamais, même quand la barre s'efface.
-  const rowBottom = barSpace + spacing.sm;
-  const tabsBottom = rowBottom + SHUTTER_SIZE + 2;
-  const stripBottom = tabsBottom + MODE_TABS_HEIGHT;
-  // Sans la bande des filtres, l'aperçu en reprend la place.
-  const previewHeight = window.height - (stripBottom + (FILTERS_ENABLED ? FILTER_ROW_HEIGHT : 0) + spacing.sm);
-  const previewBottom = window.height - previewHeight;
-  const sideInset = (window.width / 2 - SHUTTER_SIZE / 2 - SIDE_BUTTON) / 2;
+  // La mise en page de la planche, du bas vers le haut : le mot sous le déclencheur, sa rangée (miniature,
+  // déclencheur, caméra), les onglets PHOTO / VIDÉO, puis le viseur aux coins très ronds.
+  const previewTop = topInset + 8;
+  const previewWidth = window.width - 2 * PREVIEW_SIDE;
+  const previewHeight = window.height - previewBottom - previewTop;
+  const sideInset = Math.max(28, (window.width / 2 - SHUTTER_SIZE / 2 - SIDE_BUTTON) / 2);
 
   return (
     <View style={styles.screen}>
       {/* Seulement à l'écran : caché, l'écran ne doit pas imposer ses barres claires aux autres pages. */}
       {onScreen && <StatusBar style="light" />}
       {onScreen && <NavigationBar style="light" />}
-      <View style={[styles.preview, { height: previewHeight }]}>
+      <Reanimated.View pointerEvents={capture ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, { opacity: capture ? 0 : 1 }, contentFade]}>
+      <View style={[styles.preview, { top: previewTop, height: previewHeight }]}>
         {cameraAllowed && (
           <Reanimated.View style={[StyleSheet.absoluteFill, { opacity: previewOpacity }]}>
+          <Reanimated.View style={[StyleSheet.absoluteFill, flipStyle]}>
             <FilteredView steps={stepsOf(liveFilter, NO_ADJUSTMENTS)} style={StyleSheet.absoluteFill}>
               <PearCameraView
                 ref={camera}
@@ -690,39 +777,31 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
               />
             </FilteredView>
           </Reanimated.View>
+          </Reanimated.View>
         )}
         {liveStamp && (
-          <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={window.width} height={previewHeight}>
-            <StampMarks kind={liveStamp} stamp={formatStamp(now, ambient)} width={window.width} height={previewHeight} variant={getStampStyle(liveStamp)} />
+          <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={previewWidth} height={previewHeight}>
+            <StampMarks kind={liveStamp} stamp={formatStamp(now, ambient)} width={previewWidth} height={previewHeight} variant={getStampStyle(liveStamp)} />
           </Svg>
         )}
         <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.frontGlow, { opacity: frontGlow }]} />
-        <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.flipFade, { opacity: flipFade }]} />
         <PhotoFlash shots={shots} />
         <View collapsable={false} style={StyleSheet.absoluteFill} accessibilityLabel={t('camera.changerAide')} {...surface.panHandlers} />
+        {count !== null && (
+          <View pointerEvents="none" style={styles.count}>
+            <SwapText id={String(count)} text={String(count)} style={styles.countText} />
+          </View>
+        )}
       </View>
 
       {!filming && (
-        <View pointerEvents="box-none" style={[styles.topControls, { top: topInset + spacing.md }]}>
-          {/* Ouvert depuis une conversation : à qui partira la photo, entre deux places de 44 points. */}
-          <View style={styles.topSide} />
-          <View style={styles.topMiddle}>
-            {recipient && (
-              <View style={styles.recipient} accessibilityLabel={t('camera.pour', { nom: recipient.name })}>
-                <Avatar uri={getContactProfile(recipient.publicKey).photo_uri} size={22} />
-                <Text style={styles.recipientLabel} numberOfLines={1}>
-                  {t('camera.pour', { nom: recipient.name })}
-                </Text>
-              </View>
-            )}
-          </View>
-          <IconButton onPress={() => setFlashOn(!flashOn)} label={flashOn ? t('camera.couperFlash') : t('camera.activerFlash')} style={styles.roundControl}>
-            {flashOn ? <Zap size={20} color={colors.signature} fill={colors.signature} strokeWidth={2} /> : <ZapOff size={20} color={colors.onMedia} strokeWidth={2} />}
-          </IconButton>
+        <View pointerEvents="box-none" style={[styles.topControls, { top: previewTop + 12 }]}>
+          <Round icon="close" size={44} background={fixed.light.glass} label={t('commun.fermer')} onPress={onClose} />
+          <View style={styles.space} />
+          <Round icon="bolt" size={44} active={flashOn} background={fixed.light.glass} label={flashOn ? t('camera.couperFlash') : t('camera.activerFlash')} onPress={() => setFlashOn(!flashOn)} />
+          <Round icon="clock" size={44} active={timerOn} role="switch" background={fixed.light.glass} label={t('lumiere.retardateur')} onPress={() => setTimerOn(!timerOn)} />
         </View>
       )}
-
-      {recording && <RecordingTimer label={formatElapsed(elapsed)} top={topInset + spacing.md} />}
 
       {facing === 'back' && (
         <ZoomBar
@@ -791,7 +870,7 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
           style={[styles.shutter, shutterStyle]}
         >
           {/* En vidéo, le cœur est rouge ; pendant l'enregistrement, c'est un carré arrondi qui sert d'arrêt. */}
-          <ShutterFace filming={filming || mode === 'video'} recording={recording} elapsed={elapsed} filter={liveFilter} shots={shots} />
+          <ShutterFace filming={filming || mode === 'video'} recording={recording} filter={liveFilter} shots={shots} />
         </Reanimated.View>
         {filming && !locked && (
           <Reanimated.View
@@ -802,21 +881,22 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
             <Lock size={20} color={colors.onMedia} strokeWidth={1.75} />
           </Reanimated.View>
         )}
-        {/* IconButton pose son style sur la vue intérieure : la place se donne par une vue autour. */}
-        <View style={[styles.flipPlace, { right: sideInset }]}>
-          <IconButton onPress={flipCamera} label={t('camera.changerCamera')} style={styles.flip}>
-            <SwitchCamera size={22} color={colors.onMedia} strokeWidth={1.8} />
-          </IconButton>
-        </View>
+        <Round icon="turn" size={SIDE_BUTTON} label={t('camera.changerCamera')} onPress={flipCamera} background={fixed.light.raised} style={[styles.flipPlace, { right: sideInset }]} />
       </View>
+      {/* Le mot sous le déclencheur : quoi faire, puis la durée de la vidéo. */}
+      <View pointerEvents="none" style={[styles.hint, { bottom: bottomInset + 12 }]}>
+        <SwapText id={recording ? 'duree' : mode} text={recording ? formatElapsed(elapsed) : mode === 'video' ? t('lumiere.toucheFilmer') : t('lumiere.maintiensFilmer')} style={styles.hintText} />
+      </View>
+      </Reanimated.View>
       {capture && (
         <CaptureReview
           capture={capture}
-          contacts={contacts}
-          to={to}
-          onDiscard={() => setCapture(null)}
+          partner={partner}
+          onFrame={setFrameBottom}
+          onLeaving={setLeaving}
+          onDiscard={closeReview}
           onSent={(publicKey) => {
-            setCapture(null);
+            closeReview();
             // Le fichier envoyé a été déplacé : plus de miniature à montrer.
             setLastShot(null);
             onSent(publicKey);
@@ -828,9 +908,9 @@ export function CameraScreen({ contacts, to, onSent, onRecordingChange }: Props)
 }
 
 const useStyles = createMediaStyles((colors) => ({
+  // Transparent : la lumière de l'app passe derrière.
   screen: {
     flex: 1,
-    backgroundColor: colors.text,
   },
   denied: {
     flex: 1,
@@ -847,45 +927,47 @@ const useStyles = createMediaStyles((colors) => ({
   },
   preview: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    borderBottomLeftRadius: PREVIEW_RADIUS,
-    borderBottomRightRadius: PREVIEW_RADIUS,
+    left: PREVIEW_SIDE,
+    right: PREVIEW_SIDE,
+    borderRadius: PREVIEW_RADIUS,
     overflow: 'hidden',
     backgroundColor: fixed.cameraSurface,
   },
+  count: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countText: {
+    fontSize: 190,
+    lineHeight: 210,
+    fontWeight: '500',
+    letterSpacing: -12,
+    paddingRight: 12,
+    color: fixed.light.ink,
+  },
+  hint: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  hintText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: fixed.light.soft,
+    fontVariant: ['tabular-nums'],
+  },
   topControls: {
     position: 'absolute',
-    left: spacing.lg,
-    right: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  topSide: {
-    width: 44,
-  },
-  topMiddle: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  recipient: {
-    height: 36,
-    maxWidth: '100%',
-    paddingLeft: 7,
-    paddingRight: 14,
-    borderRadius: radius.full,
-    backgroundColor: fixed.smokeButton,
+    left: PREVIEW_SIDE + 12,
+    right: PREVIEW_SIDE + 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  recipientLabel: {
-    flexShrink: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    color: fixed.white,
+  space: {
+    flex: 1,
   },
   filterRow: {
     position: 'absolute',
@@ -936,20 +1018,12 @@ const useStyles = createMediaStyles((colors) => ({
     position: 'absolute',
     width: SIDE_BUTTON,
     height: SIDE_BUTTON,
-    borderRadius: 12,
-    backgroundColor: fixed.cameraSurface,
+    borderRadius: 16,
+    backgroundColor: fixed.light.raised,
   },
   flipPlace: {
     position: 'absolute',
     top: (SHUTTER_SIZE - SIDE_BUTTON) / 2,
-  },
-  flip: {
-    width: SIDE_BUTTON,
-    height: SIDE_BUTTON,
-    borderRadius: radius.full,
-    backgroundColor: fixed.cameraSurface,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   onceFill: {
     width: 44,
@@ -1007,12 +1081,9 @@ const useStyles = createMediaStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  flipFade: {
-    backgroundColor: colors.text,
-  },
   frontGlow: {
     borderWidth: 44,
-    borderRadius: 32,
+    borderRadius: PREVIEW_RADIUS,
     borderColor: 'rgba(255, 255, 255, 0.94)',
   },
   lock: {
@@ -1039,6 +1110,5 @@ const useStyles = createMediaStyles((colors) => ({
   },
   review: {
     flex: 1,
-    backgroundColor: colors.text,
   },
 }));

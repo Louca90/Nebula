@@ -11,6 +11,8 @@ import { chat } from '../../../chat/manager';
 import { isSelf } from '../../../chat/self';
 import { Avatar, Header, IconButton } from '../../../components/ui';
 import { createStyles, fixed, motion, radius, spacing, useColors } from '../../../theme';
+import { Glide } from '../../../light/page';
+import { Face } from '../../../light/parts';
 import { AttachScrim } from './AttachMenu';
 
 import { ROUTE } from '../constants';
@@ -37,6 +39,8 @@ type Props = {
   dimmed?: boolean;
   onUndim?: () => void;
 };
+
+const AVATAR = 40;
 
 // Le point « en ligne » au coin de l'avatar, en fondu.
 function OnlineDot({ online }: { online: boolean }) {
@@ -91,7 +95,13 @@ export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, callOpen,
         subtitleColor={!notes && !typingNow && onlineNow ? colors.signatureStrong : undefined}
         avatar={
           <View ref={avatarBox} collapsable={false}>
-            <Avatar uri={photo} size={38} notes={notes} />
+            {notes ? (
+              <Avatar uri={photo} size={AVATAR} notes />
+            ) : (
+              <Glide id="av">
+                <Face uri={photo} name={name} size={AVATAR} />
+              </Glide>
+            )}
             {!notes && <OnlineDot online={onlineNow} />}
           </View>
         }
@@ -123,8 +133,10 @@ export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, callOpen,
                     callBox.current?.measureInWindow((x, y, width, height) => onCall({ x, y, width, height }));
                   }}
                   label={t('nous.appeler')}
+                  hitSlop={4}
+                  style={styles.round}
                 >
-                  <PhoneIcon size={22} color={colors.text} play={ring} />
+                  <PhoneIcon size={21} color={colors.text} play={ring} />
                 </IconButton>
               </View>
             )}
@@ -135,8 +147,10 @@ export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, callOpen,
                   onMenu();
                 }}
                 label={t('chat.plusOptions')}
+                hitSlop={4}
+                style={styles.round}
               >
-                <DotsIcon size={24} color={colors.text} play={dots} />
+                <DotsIcon size={22} color={colors.text} play={dots} />
               </IconButton>
             )}
           </View>
@@ -152,11 +166,17 @@ const useStyles = createStyles((colors) => ({
   scrimUp: {
     top: -200,
   },
-  // Nébula : l'en-tête laisse voir le fond à grain, séparé par un filet clair (planche Conversation).
+  // L'en-tête est posé à même la lumière, sans filet (planche « Une seule lumière »).
   headerBar: {
     backgroundColor: fixed.transparent,
-    borderBottomWidth: 1,
-    borderBottomColor: fixed.hairline,
+  },
+  round: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: fixed.light.small,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dot: {
     position: 'absolute',
@@ -197,7 +217,6 @@ const useStyles = createStyles((colors) => ({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: 8,
   },
-
 }));

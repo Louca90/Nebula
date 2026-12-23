@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import { Clock, Heart } from 'lucide-react-native';
 import Reanimated from 'react-native-reanimated';
 
-import { LiquidFill } from '../../../components/liquid';
+import { ToneFill } from '../../../light/parts';
 import { Reveal } from '../../../components/Reveal';
 import { haptics } from '../../../haptics';
 import { t } from '../../../i18n';
@@ -31,9 +31,9 @@ export function SendMenu({ from, onSpecial, onSchedule, onClose }: { from: Rect;
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('commun.fermer')} />
       </Reanimated.View>
       <Reanimated.View exiting={exitFade(DURATION.small)} style={[styles.place, { top: 0, height: from.y + from.height, right: screen.width - from.x - from.width }]} pointerEvents="box-none">
-        <Reveal side="right" edge="bottom" from={from.width} radius={28} style={styles.menu} contentStyle={styles.content} backdrop={<LiquidFill look="liquide" />}>
+        <Reveal side="right" edge="bottom" from={from.width} radius={28} style={styles.menu} contentStyle={styles.content} backdrop={<ToneFill />}>
           <Pressable onPress={pick(onSpecial)} accessibilityRole="menuitem" accessibilityLabel={t('boutons.special')} style={({ pressed }) => [styles.row, styles.special, pressed && styles.pressed]}>
-            <LiquidFill look="liquide" tone="rose" seed={3} />
+            <ToneFill tone="rose" seed={3} />
             <Heart size={19} color={fixed.white} fill={fixed.white} strokeWidth={1.8} />
             <Text style={styles.label} numberOfLines={1}>{t('boutons.special')}</Text>
           </Pressable>

@@ -27,11 +27,12 @@ function scaleAbout(k: number, ox: number, oy: number) {
   return [k, 0, 0, k, ox * (1 - k), oy * (1 - k)];
 }
 
-export function Lily({ size, color, open }: { size: number; color: string; open: SharedValue<number> }) {
+// Au-delà de 1, les pétales s'écartent un peu plus.
+export function Lily({ size, color, open }: { size: number; color: string; open: Pick<SharedValue<number>, 'get'> }) {
   const left = useAnimatedProps(() => ({ matrix: rotateAbout(CLOSED_ANGLE * (1 - open.get()), 46, 67) }) as object);
   const right = useAnimatedProps(() => ({ matrix: rotateAbout(-CLOSED_ANGLE * (1 - open.get()), 54, 67) }) as object);
   const stamens = useAnimatedProps(() => {
-    const o = open.get();
+    const o = Math.min(1, open.get());
     return { matrix: scaleAbout(0.2 + 0.8 * o, 50, 44), opacity: o } as object;
   });
   return (

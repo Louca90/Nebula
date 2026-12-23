@@ -148,6 +148,12 @@ export function chooseOutput(id: number) {
   setTimeout(refreshOutputs, 150);
 }
 
+// Le niveau de la voix de l'autre, de 0 à 1 (l'anneau de lumière de l'appel le suit).
+export async function getVoiceLevel(core: ChatCore): Promise<number> {
+  if (state?.phase !== 'active') return 0;
+  return (await core.links.get(state.contact)?.peer.voiceLevel()) ?? 0;
+}
+
 export function getCall() {
   return state;
 }

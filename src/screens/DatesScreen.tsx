@@ -1,41 +1,33 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fingerRect, showPopMenu } from '../components/popMenu';
-import { WakePressable } from '../components/pressLight';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Reanimated, { useAnimatedProps, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import Svg, { Circle, Path } from 'react-native-svg';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import Reanimated, { FadeIn } from 'react-native-reanimated';
+import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react-native';
 import { randombytes_buf, to_base64 } from 'react-native-libsodium';
 
 import { chat } from '../chat/manager';
+import { PageBackdrop } from '../components/PageBackdrop';
+import { fingerRect, showPopMenu } from '../components/popMenu';
+import { WakePressable } from '../components/pressLight';
+import { Sheet } from '../components/Sheet';
+import { Toggle } from '../components/Toggle';
+import { IconButton, useInsets, useNavigationBarHeight } from '../components/ui';
 import { CoupleDate, CoupleDates, daysUntil, MAX_DATES, MAX_TITLE, nextOccurrence, saveDates, useDates } from '../couple/dates';
 import { haptics } from '../haptics';
-import { Sheet } from '../components/Sheet';
-import { EmptyState } from '../components/EmptyState';
-import { Toggle } from '../components/Toggle';
-import { IconButton, useInsets } from '../components/ui';
-import { HoldButton } from '../components/morph';
-import { GrainButton } from '../components/nebula';
 import { dateLocale, t } from '../i18n';
-import { enterUp, timing } from '../motion';
+import { breath, horizon, passing, type Light } from '../light/arcs';
+import { Glide, Rise, useInFront, useLightScroll, useUnits } from '../light/page';
+import { EASE_CSS, Idle, LightButton, LightHeader, RollNumber, Round } from '../light/parts';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
-import { PageBackdrop } from '../components/PageBackdrop';
-import { RollingText } from '../components/gestures/RollingText';
-import { FlipText } from '../components/gestures/FlipText';
 import { WeekDrop } from './dates/WeekDrop';
 
-// Planche « Nos dates et compte à rebours ». Tout change des deux côtés : chaque modification part
+// Nos dates (planche « Une seule lumière ») : la date choisie en très grand, la lumière juste dessous, les heures
+// qui défilent, et les autres dates de plus en plus petites. Tout change des deux côtés : chaque modification part
 // chez l'autre téléphone (la plus récente gagne).
 type Props = { partner: Contact | null; onBack: () => void };
 
-const RING = 132;
-const RING_R = 58;
-const CIRCUMFERENCE = 2 * Math.PI * RING_R;
-// L'arc se remplit à l'approche : plein le jour même, presque vide à deux mois.
-const RING_SPAN_DAYS = 60;
+const SIDE = 20;
 const HOUR = 3600 * 1000;
-const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
 
 function format(at: number, options: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat(dateLocale(), options).format(at);
@@ -100,7 +92,7 @@ export function MonthPicker({ value, onChange }: { value: number; onChange: (at:
 
 // La feuille : soit la prochaine fois (juste le jour), soit une date à ne pas oublier (nom, jour, chaque année).
 // initialAt : le jour sur lequel la pastille « Date » a été déposée (planche 12).
-function DateSheet({ initial, initialAt, mode, onClose, onSave }: { initial: CoupleDate | null; initialAt?: number; mode: 'next' | 'date'; onClose: () => void; onSave: (date: CoupleDate) => void }) {
+function DateSheet({ initial, initialAt, mode, onClose, onSave, onDelete }: { initial: CoupleDate | null; initialAt?: number; mode: 'next' | 'date'; onClose: () => void; onSave: (date: CoupleDate) => void; onDelete?: () => void }) {
   const styles = useStyles();
   const colors = useColors();
   const [at, setAt] = useState(initial?.at ?? initialAt ?? startOfDay(Date.now()));
@@ -128,81 +120,130 @@ function DateSheet({ initial, initialAt, mode, onClose, onSave }: { initial: Cou
               <Toggle value={yearly} onChange={setYearly} label={t('dates.chaqueAnnee')} />
             </View>
           )}
-          <GrainButton
-            variant={ready ? 'liquid' : 'smoke'}
-            look="marbre"
+          <LightButton
             label={t('dates.enregistrer')}
+            icon="check"
+            color="violet"
+            onSheet
             disabled={!ready}
             onPress={() => close(() => onSave({ id: initial?.id ?? to_base64(randombytes_buf(9)), title: title.trim(), at, yearly }))}
           />
+          {onDelete && <LightButton label={t('dates.supprimer')} icon="trash" color="rouge" onSheet onPress={() => close(onDelete)} />}
         </View>
       )}
     </Sheet>
   );
 }
 
-function DateRow({ date, open, now, first, onToggle, onEdit, onDelete }: { date: CoupleDate; open: boolean; now: number; first: boolean; onToggle: () => void; onEdit: () => void; onDelete: () => void }) {
+// --- Une date : son nombre de jours, en très grand quand elle est choisie, plus petit en s'éloignant d'elle ---
+
+type Line = { id: string; title: string; at: number; date: CoupleDate | null };
+
+// Les tailles de la planche, selon la distance à la date choisie.
+const SIZES = [150, 74, 56, 42];
+const NUMBER_LINE = 0.82;
+const TITLE = 20;
+const SMALL = 15;
+const GROW = { transitionDuration: '500ms', transitionTimingFunction: EASE_CSS } as const;
+const growRow = { ...GROW, transitionProperty: 'height' } as const;
+const growNumber = { ...GROW, transitionProperty: ['transform', 'opacity'] as ('transform' | 'opacity')[] };
+const growTop = { ...GROW, transitionProperty: 'top' } as const;
+const growText = { ...GROW, transitionProperty: ['left', 'top', 'opacity'] as ('left' | 'top' | 'opacity')[] };
+
+function lineSizes(away: number, k: number) {
+  const size = SIZES[Math.min(away, SIZES.length - 1)] * k;
+  const number = size * NUMBER_LINE;
+  // Choisie : le nombre, la lumière dessous, puis le titre. Sinon : le nombre et le titre côte à côte.
+  return away === 0 ? { size, number, top: 10, height: 10 + number + 28 * k + 74 + 26 } : { size, number, top: 15, height: 30 + Math.max(number, 40) };
+}
+
+function DateLine({ line, away, index, k, now, clock, onPress, onEdit, onDelete }: { line: Line; away: number; index: number; k: number; now: number; clock: string | null; onPress: () => void; onEdit: () => void; onDelete: () => void }) {
   const styles = useStyles();
-  const colors = useColors();
-  const next = nextOccurrence(date, now);
-  const days = daysUntil(next, now);
-  const past = !date.yearly && next < startOfDay(now);
-  const when = past ? t('dates.passee') : days === 0 ? t('dates.aujourdhuiCourt') : t('dates.dansJ', { n: days });
-  const turn = useSharedValue(open ? 1 : 0);
-  useEffect(() => {
-    turn.set(timing(open ? 1 : 0, 300));
-  }, [open, turn]);
-  const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 180}deg` }] }));
-  const panel = useAnimatedStyle(() => ({ height: turn.get() * 48, opacity: turn.get() }));
+  const chosen = away === 0;
+  const { size, number, top, height } = lineSizes(away, k);
+  const days = daysUntil(line.at, now);
+  const past = line.at < startOfDay(now);
+  // Le nombre est dessiné une fois, en grand, puis réduit : sa largeur place le titre à côté.
+  const [wide, setWide] = useState(SIZES[0] * k * 0.6 * String(days).length);
+  const scale = size / (SIZES[0] * k);
+  // Comme la planche : le jour entier pour la date choisie, « 2 février » pour les autres ; l'année si c'est loin.
+  const day = format(line.at, { ...(chosen && { weekday: 'long' }), day: 'numeric', month: 'long', ...(Math.abs(days) > 300 && { year: 'numeric' }), ...(chosen && !wholeDay(line.at) && { hour: '2-digit', minute: '2-digit' }) });
+  const detail = past ? t('dates.passee') : days === 0 ? t('dates.aujourdhui') : day.charAt(0).toUpperCase() + day.slice(1);
   return (
-    <View style={!first && styles.rowBorder}>
-      {/* Appui long : modifier ou supprimer sortent de la ligne (planche « Interactions »). */}
+    <Rise i={index + 1}>
       <WakePressable
-        onPress={onToggle}
+        onPress={onPress}
         onLongPress={(event) =>
           showPopMenu(fingerRect(event), [
             { icon: Pencil, label: t('dates.changer'), onPress: onEdit },
             { icon: Trash2, label: t('dates.supprimer'), danger: true, onPress: onDelete },
           ])
         }
-        style={styles.row}
         accessibilityRole="button"
-        accessibilityLabel={date.title}
+        accessibilityState={{ selected: chosen }}
+        accessibilityLabel={`${line.title}, ${days === 0 ? t('dates.aujourdhuiCourt') : t('dates.dansJ', { n: days })}`}
       >
-        <View style={styles.rowIcon}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={fixed.lilac} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-            <Path d="M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
-            <Path d="M16 2v4M8 2v4M3 10h18" />
-          </Svg>
-        </View>
-        <View style={styles.rowText}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
-            {date.title}
-          </Text>
-          <Text style={styles.rowDate}>{format(date.at, { day: 'numeric', month: 'long', ...(date.yearly ? {} : { year: 'numeric' }) })}</Text>
-        </View>
-        <Text style={styles.rowWhen}>{when}</Text>
-        <Reanimated.View style={chevron}>
-          <ChevronDown size={16} color={colors.textMuted} strokeWidth={2} />
+        <Reanimated.View style={[{ height }, growRow]}>
+          <Reanimated.View style={[styles.number, { top: top + (chosen ? 0 : (height - 30 - number) / 2) }, growTop]}>
+            <Idle kind="echo" on={!chosen} delay={index * 0.55}>
+              <Reanimated.View style={[styles.corner, { opacity: chosen ? 1 : 0.6, transform: [{ scale }] }, growNumber]} onLayout={(event) => setWide(event.nativeEvent.layout.width)}>
+                <DayNumber glide={index === 0} days={days} size={SIZES[0] * k} />
+              </Reanimated.View>
+            </Idle>
+          </Reanimated.View>
+          <Reanimated.View
+            style={[
+              styles.words,
+              chosen
+                ? { left: 0, right: 56, top: top + number + 28 * k, opacity: 1 }
+                : { left: wide * scale + 16, right: 0, top: (height - 40) / 2, opacity: 0.6 },
+              growText,
+            ]}
+          >
+            <Reanimated.View style={[styles.corner, { transform: [{ scale: chosen ? 1 : SMALL / TITLE }] }, growNumber]}>
+              <Text style={[styles.lineTitle, !chosen && styles.far]} numberOfLines={1}>
+                {line.title}
+              </Text>
+            </Reanimated.View>
+            <Reanimated.View style={[{ transform: [{ translateY: chosen ? 0 : -6 }] }, growNumber]}>
+              <Text style={styles.lineDetail} numberOfLines={1}>
+                {detail}
+              </Text>
+            </Reanimated.View>
+            {chosen && !!clock && (
+              <Text style={styles.lineDetail} numberOfLines={1}>
+                {clock}
+              </Text>
+            )}
+          </Reanimated.View>
+          {chosen && (
+            <Reanimated.View entering={FadeIn.delay(260).duration(260)} style={[styles.edit, { top: top + number + 28 * k }]}>
+              <Round icon="pencil" size={44} label={t('dates.changer')} onPress={onEdit} />
+            </Reanimated.View>
+          )}
         </Reanimated.View>
       </WakePressable>
-      <Reanimated.View style={[styles.panel, panel]}>
-        <Pressable onPress={onEdit} style={styles.chip}>
-          <Text style={styles.chipText}>{t('dates.changer')}</Text>
-        </Pressable>
-        <HoldButton height={32} label={t('boutons.tenir')} onDone={onDelete} />
-      </Reanimated.View>
-    </View>
+    </Rise>
   );
+}
+
+const wholeDay = (at: number) => at === startOfDay(at);
+
+// Le nombre de la première ligne vient du grand nombre de l'accueil.
+function DayNumber({ days, size, glide }: { days: number; size: number; glide: boolean }) {
+  const number = <RollNumber value={days} size={size} />;
+  return glide ? <Glide id="num">{number}</Glide> : number;
 }
 
 export function DatesScreen({ partner, onBack }: Props) {
   const styles = useStyles();
-  const colors = useColors();
   const { top } = useInsets();
+  const bottom = useNavigationBarHeight();
+  const { width, k, u } = useUnits();
+  const onScroll = useLightScroll();
+  const inFront = useInFront();
   const data = useDates();
-  const [now] = useState(() => Date.now());
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [editing, setEditing] = useState<{ mode: 'next' | 'date'; date: CoupleDate | null; at?: number } | null>(null);
 
   const update = (change: (current: CoupleDates) => Omit<CoupleDates, 'updatedAt'>) => {
@@ -211,120 +252,114 @@ export function DatesScreen({ partner, onBack }: Props) {
     haptics.success();
   };
 
-  const next = data.next !== null && data.next >= startOfDay(now) ? data.next : null;
-  const days = next !== null ? daysUntil(next, now) : null;
-  const hours = next !== null ? Math.max(0, Math.floor(((next - now) % (24 * HOUR)) / HOUR)) : 0;
-  const sorted = useMemo(() => [...data.dates].sort((a, b) => nextOccurrence(a, now) - nextOccurrence(b, now)), [data.dates, now]);
+  // La prochaine fois qu'on se voit, puis les autres, de la plus proche à la plus lointaine.
+  const today = startOfDay(now);
+  const next = data.next !== null && data.next >= today ? data.next : null;
+  const lines = useMemo<Line[]>(() => {
+    const others = data.dates.map((date) => ({ id: date.id, title: date.title, at: nextOccurrence(date, today), date })).sort((a, b) => Number(a.at < today) - Number(b.at < today) || a.at - b.at);
+    return next === null ? others : [{ id: 'next', title: t('lumiere.onSeRevoit'), at: next, date: null }, ...others];
+  }, [data.dates, next, today]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const place = Math.max(0, lines.findIndex((line) => line.id === picked));
+  const chosen = lines[place] ?? null;
 
-  // Planche 12 : maintenir le compte à rebours le déplie jusqu'à la seconde, qui défile ; lâcher le referme.
-  const [detail, setDetail] = useState<number | null>(null);
+  // Les heures défilent sous la date choisie si elle a une heure (une journée entière n'en a pas).
+  const counting = inFront && chosen !== null && chosen.at > now && !wholeDay(chosen.at);
   useEffect(() => {
-    if (detail === null) return;
-    const timer = setInterval(() => setDetail(Date.now()), 1000);
+    const timer = setInterval(() => setNow(Date.now()), counting ? 1000 : 30_000);
     return () => clearInterval(timer);
-  }, [detail !== null]); // eslint-disable-line react-hooks/exhaustive-deps
-  const holdDetail = () => {
-    haptics.action();
-    setDetail(Date.now());
-  };
-  const left = next !== null && detail !== null ? Math.max(0, next - detail) : 0;
-  const parts = {
-    j: String(Math.floor(left / (24 * HOUR))),
-    h: String(Math.floor((left % (24 * HOUR)) / HOUR)).padStart(2, '0'),
-    m: String(Math.floor((left % HOUR) / 60_000)).padStart(2, '0'),
-    s: String(Math.floor((left % 60_000) / 1000)).padStart(2, '0'),
-  };
-  const detailText = t('dates.restantDetail', parts);
+  }, [counting]);
+  const left = chosen && !wholeDay(chosen.at) ? Math.max(0, chosen.at - now) : 0;
+  const clock =
+    left > 0
+      ? t('dates.restantDetail', {
+          j: Math.floor(left / (24 * HOUR)),
+          h: String(Math.floor((left % (24 * HOUR)) / HOUR)).padStart(2, '0'),
+          m: String(Math.floor((left % HOUR) / 60_000)).padStart(2, '0'),
+          s: String(Math.floor((left % 60_000) / 1000)).padStart(2, '0'),
+        })
+      : null;
 
-  const fill = useSharedValue(0);
-  useEffect(() => {
-    const target = days === null ? 0 : Math.max(0.06, 1 - days / RING_SPAN_DAYS);
-    fill.set(timing(target, 1400));
-  }, [days, fill]);
-  const arc = useAnimatedProps(() => ({ strokeDashoffset: CIRCUMFERENCE * (1 - fill.get()) }));
+  // La lumière passe juste sous le nombre de la date choisie.
+  const listTop = top + 10 + 44 + 22;
+  const before = lines.slice(0, place).reduce((sum, _line, index) => sum + lineSizes(place - index, k).height, 0);
+  const under = lineSizes(0, k);
+  const light: Light = chosen
+    ? {
+        arc: [0.3, u(listTop + before + under.top + under.number + 10 * k), -87, 0.4, 0.24, 0.035, 0.6, 0.95],
+        idle: breath(0.7),
+        glint: passing(8, 0.8),
+        speed: 0.12,
+      }
+    : { arc: horizon(u(listTop + 250 * k)), idle: breath(0.7), glint: passing(8, 0.8), speed: 0.12 };
+
+  const edit = (line: Line) => setEditing(line.date ? { mode: 'date', date: line.date } : { mode: 'next', date: { id: 'next', title: '', at: line.at, yearly: false } });
+  const remove = (line: Line) => update((current) => (line.date ? { next: current.next, dates: current.dates.filter((item) => item.id !== line.id) } : { next: null, dates: current.dates }));
+  const full = data.dates.length >= MAX_DATES;
+  const add = (at?: number) => !full && setEditing({ mode: 'date', date: null, at });
 
   return (
-    <View style={[styles.screen, { paddingTop: top }]}>
-      <PageBackdrop page="dates" />
-      <View style={styles.header}>
-        <IconButton onPress={onBack} label={t('commun.retour')}>
-          <ArrowLeft size={22} color={colors.text} strokeWidth={1.8} />
-        </IconButton>
-        <Text style={styles.title}>{t('dates.titre')}</Text>
-      </View>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Reanimated.View entering={enterUp(10, 300)} style={styles.countdown}>
-          <Pressable onLongPress={next !== null ? holdDetail : undefined} delayLongPress={300} onPressOut={() => setDetail(null)} style={styles.ring} accessibilityHint={next !== null ? detailText : undefined}>
-            <Svg width={RING} height={RING} viewBox="0 0 132 132" style={styles.ringSvg}>
-              <Circle cx={66} cy={66} r={RING_R} fill="none" stroke={fixed.ringTrack} strokeWidth={8} />
-              <AnimatedCircle cx={66} cy={66} r={RING_R} fill="none" stroke={fixed.lilac} strokeWidth={8} strokeLinecap="round" strokeDasharray={CIRCUMFERENCE} animatedProps={arc} />
-            </Svg>
-            <View style={[StyleSheet.absoluteFill, styles.ringCenter]}>
-              {days === null ? <Text style={styles.ringNumber}>–</Text> : <FlipText text={String(days)} style={styles.ringNumber} />}
-              <Text style={styles.ringUnit}>{days === 1 ? t('dates.jour') : t('dates.jours')}</Text>
-            </View>
-          </Pressable>
-          <View style={styles.countText}>
-            <Text style={styles.cap}>{t('dates.prochaineFois')}</Text>
-            <Text style={styles.nextDate}>{next !== null ? format(next, { weekday: 'long', day: 'numeric', month: 'short' }) : t('dates.aucune')}</Text>
-            {next !== null && (detail !== null ? <RollingText text={detailText} style={styles.remaining} /> : <Text style={styles.remaining}>{days === 0 ? t('dates.aujourdhui') : t('dates.restant', { j: days ?? 0, h: String(hours).padStart(2, '0') })}</Text>)}
-            <Pressable onPress={() => setEditing({ mode: 'next', date: next !== null ? { id: 'next', title: '', at: next, yearly: false } : null })} style={styles.change}>
-              <Text style={styles.changeText}>{next !== null ? t('dates.changer') : t('dates.choisir')}</Text>
-            </Pressable>
-          </View>
-        </Reanimated.View>
-        {/* Maintenu : le compte à rebours se fend en quatre cases qui défilent (jours, heures, minutes, secondes). */}
-        {detail !== null && next !== null && (
-          <View style={styles.split}>
-            {(['j', 'h', 'm', 's'] as const).map((unit, index) => (
-              <Reanimated.View key={unit} entering={enterUp(10, 220, index * 40)} style={styles.splitBox}>
-                <RollingText text={parts[unit]} style={styles.splitNumber} />
-                <Text style={styles.splitUnit}>{t(`dates.unite_${unit}`)}</Text>
-              </Reanimated.View>
-            ))}
-          </View>
-        )}
-
-        <Text style={styles.section}>{t('dates.cetteSemaine')}</Text>
-        <WeekDrop
-          today={startOfDay(now)}
-          litDays={new Set(data.dates.map((date) => startOfDay(nextOccurrence(date, now))))}
-          nextDay={next !== null ? startOfDay(next) : null}
-          onAdd={() => data.dates.length < MAX_DATES && setEditing({ mode: 'date', date: null })}
-          onDrop={(day) => data.dates.length < MAX_DATES && setEditing({ mode: 'date', date: null, at: day })}
-        />
-
-        <Text style={styles.section}>{t('dates.aNePasOublier')}</Text>
+    <View style={styles.screen}>
+      <PageBackdrop page="dates" light={light} />
+      <Reanimated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 40, paddingHorizontal: SIDE }}>
+        <Rise>
+          <LightHeader title={t('dates.titre')} onBack={onBack} backLabel={t('commun.retour')}>
+            <Round icon="plus" size={44} label={t('dates.ajouter')} disabled={full} onPress={() => add()} />
+          </LightHeader>
+        </Rise>
         <View style={styles.list}>
-          {sorted.length === 0 && <EmptyState compact title={t('dates.videTitre')} label={t('dates.vide')} />}
-          {sorted.map((date, index) => (
-            <DateRow
-              key={date.id}
-              date={date}
+          {lines.map((line, index) => (
+            <DateLine
+              key={line.id}
+              line={line}
+              away={Math.abs(index - place)}
+              index={index}
+              k={k}
               now={now}
-              first={index === 0}
-              open={openId === date.id}
-              onToggle={() => setOpenId(openId === date.id ? null : date.id)}
-              onEdit={() => setEditing({ mode: 'date', date })}
-              onDelete={() => update((current) => ({ next: current.next, dates: current.dates.filter((item) => item.id !== date.id) }))}
+              clock={clock}
+              onPress={() => {
+                haptics.select();
+                setPicked(line.id);
+              }}
+              onEdit={() => edit(line)}
+              onDelete={() => remove(line)}
             />
           ))}
+          {lines.length === 0 && (
+            <Rise i={1} style={[styles.empty, { paddingTop: 96 * k }]}>
+              <Text style={[styles.emptyTitle, { fontSize: 34 * k, lineHeight: 40 * k }]}>{t('dates.videTitre')}</Text>
+              <Text style={styles.emptyText}>{t('dates.vide')}</Text>
+            </Rise>
+          )}
         </View>
-        {data.dates.length < MAX_DATES && <GrainButton variant="smoke" label={t('dates.ajouter')} onPress={() => setEditing({ mode: 'date', date: null })} style={styles.add} />}
-      </ScrollView>
+        {next === null && (
+          <Rise i={lines.length + 1} style={styles.choose}>
+            <LightButton label={t('lumiere.choisirRetrouvailles')} icon="calendar" color="violet" onPress={() => setEditing({ mode: 'next', date: null })} />
+          </Rise>
+        )}
+
+        <Rise i={lines.length + 2}>
+          <Text style={styles.section}>{t('dates.cetteSemaine')}</Text>
+          <View style={{ marginHorizontal: -12, width: width - SIDE * 2 + 24 }}>
+            <WeekDrop today={today} litDays={new Set(data.dates.map((date) => startOfDay(nextOccurrence(date, now))))} nextDay={next !== null ? startOfDay(next) : null} onAdd={() => add()} onDrop={(day) => add(day)} />
+          </View>
+        </Rise>
+      </Reanimated.ScrollView>
       {editing && (
         <DateSheet
           mode={editing.mode}
           initial={editing.date}
           initialAt={editing.at}
           onClose={() => setEditing(null)}
-          onSave={(date) =>
+          onDelete={editing.date ? () => remove({ id: editing.date!.id, title: '', at: 0, date: editing.mode === 'next' ? null : editing.date }) : undefined}
+          onSave={(date) => {
+            setPicked(editing.mode === 'next' ? 'next' : date.id);
             update((current) =>
               editing.mode === 'next'
                 ? { next: date.at, dates: current.dates }
                 : { next: current.next, dates: current.dates.some((item) => item.id === date.id) ? current.dates.map((item) => (item.id === date.id ? date : item)) : [...current.dates, date] },
-            )
-          }
+            );
+          }}
         />
       )}
     </View>
@@ -332,40 +367,21 @@ export function DatesScreen({ partner, onBack }: Props) {
 }
 
 const useStyles = createStyles((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
-  title: { flex: 1, fontSize: 17, fontWeight: '600', color: colors.text },
-  scroll: { paddingBottom: 40 },
-  countdown: { marginTop: 6, marginHorizontal: 12, paddingVertical: 22, paddingHorizontal: 20, borderRadius: 28, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 20 },
-  ring: { width: RING, height: RING },
-  ringSvg: { transform: [{ rotate: '-90deg' }] },
-  ringCenter: { alignItems: 'center', justifyContent: 'center' },
-  ringNumber: { fontSize: 40, fontWeight: '700', letterSpacing: -1.2, color: colors.text, fontVariant: ['tabular-nums'], lineHeight: 44 },
-  ringUnit: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
-  countText: { flex: 1, gap: 6 },
-  cap: { fontSize: 12, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.72, textTransform: 'uppercase' },
-  nextDate: { fontSize: 20, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
-  remaining: { fontSize: 13, color: fixed.mutedLight, fontVariant: ['tabular-nums'] },
-  change: { alignSelf: 'flex-start', marginTop: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.signature, justifyContent: 'center' },
-  changeText: { fontSize: 13, fontWeight: '600', color: colors.onSignature },
-  section: { paddingTop: 22, paddingHorizontal: 28, paddingBottom: 8, fontSize: 12, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.72, textTransform: 'uppercase' },
-  list: { marginHorizontal: 12, borderRadius: 22, backgroundColor: colors.surface, overflow: 'hidden' },
-  empty: { padding: 16, fontSize: 14, lineHeight: 20, color: colors.textMuted },
-  rowBorder: { borderTopWidth: 1, borderTopColor: colors.border },
-  row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16 },
-  rowIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: fixed.thumbFace, alignItems: 'center', justifyContent: 'center' },
-  rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
-  rowDate: { fontSize: 13, color: colors.textMuted },
-  rowWhen: { fontSize: 13, fontWeight: '600', color: fixed.lilac, fontVariant: ['tabular-nums'] },
-  panel: { overflow: 'hidden', flexDirection: 'row', gap: 8, paddingLeft: 70, paddingRight: 16 },
-  chip: { height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.signature, justifyContent: 'center' },
-  chipText: { fontSize: 12, fontWeight: '600', color: colors.onSignature },
-  add: { marginTop: 14, marginHorizontal: 12 },
-  split: { flexDirection: 'row', gap: 8, marginTop: 10, marginHorizontal: 12 },
-  splitBox: { flex: 1, paddingVertical: 12, borderRadius: 18, backgroundColor: colors.surface, alignItems: 'center' },
-  splitNumber: { fontSize: 28, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'], lineHeight: 32 },
-  splitUnit: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
+  // Transparent : la lumière de l'app passe derrière.
+  screen: { flex: 1 },
+  list: { marginTop: 22 },
+  corner: { alignSelf: 'flex-start', transformOrigin: 'top left' },
+  number: { position: 'absolute', left: 0 },
+  words: { position: 'absolute' },
+  lineTitle: { fontSize: TITLE, lineHeight: 26, fontWeight: '600', letterSpacing: -0.2, color: fixed.light.ink },
+  far: { fontWeight: '500' },
+  lineDetail: { fontSize: SMALL, lineHeight: 24, color: fixed.light.label, fontVariant: ['tabular-nums'] },
+  edit: { position: 'absolute', right: 0 },
+  empty: { alignItems: 'center', gap: 10, paddingBottom: 90 },
+  emptyTitle: { fontWeight: '500', letterSpacing: -1, color: fixed.light.ink, textAlign: 'center' },
+  emptyText: { fontSize: 15, lineHeight: 21, color: fixed.light.soft, textAlign: 'center' },
+  choose: { marginTop: 22 },
+  section: { marginTop: 34, marginBottom: 12, fontSize: 15, fontWeight: '600', color: fixed.light.soft },
   sheetBody: { gap: 16, paddingTop: 12 },
   input: { height: 50, borderRadius: 16, paddingHorizontal: 16, backgroundColor: colors.surface, color: colors.text, fontSize: 16 },
   calendar: { gap: 6 },

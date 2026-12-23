@@ -426,6 +426,19 @@ export class PeerLink {
     };
   }
 
+  // Le niveau de la voix reçue (0 à 1), lu dans les statistiques WebRTC : l'anneau de l'appel le suit.
+  async voiceLevel(): Promise<number> {
+    const pc = this.pc;
+    const receiver = pc ? this.mediaTransceivers(pc)?.audio.receiver : null;
+    if (!receiver) return 0;
+    let level = 0;
+    const stats = (await receiver.getStats()) as { forEach: (visit: (report: { type: string; audioLevel?: number }) => void) => void };
+    stats.forEach((report) => {
+      if (report.type === 'inbound-rtp') level = Math.max(level, report.audioLevel ?? 0);
+    });
+    return level;
+  }
+
   private reportRemote(pc: RTCPeerConnection) {
     if (this.pc !== pc) return;
     const media = this.remoteMedia();

@@ -44,7 +44,7 @@ import { MoodId, setMyMood } from '../../couple/mood';
 import { addThought } from '../../couple/thoughts';
 import { clearMoodAsk } from '../../couple/moodAsk';
 import { shouldCallThumb } from '../../couple/thumbCall';
-import { acceptCall, acceptCallFromNotification, callKeepsAwake, declineCall, getCall, hangUp, receiveCallPush, startCall, subscribeCall, switchCamera, toggleCamera, toggleMute, toggleSpeaker, chooseOutput, toggleShare } from './calls';
+import { acceptCall, acceptCallFromNotification, callKeepsAwake, declineCall, getCall, getVoiceLevel, hangUp, receiveCallPush, startCall, subscribeCall, switchCamera, toggleCamera, toggleMute, toggleSpeaker, chooseOutput, toggleShare } from './calls';
 
 export type { CallEnd, CallPhase, CallState } from './calls';
 
@@ -76,6 +76,9 @@ class ChatManager extends ChatCore {
 
   // --- Appels (vague 5) ---
   getCall = getCall;
+  getVoiceLevel() {
+    return getVoiceLevel(this);
+  }
   subscribeCall = subscribeCall;
   startCall(contact: string, video: boolean) {
     return startCall(this, contact, video);

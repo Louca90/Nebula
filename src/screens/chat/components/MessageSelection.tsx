@@ -171,6 +171,8 @@ export function MessageSelection({ message, name, palettes, position, avatar, re
   return (
     <View style={StyleSheet.absoluteFill}>
       <Reanimated.View style={[StyleSheet.absoluteFill, scrim]}>
+        {/* La conversation est transparente sur la lumière : sans ce fond, les messages nets se verraient sous le flou. */}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />
         <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={40} tint="default" style={StyleSheet.absoluteFill} />
         <View style={styles.selectionDim} />
       </Reanimated.View>

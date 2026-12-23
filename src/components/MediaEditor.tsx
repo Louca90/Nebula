@@ -7,7 +7,7 @@ import { File, Paths } from 'expo-file-system';
 import { haptics } from '../haptics';
 import { useVideoPlayer, VideoPlayer, VideoView } from 'expo-video';
 import { getThumbnailAsync } from 'expo-video-thumbnails';
-import { ArrowRight, Check, Crop as CropIcon, Download, Gauge, Pencil, Scissors, SlidersHorizontal, Smile, Trash2, Type, Undo2, Volume2, VolumeX, X } from 'lucide-react-native';
+import { Crop as CropIcon, Gauge, Pencil, Scissors, SlidersHorizontal, Smile, Trash2, Type, Undo2, Volume2, VolumeX } from 'lucide-react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Svg, { Defs, FeColorMatrix, Filter, G, Image as SvgImage } from 'react-native-svg';
 
@@ -15,13 +15,14 @@ import { captureView, editVideo } from '../../modules/pear-native';
 import { VIDEO_BITRATE } from '../config';
 import { createMediaStyles, fixed, radius, spacing, useMediaColors } from '../theme';
 import { IconButton, useInsets, useNavigationBarHeight } from './ui';
+import { LIGHT_EASE } from '../light/page';
+import { LightButton, Round } from '../light/parts';
 import { log } from '../log';
 import { DURATION, timing } from '../motion';
 import { AdjustPanel } from './editor/AdjustPanel';
 import { ColorMatrix, isIdentity, toMedia3 } from './editor/colorMatrix';
 import { AMBIANCE_PANEL_HEIGHT, AmbiancePanel } from './editor/AmbiancePanel';
 import { AmbianceIcon, EditorToolbar, TOOLBAR_HEIGHT } from './editor/EditorToolbar';
-import { GrainButton } from './nebula';
 import { FilteredView } from './editor/FilteredView';
 import { Adjustments, FilterId, isAdjusted, matrixOf, neighborOf, NO_ADJUSTMENTS, presetOf, stepsOf } from './editor/filters';
 import { bringToFront, clamp, Layer, layerAt, newLayerId, SCALE_MAX, SCALE_MIN, Size, TEXT_SIZE_DEFAULT, TextLayer, updateLayer } from './editor/layers';
@@ -57,10 +58,12 @@ const TEXT_MAX_WIDTH = 0.86;
 // Les boutons ronds du haut (fermer, annuler).
 const ROUND_SIZE = 44;
 // La rangée « Enregistrer · Envoyer » du bas (celle de l'éditeur, ou le bouton d'envoi du parent).
-const ACTIONS_HEIGHT = 52;
+const ACTIONS_HEIGHT = 56;
 // Le média, posé entre l'en-tête et les outils, à 12 points des bords, coins arrondis.
 const FRAME_MARGIN = 12;
-const FRAME_RADIUS = 24;
+const FRAME_RADIUS = 36;
+const ARRIVE_MS = 600;
+const FLY_MS = 720;
 // Historique : une retouche est retenue quand rien n'a bougé pendant ce temps (un pincement, un
 // glissé, un curseur ne font qu'un seul pas en arrière).
 const HISTORY_SETTLE_MS = 400;
@@ -127,7 +130,11 @@ type Props = {
   // En haut : fermer, le titre, `extra` (par exemple « vue unique ») et annuler. En bas : « Enregistrer »
   // (si `onSave`) et « Envoyer ». Sans eux, l'écran parent garde ses propres boutons : l'éditeur n'ajoute
   // que « annuler » et laisse la place du bouton d'envoi du parent sous ses outils.
-  actions?: { onClose: () => void; onSend: () => void; sendLabel?: string; onSave?: () => void; saved?: boolean; extra?: ReactNode };
+  actions?: { onClose: () => void; onSend?: () => void; sendLabel?: string; onSave?: () => void; saved?: boolean; extra?: ReactNode };
+  // Où finit le média à l'écran (la lumière se pose dessous).
+  onFrame?: (bottom: number) => void;
+  // Il part : le média s'envole vers le haut en se réduisant, les outils s'effacent.
+  leaving?: boolean;
   ref: Ref<MediaEditorHandle>;
 };
 
@@ -136,7 +143,7 @@ type Props = {
 // exacte, la marque et les calques), dessinée dans une image par le module natif : ce qu'on voit est
 // ce qui part. Pour une vidéo, cette copie sans image devient le calque transparent que Media3 incruste
 // pendant qu'il applique la même matrice à toute la vidéo.
-export function MediaEditor({ uri, kind, takenAt, initialFilter = 'none', onToolChange, actions, ref }: Props) {
+export function MediaEditor({ uri, kind, takenAt, initialFilter = 'none', onToolChange, actions, onFrame, leaving = false, ref }: Props) {
   const colors = useMediaColors();
   const styles = useStyles();
   const { top: topInset } = useInsets();
@@ -316,6 +323,25 @@ export function MediaEditor({ uri, kind, takenAt, initialFilter = 'none', onTool
   const { width, height, image: placement, pixelsPerPoint } = geometry;
   const left = frame.x + (frame.width - width) / 2;
   const top = frame.y + (frame.height - height) / 2;
+  // Il arrive en se rangeant à sa place, et repart en s'envolant.
+  const arrive = useSharedValue(0);
+  const fly = useSharedValue(0);
+  useEffect(() => {
+    arrive.set(withTiming(1, { duration: ARRIVE_MS, easing: LIGHT_EASE }));
+  }, [arrive]);
+  useEffect(() => {
+    fly.set(withTiming(leaving ? 1 : 0, { duration: FLY_MS, easing: Easing.bezier(0.5, 0, 0.3, 1) }));
+  }, [leaving, fly]);
+  const canvasStyle = useAnimatedStyle(() => ({
+    opacity: 1 - fly.get(),
+    transform: [{ translateY: -130 * fly.get() - (1 - arrive.get()) * 24 }, { scale: (1 + 0.11 * (1 - arrive.get())) * (1 - 0.88 * fly.get()) }],
+  }));
+  const frameEnd = top + height;
+  useEffect(() => {
+    if (height > 0) onFrame?.(frameEnd);
+    // Seulement quand la place change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frameEnd]);
   const textMaxWidth = width * TEXT_MAX_WIDTH;
   // Lieu et Batterie se lisent sur le téléphone quand le filtre est choisi (jamais avant).
   const [ambient, setAmbient] = useState<Ambient>(NO_AMBIENT);
@@ -669,8 +695,8 @@ export function MediaEditor({ uri, kind, takenAt, initialFilter = 'none', onTool
   };
   const headerVisible = useSharedValue(1);
   useEffect(() => {
-    headerVisible.set(timing(busy ? 0 : 1, DURATION.small));
-  }, [busy, headerVisible]);
+    headerVisible.set(timing(busy || leaving ? 0 : 1, DURATION.small));
+  }, [busy, leaving, headerVisible]);
   const headerShown = useAnimatedStyle(() => ({ opacity: headerVisible.get() }));
 
   const addSticker = (emoji: string) =>
@@ -678,7 +704,7 @@ export function MediaEditor({ uri, kind, takenAt, initialFilter = 'none', onTool
 
   return (
     <>
-      <View style={[styles.canvas, { width, height, left, top }, !busy && styles.framed]}>
+      <Reanimated.View style={[styles.canvas, { width, height, left, top }, !busy && styles.framed, canvasStyle]}>
         {/* Le fichier final, caché sous l'aperçu. */}
         {size && (
           <View ref={exportRoot} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -745,7 +771,7 @@ export function MediaEditor({ uri, kind, takenAt, initialFilter = 'none', onTool
             onAccessibilityAction={({ nativeEvent }) => setFilter((current) => neighborOf(current, nativeEvent.actionName === 'increment' ? 1 : -1))}
           />
         </GestureDetector>
-      </View>
+      </Reanimated.View>
 
       <Reanimated.View pointerEvents="none" style={[styles.toast, toastStyle]}>
         <Text style={styles.toastLabel}>{toastText}</Text>
@@ -763,11 +789,9 @@ export function MediaEditor({ uri, kind, takenAt, initialFilter = 'none', onTool
         <Trash2 size={24} color={colors.background} strokeWidth={1.75} />
       </Reanimated.View>
 
-      <Reanimated.View pointerEvents={busy ? 'none' : 'box-none'} style={[styles.header, { top: headerTop }, headerShown]}>
+      <Reanimated.View pointerEvents={busy || leaving ? 'none' : 'box-none'} style={[styles.header, { top: headerTop }, headerShown]}>
         {actions ? (
-          <IconButton onPress={actions.onClose} label={t('editeur.fermer')} style={styles.round}>
-            <X size={20} color={fixed.white} strokeWidth={2} />
-          </IconButton>
+          <Round icon="close" size={ROUND_SIZE} label={t('editeur.fermer')} onPress={actions.onClose} />
         ) : (
           // La place du bouton fermer de l'écran parent.
           <View pointerEvents="none" style={styles.roundSpace} />
@@ -786,16 +810,11 @@ export function MediaEditor({ uri, kind, takenAt, initialFilter = 'none', onTool
       {actions && (
         <Reanimated.View pointerEvents={busy || ambiancing ? 'none' : 'box-none'} style={[styles.actions, { bottom: navigationBar + spacing.lg }, actionsShown]}>
           {actions.onSave && (
-            <GrainButton
-              variant="smoke"
-              style={styles.action}
-              label={actions.saved ? t('camera.enregistre') : t('editeur.enregistrer')}
-              disabled={actions.saved}
-              icon={actions.saved ? <Check size={18} color={fixed.white} strokeWidth={2} /> : <Download size={18} color={fixed.white} strokeWidth={1.8} />}
-              onPress={actions.onSave}
-            />
+            <LightButton style={styles.action} label={actions.saved ? t('camera.enregistre') : t('editeur.enregistrer')} disabled={actions.saved || leaving} icon={actions.saved ? 'check' : 'down'} onPress={actions.onSave} />
           )}
-          <GrainButton variant="liquid" style={styles.action} label={actions.sendLabel ?? t('editeur.envoyer')} icon={<ArrowRight size={18} color={fixed.white} strokeWidth={2} />} onPress={actions.onSend} />
+          {actions.onSend && (
+            <LightButton color="violet" style={styles.action} label={actions.sendLabel ?? t('editeur.envoyer')} icon={leaving ? 'check' : 'send'} onPress={() => !leaving && actions.onSend?.()} />
+          )}
         </Reanimated.View>
       )}
 
@@ -815,7 +834,7 @@ export function MediaEditor({ uri, kind, takenAt, initialFilter = 'none', onTool
 
       <EditorToolbar
         bottom={toolbarBottom}
-        hidden={busy}
+        hidden={busy || leaving}
         selected={selectedTool}
         tools={
           kind === 'image'
@@ -969,7 +988,7 @@ const useStyles = createMediaStyles((colors) => ({
     width: ROUND_SIZE,
     height: ROUND_SIZE,
     borderRadius: radius.full,
-    backgroundColor: fixed.card,
+    backgroundColor: fixed.light.small,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -100,7 +100,6 @@ const BIG_CORNER = 20;
 const SMALL_CORNER = 6;
 const GROUP_GAP = 2;
 const BETWEEN_GROUPS = 10;
-const AVATAR_SIZE = 28;
 const FLEETING_BORDER = 1.5;
 // Emoji seul, en grand et sans bulle : plus il y en a, plus ils rapetissent.
 const EMOJI_SIZES = [0, 48, 40, 34];
@@ -118,7 +117,7 @@ const shownIds = new Set<string>();
 const POP_MS = 240;
 const SPECIAL_MS = 460;
 const SPECIAL_LINE = 28;
-const SPECIAL_PALETTE: BubblePalette = { background: toneSolid('rose'), text: fixed.white, muted: fixed.windowText, track: fixed.onLiquidSoft, accent: fixed.white };
+const SPECIAL_PALETTE: BubblePalette = { background: fixed.light.raised, text: fixed.white, muted: fixed.windowText, track: fixed.onLiquidSoft, accent: fixed.white };
 // Message envoyé : la bulle part du champ de saisie et glisse jusqu'à sa place (courbe douce, sans rebond).
 const FLY_MS = 640;
 const FLY_EASING = Easing.bezier(0.4, 0, 0.2, 1);
@@ -233,7 +232,6 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
     return { opacity: amount, transform: [{ translateX: mine ? 0 : swipe.get() }, { scale: 0.4 + 0.6 * amount }, { rotate: `${(mine ? -60 : 60) * (1 - amount)}deg` }] };
   });
   // L'avatar des messages reçus glisse avec la bulle : toute la ligne bouge ensemble.
-  const avatarStyle = useAnimatedStyle(() => ({ transform: [{ translateX: swipe.get() }] }));
   const bubbleStyle = useAnimatedStyle(() => {
     const p = pop.get();
     const rest = 1 - p;
@@ -321,14 +319,13 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
       onTouchMove={(event) => dragMove(event.nativeEvent.pageX, event.nativeEvent.pageY)}
       onTouchEnd={() => dragEnd()}
       onTouchCancel={() => dragEnd(true)}
-      style={[styles.row, mine ? styles.rowMine : [styles.rowTheirs, position && styles.withAvatar], spacingTop, hidden && styles.hidden]}
+      style={[styles.row, mine ? styles.rowMine : styles.rowTheirs, spacingTop, hidden && styles.hidden]}
     >
       {onReply && (
         <Reanimated.View pointerEvents="none" style={[styles.swipeIcon, mine ? styles.swipeIconMine : styles.swipeIconTheirs, iconStyle]}>
           <Reply size={18} color={colors.text} strokeWidth={1.75} />
         </Reanimated.View>
       )}
-      {!mine && position && <Reanimated.View style={[styles.avatarSlot, avatarStyle]}>{endsGroup && <Avatar uri={avatar} size={AVATAR_SIZE} />}</Reanimated.View>}
       <Reanimated.View ref={flyer} onLayout={origin.current ? land : undefined} style={[mine ? styles.rowMine : styles.rowTheirs, bubbleStyle]}>
         <Pressable
           onPress={press}
@@ -439,17 +436,16 @@ const useLocalStyles = createStyles((colors) => ({
   },
   special: {
     overflow: 'hidden',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 22,
+    paddingVertical: 19,
+    borderRadius: 26,
   },
   specialText: {
     fontSize: 21,
     lineHeight: SPECIAL_LINE,
-    fontWeight: '700',
+    fontWeight: '600',
+    letterSpacing: -0.4,
     color: fixed.white,
-    textShadowColor: fixed.liquidText,
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 8,
   },
   // Le contour prend sa place sur la marge intérieure : la bulle garde exactement sa taille.
   fleeting: {
@@ -489,15 +485,6 @@ const useLocalStyles = createStyles((colors) => ({
   },
   systemSpacing: {
     marginTop: BETWEEN_GROUPS,
-  },
-  withAvatar: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 6,
-  },
-  avatarSlot: {
-    width: AVATAR_SIZE,
-    marginBottom: 2,
   },
   burstMine: {
     top: 4,

@@ -1,5 +1,5 @@
 import { ComponentRef, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { Plus } from 'lucide-react-native';
@@ -7,8 +7,8 @@ import { Plus } from 'lucide-react-native';
 import { haptics } from '../../haptics';
 import { dateLocale, t } from '../../i18n';
 import { morph, spring } from '../../motion';
-import { LiquidFill } from '../../components/liquid';
-import { fixed } from '../../theme';
+import { ToneFill } from '../../light/parts';
+import { fixed, textSheet } from '../../theme';
 
 const DAY_MS = 24 * 3600 * 1000;
 const BAND = 60;
@@ -108,7 +108,7 @@ export function WeekDrop({ today, litDays, nextDay, onDrop, onAdd }: { today: nu
         {width > 0 && (
           <Reanimated.View pointerEvents="none" style={[styles.clip, clip]}>
             <Reanimated.View style={[styles.fill, { width }, counter]}>
-              <LiquidFill look="marbre" unit={58} />
+              <ToneFill />
             </Reanimated.View>
           </Reanimated.View>
         )}
@@ -131,7 +131,7 @@ export function WeekDrop({ today, litDays, nextDay, onDrop, onAdd }: { today: nu
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   wrap: { marginHorizontal: 12, gap: 14 },
   strip: { flexDirection: 'row', justifyContent: 'space-between', borderRadius: 16, backgroundColor: fixed.card },
   clip: { position: 'absolute', left: 0, top: 0, width: DAY_WIDTH, height: DAY_HEIGHT, borderRadius: 16, overflow: 'hidden' },
