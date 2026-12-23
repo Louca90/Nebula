@@ -706,7 +706,8 @@ const useStyles = createStyles((colors) => ({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   status: { fontSize: 14, color: fixed.light.soft },
   bellDot: { position: 'absolute', top: 10, right: 11, width: 9, height: 9, borderRadius: 5, backgroundColor: fixed.light.lilac },
-  space: { flex: 1, minHeight: 14 },
+  // Au moins 32 entre les points de page et ce qui suit : ils ne collent jamais au message.
+  space: { flex: 1, minHeight: 32 },
   message: { paddingHorizontal: SIDE },
   actions: { flexDirection: 'row', paddingHorizontal: 12, marginTop: 18 },
   action: { flex: 1, alignItems: 'center', gap: 8 },

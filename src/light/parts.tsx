@@ -359,7 +359,7 @@ const styles = textSheet({
   round: { alignItems: 'center', justifyContent: 'center' },
   action: { flex: 1, alignItems: 'center', gap: 8 },
   actionLabel: { fontSize: 13, fontWeight: '500', color: L.label },
-  pageDots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 12, height: 5 },
+  pageDots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 16, height: 5 },
   pageDot: { height: 5, borderRadius: 3 },
   face: { alignItems: 'center', justifyContent: 'center', backgroundColor: L.face },
   faceText: { fontWeight: '600', color: L.onFace },

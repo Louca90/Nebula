@@ -2,6 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { findNodeHandle, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Reanimated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { NebulaBlurView } from '../../modules/pear-native/blur';
@@ -9,9 +10,10 @@ import { haptics } from '../haptics';
 import { t } from '../i18n';
 import { Glyph, type GlyphName } from '../light/Glyph';
 import { LIGHT_EASE } from '../light/page';
+import { EASE_CSS } from '../light/parts';
 import { DURATION, timing } from '../motion';
 import { emitTabReselect } from '../navigation/tabReselect';
-import { fixed, motion, spacing } from '../theme';
+import { fixed, motion, spacing, useColors } from '../theme';
 import { Lily } from './Lily';
 import { useNavigationBarHeight } from './ui';
 
@@ -45,6 +47,29 @@ const PLACES = TABS.map((tab) => SLOTS.findIndex((slot) => slot.id === tab));
 export function useBottomBarSpace() {
   return BAR_HEIGHT + spacing.md * 2 + useNavigationBarHeight();
 }
+
+// Ce qui défile s'efface derrière la barre : aucun texte ne passe collé sous le trait de la page.
+const FADE_ABOVE = 10;
+function BarFade({ shown, below }: { shown: boolean; below: number }) {
+  const { background } = useColors();
+  const height = FADE_ABOVE + BAR_HEIGHT + below;
+  return (
+    <Reanimated.View pointerEvents="none" style={[styles.fade, { height, bottom: -below, opacity: shown ? 1 : 0 }, fading]}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="barFade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset={0} stopColor={background} stopOpacity={0} />
+            <Stop offset={(FADE_ABOVE + BAR_HEIGHT * 0.5) / height} stopColor={background} stopOpacity={0.7} />
+            <Stop offset={(FADE_ABOVE + BAR_HEIGHT) / height} stopColor={background} stopOpacity={1} />
+            <Stop offset={1} stopColor={background} stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#barFade)" />
+      </Svg>
+    </Reanimated.View>
+  );
+}
+const fading = { transitionProperty: 'opacity' as const, transitionDuration: 300, transitionTimingFunction: EASE_CSS };
 
 function SlotButton({ slot, active, disabled, onPress }: { slot: Slot; active: boolean; disabled: boolean; onPress: () => void }) {
   const color = active ? fixed.white : fixed.light.idle;
@@ -171,6 +196,8 @@ export function BottomBar({ shown, active, onChange, onCamera, drag, blurTarget 
 
   return (
     <View pointerEvents="box-none" style={[styles.wrapper, { bottom: bottom + spacing.md }]}>
+      {/* Pas sur la carte : elle remplit l'écran, jusque sous la barre. */}
+      <BarFade shown={shown && active !== 'map'} below={bottom + spacing.md + 2} />
       <Reanimated.View pointerEvents={shown ? 'auto' : 'none'} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'} style={barStyle}>
         <GestureDetector gesture={pan}>
           <View collapsable={false} style={styles.bar} accessibilityRole="tablist">
@@ -199,6 +226,7 @@ export function BottomBar({ shown, active, onChange, onCamera, drag, blurTarget 
 
 const styles = StyleSheet.create({
   wrapper: { position: 'absolute', left: SIDE, right: SIDE },
+  fade: { position: 'absolute', left: -SIDE, right: -SIDE },
   bar: { height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, flexDirection: 'row', overflow: 'hidden' },
   mark: { position: 'absolute', left: 0, bottom: 9, width: MARK_WIDTH, height: 3, borderRadius: 2, backgroundColor: fixed.light.lilac },
   slot: { flex: 1, alignItems: 'center', justifyContent: 'center' },

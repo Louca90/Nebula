@@ -270,7 +270,7 @@ export function MusicScreen({ partner, onBack }: Props) {
 
         {shown ? (
           <>
-            <Rise i={2} style={[styles.head, { marginTop: (count > 1 ? 16 : 28) * k }]}>
+            <Rise i={2} style={[styles.head, { marginTop: 28 * k }]}>
               <View style={styles.flex}>
                 <SwapText id={idOf(shown)} text={shown.title} style={styles.title} numberOfLines={2} />
                 <SwapText id={said ? 'said' : idOf(shown)} text={said ? t('musique.elleLeSaura', { nom: name }) : shown.artist} style={styles.artist} numberOfLines={1} />
