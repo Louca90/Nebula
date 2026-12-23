@@ -117,6 +117,7 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
       <Reanimated.ScrollView
         ref={scrollRef}
         onScroll={onScroll}
+        overScrollMode="never"
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: top + 22, paddingBottom: barSpace + 24, paddingHorizontal: SIDE }}

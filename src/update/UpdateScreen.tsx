@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { AppState, BackHandler, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { formatSize } from '../chat/files';
 import { LilyFill } from '../components/Lily';
 import { Screen, useNavigationBarHeight } from '../components/ui';
-import { FORCE, OUTER, passing, pulse, sway, Y, type Light } from '../light/arcs';
+import { FORCE, OUTER, pulse, type Light } from '../light/arcs';
 import { LightView } from '../light/LightView';
 import { LightPage, Rise, startClock, useUnits } from '../light/page';
 import { LightButton, SwapText } from '../light/parts';
@@ -14,15 +14,15 @@ import { canSkipUpdate, getInstallPermission, previewUpdateScreen, requestInstal
 import { t } from '../i18n';
 import { useSharedValue } from 'react-native-reanimated';
 
-// Planche « Une seule lumière », Mise à jour : un horizon bleu qui respire sous le texte, et qui se lève avec le
-// téléchargement. Deux boutons de la même taille.
+// Mise à jour : une lueur bleue qui respire derrière les boutons, et qui monte avec le téléchargement. Sa crête reste
+// sous l'écran : aucune ligne ne se dessine ni ne traverse le texte. Deux boutons de la même taille.
 // Plein écran et bloquant : ni le bouton retour ni le geste ne le ferment. On met à jour, ou on quitte.
 export function UpdateScreen({ release }: { release: Release }) {
   const styles = useStyles();
   const update = useUpdateState();
   const { phase, progress, error, preview } = update;
   const bottom = useNavigationBarHeight();
-  const { width, tall, k } = useUnits();
+  const { tall, k } = useUnits();
   const clock = useSharedValue(0);
   useEffect(() => startClock(clock), [clock]);
   const loading = phase === 'downloading';
@@ -43,18 +43,15 @@ export function UpdateScreen({ release }: { release: Release }) {
     return () => subscription.remove();
   }, [phase]);
 
-  // L'horizon est posé juste au-dessus des boutons ; téléchargé, il est monté derrière le texte.
-  const [shore, setShore] = useState(tall * 0.72);
   const risen = done ? 1 : loading ? progress : 0;
   const light = useMemo<Light>(
     () => ({
-      arc: [0.5, shore + (tall * 0.315 - shore) * risen, -90, 0.5 + 0.6 * risen, 0.3, 0.05 + 0.3 * risen, 0.85, 0.8 + 0.15 * risen],
+      arc: [0.5, tall + 0.2, -90, 0.35, 0.6 + 0.85 * risen, 0.3, 0.95, 0.8],
       color: 'bleu',
-      idle: risen > 0 ? [] : [...sway(Y, 0.045, 8), ...pulse(OUTER, 0.35, 8), ...pulse(FORCE, 0.2, 8)],
-      glint: risen > 0 ? [] : passing(8, 0.7),
+      idle: [...pulse(OUTER, 0.18, 8), ...pulse(FORCE, 0.12, 8)],
       speed: risen > 0 ? 0.2 : 0.06,
     }),
-    [risen, tall, shore],
+    [risen, tall],
   );
 
   const total = formatSize(release.apkSize);
@@ -102,27 +99,25 @@ export function UpdateScreen({ release }: { release: Release }) {
               </ScrollView>
             )}
           </Rise>
-          <View onLayout={(event) => setShore((event.nativeEvent.layout.y - 23 * k) / width)}>
-            <Rise i={4} style={styles.buttons}>
-              {phase === 'permission' ? (
-                <LightButton label={t('commun.ouvrirReglages')} color="bleu" icon="go" onPress={requestInstallPermission} />
-              ) : phase === 'failed' ? (
-                <LightButton label={t('maj.reessayer')} color="bleu" icon="turn" onPress={startUpdate} />
-              ) : (
-                <LightButton
-                  label={ready ? t('maj.installer') : checking ? t('lumiere.majVerif') : loading ? t('lumiere.majEnCours') : t('maj.mettreAJour')}
-                  color="bleu"
-                  icon={ready ? 'check' : loading || checking ? undefined : 'down'}
-                  progress={loading ? progress : 1}
-                  onPress={() => {
-                    if (!loading && !checking) startUpdate();
-                  }}
-                />
-              )}
-              {phase === 'failed' && canSkipUpdate(update) && <LightButton label={t('maj.continuer')} icon="go" onPress={skipUpdateOnce} />}
-              <LightButton label={t('maj.quitter')} icon="out" onPress={() => BackHandler.exitApp()} />
-            </Rise>
-          </View>
+          <Rise i={4} style={styles.buttons}>
+            {phase === 'permission' ? (
+              <LightButton label={t('commun.ouvrirReglages')} color="bleu" icon="go" onPress={requestInstallPermission} />
+            ) : phase === 'failed' ? (
+              <LightButton label={t('maj.reessayer')} color="bleu" icon="turn" onPress={startUpdate} />
+            ) : (
+              <LightButton
+                label={ready ? t('maj.installer') : checking ? t('lumiere.majVerif') : loading ? t('lumiere.majEnCours') : t('maj.mettreAJour')}
+                color="bleu"
+                icon={ready ? 'check' : loading || checking ? undefined : 'down'}
+                progress={loading ? progress : 1}
+                onPress={() => {
+                  if (!loading && !checking) startUpdate();
+                }}
+              />
+            )}
+            {phase === 'failed' && canSkipUpdate(update) && <LightButton label={t('maj.continuer')} icon="go" onPress={skipUpdateOnce} />}
+            <LightButton label={t('maj.quitter')} icon="out" onPress={() => BackHandler.exitApp()} />
+          </Rise>
         </View>
       </LightPage>
     </Screen>

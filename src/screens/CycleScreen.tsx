@@ -545,7 +545,7 @@ export function CycleScreen({ partner, onBack }: Props) {
   return (
     <View style={styles.screen}>
       <PageLight light={light} />
-      <Reanimated.ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 40 }} showsVerticalScrollIndicator={false}>
+      <Reanimated.ScrollView ref={scrollRef} onScroll={onScroll} overScrollMode="never" scrollEventThrottle={16} contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 40 }} showsVerticalScrollIndicator={false}>
         <View style={canEdit && { minHeight: height - top - 10 - bottom - PEEK }}>
           <Rise style={styles.side}>
             <LightHeader title={owner === 'partner' && name ? t('cycle.sousTitreLui', { nom: name }) : t('cycle.titre')} onBack={onBack} backLabel={t('commun.retour')}>

@@ -2,29 +2,11 @@ package expo.modules.pearnative
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Outline
-import android.graphics.Paint
-import android.graphics.SurfaceTexture
-import android.graphics.Typeface
-import android.opengl.EGL14
-import android.opengl.EGLConfig
-import android.opengl.EGLContext
-import android.opengl.EGLDisplay
-import android.opengl.EGLSurface
 import android.opengl.GLES20
-import android.opengl.GLUtils
-import android.util.Log
-import android.view.TextureView
 import android.view.View
 import android.view.ViewOutlineProvider
 import expo.modules.kotlin.AppContext
-import expo.modules.kotlin.views.ExpoView
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.FloatBuffer
 import kotlin.math.min
 
 // Le dégradé liquide à grain de la planche « Dégradés vivants » (shader « Interference »), calculé en
@@ -41,49 +23,29 @@ import kotlin.math.min
 //   carte, photo) ; 11, un bouton plein qui se remplit avec progress ; 12, une pochette. unit : largeur de la lueur.
 // palette : les cinq couleurs (une par type d'action) ; un changement de couleur fond doucement.
 // unit : la taille du motif, en points (sinon la hauteur de la vue) : un bouton qui grandit ne le grossit pas.
-// text : le dégradé ne se voit plus que dans ce texte (grand chiffre) ; lift l'éclaircit sur fond sombre.
-// Dessiné dans une TextureView (pas une SurfaceView) : elle se rogne avec des coins arrondis et se
-// dessine dans l'ordre des vues de la bulle.
+// Dessiné par le fil commun (NebulaGl), dans une TextureView (pas une SurfaceView) : elle se rogne avec des coins
+// arrondis et se dessine dans l'ordre des vues de la bulle.
 @SuppressLint("ViewConstructor")
-class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
-  private val density = resources.displayMetrics.density
-  private val texture = TextureView(context)
-  private var renderer: Renderer? = null
+class NebulaLiquidView(context: Context, appContext: AppContext) : NebulaGlView(context, appContext) {
+  override val shader = FRAGMENT
+  override val solid = false
   private var radiusPx = 0f
 
   @Volatile private var target = 0f
   @Volatile private var mode = 0f
   @Volatile private var seed = 0f
-  @Volatile private var still = false
-  @Volatile private var windowShown = true
   @Volatile private var palette = PALETTE
   @Volatile private var unitPx = 0f
-  @Volatile private var text = ""
-  @Volatile private var lift = 0f
   // Le rayon des coins pour le dessin seul (une bulle a un coin plus petit : c'est son parent qui la rogne).
   @Volatile private var innerPx = 0f
-  // Un réglage a changé : une vue figée se redessine une fois.
-  @Volatile private var stale = false
+
+  // Ce qui est à l'écran, sur le fil de dessin seulement.
+  private val dye = PALETTE.copyOf()
+  private var shown = 0f
+  private var started = false
+  private var last = System.nanoTime()
 
   init {
-    texture.isOpaque = false
-    addView(texture)
-    texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-      override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-        renderer?.finish()
-        renderer = Renderer(surface).also { it.start() }
-      }
-
-      override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
-
-      override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-        renderer?.finish()
-        renderer = null
-        return true
-      }
-
-      override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
-    }
     outlineProvider = object : ViewOutlineProvider() {
       override fun getOutline(view: View, outline: Outline) {
         outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
@@ -103,18 +65,9 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
     stale = true
   }
 
-  fun setText(value: String) {
-    text = value
-    stale = true
-  }
-
-  fun setLift(value: Double) {
-    lift = value.toFloat()
-    stale = true
-  }
-
   fun setProgress(value: Double) {
     target = value.toFloat().coerceIn(0f, 1f)
+    stale = true
   }
 
   fun setMode(value: Int) {
@@ -125,6 +78,7 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
   fun setRadius(dp: Double) {
     radiusPx = dp.toFloat() * density
     invalidateOutline()
+    stale = true
   }
 
   fun setInner(dp: Double) {
@@ -134,247 +88,52 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
 
   fun setSeed(value: Double) {
     seed = value.toFloat()
-  }
-
-  // « Réduire les animations » : une seule image, fixe (comme la planche quand le mouvement est réduit).
-  fun setStill(value: Boolean) {
-    still = value
-  }
-
-  override fun onWindowVisibilityChanged(visibility: Int) {
-    super.onWindowVisibilityChanged(visibility)
-    windowShown = visibility == View.VISIBLE
-  }
-
-  fun release() {
-    renderer?.finish()
-    renderer = null
+    stale = true
   }
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-    val w = right - left
-    val h = bottom - top
-    texture.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
-    texture.layout(0, 0, w, h)
+    super.onLayout(changed, left, top, right, bottom)
     invalidateOutline()
   }
 
-  // Le fil de dessin : son propre contexte OpenGL sur la surface de la TextureView, environ 30 images
-  // par seconde, arrêté dès que la vue disparaît.
-  private inner class Renderer(private val surface: SurfaceTexture) : Thread("NebulaLiquid") {
-    @Volatile private var running = true
+  // « Réduire les animations » : une image fixe (comme la planche quand le mouvement est réduit).
+  override fun resting(now: Long) = still
 
-    fun finish() {
-      running = false
-      try {
-        join(500)
-      } catch (e: InterruptedException) {
-        Log.w("NebulaLiquid", "arrêt", e)
-      }
+  override fun draw(program: NebulaGl.Program, width: Int, height: Int, now: Long): Boolean {
+    val seconds = min(0.05f, (now - last) / 1e9f)
+    last = now
+    val fixed = still || !started
+    if (!started) {
+      started = true
+      shown = target
     }
+    // La progression affichée rattrape la vraie en douceur (comme la planche).
+    shown += (target - shown) * (if (fixed) 1f else min(1f, seconds * 4f))
+    if (target >= 1f && 1f - shown < 0.004f) shown = 1f
+    val wanted = palette
+    val step = if (fixed) 1f else min(1f, seconds * 7f)
+    for (i in dye.indices) dye[i] += (wanted[i] - dye[i]) * step
+    // L'heure commune à toutes les vues : une bulle redessinée reprend le motif où il en était.
+    val clock = ((now / 1_000_000L) % (LOOP_S * 1000).toLong()) / 1000f
 
-    override fun run() {
-      val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-      if (display == EGL14.EGL_NO_DISPLAY) return
-      val version = IntArray(2)
-      if (!EGL14.eglInitialize(display, version, 0, version, 1)) return
-      val attributes = intArrayOf(
-        EGL14.EGL_RED_SIZE, 8,
-        EGL14.EGL_GREEN_SIZE, 8,
-        EGL14.EGL_BLUE_SIZE, 8,
-        EGL14.EGL_ALPHA_SIZE, 8,
-        EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
-        EGL14.EGL_NONE,
-      )
-      val configs = arrayOfNulls<EGLConfig>(1)
-      val count = IntArray(1)
-      if (!EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0) || count[0] == 0) return
-      val config = configs[0] ?: return
-      val context: EGLContext = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
-      if (context == EGL14.EGL_NO_CONTEXT) return
-      val eglSurface: EGLSurface = EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0)
-      if (eglSurface == EGL14.EGL_NO_SURFACE) {
-        EGL14.eglDestroyContext(display, context)
-        return
-      }
-      try {
-        EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)
-        draw(display, eglSurface)
-      } catch (e: Exception) {
-        Log.w("NebulaLiquid", "dessin", e)
-      } finally {
-        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-        EGL14.eglDestroySurface(display, eglSurface)
-        EGL14.eglDestroyContext(display, context)
-        EGL14.eglReleaseThread()
-      }
-    }
-
-    private fun draw(display: EGLDisplay, eglSurface: EGLSurface) {
-      val program = buildProgram() ?: return
-      GLES20.glUseProgram(program)
-      val vertices: FloatBuffer = ByteBuffer.allocateDirect(6 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-      vertices.put(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f)).position(0)
-      val a = GLES20.glGetAttribLocation(program, "a")
-      GLES20.glEnableVertexAttribArray(a)
-      GLES20.glVertexAttribPointer(a, 2, GLES20.GL_FLOAT, false, 0, vertices)
-      val uR = GLES20.glGetUniformLocation(program, "R")
-      val uT = GLES20.glGetUniformLocation(program, "T")
-      val uP = GLES20.glGetUniformLocation(program, "P")
-      val uM = GLES20.glGetUniformLocation(program, "M")
-      val uRad = GLES20.glGetUniformLocation(program, "RAD")
-      val uPad = GLES20.glGetUniformLocation(program, "PAD")
-      val uC = GLES20.glGetUniformLocation(program, "C")
-      val uU = GLES20.glGetUniformLocation(program, "U")
-      val uX = GLES20.glGetUniformLocation(program, "X")
-      val uL = GLES20.glGetUniformLocation(program, "L")
-      val uD = GLES20.glGetUniformLocation(program, "D")
-      val uZ = GLES20.glGetUniformLocation(program, "Z")
-      val colors = palette.copyOf()
-      // Le texte découpé dans le dégradé, refait seulement quand il change (ou que la vue change de taille).
-      val textures = IntArray(1)
-      var written = ""
-      var writtenW = 0
-      var writtenH = 0
-
-      val size = IntArray(1)
-      var shown = target
-      var last = System.nanoTime()
-      var drewStill = false
-      var drawn = 0L
-      while (running) {
-        val now = System.nanoTime()
-        val dt = min(0.05f, (now - last) / 1_000_000_000f)
-        last = now
-        val frozen = still
-        // App en arrière-plan : rien à dessiner.
-        if (!windowShown) {
-          Thread.sleep(120)
-          continue
-        }
-        if (stale) {
-          stale = false
-          drewStill = false
-        }
-        // Une image de temps en temps : la seule dessinée se perdait au retour dans l'app.
-        if (frozen && drewStill && now - drawn < BEAT_NS) {
-          Thread.sleep(120)
-          if (!still) drewStill = false
-          continue
-        }
-        // L'heure commune à toutes les vues : une bulle redessinée reprend le motif où il en était.
-        val clock = ((now / 1_000_000L) % (LOOP_S * 1000).toLong()) / 1000f
-        // La progression affichée rattrape la vraie en douceur (comme la planche).
-        shown += (target - shown) * (if (frozen) 1f else min(1f, dt * 4f))
-        if (target >= 1f && 1f - shown < 0.004f) shown = 1f
-        val wanted = palette
-        val step = if (frozen) 1f else min(1f, dt * 7f)
-        for (i in colors.indices) colors[i] += (wanted[i] - colors[i]) * step
-
-        EGL14.eglQuerySurface(display, eglSurface, EGL14.EGL_WIDTH, size, 0)
-        val w = size[0]
-        EGL14.eglQuerySurface(display, eglSurface, EGL14.EGL_HEIGHT, size, 0)
-        val h = size[0]
-        if (w > 0 && h > 0) {
-          GLES20.glViewport(0, 0, w, h)
-          GLES20.glUniform2f(uR, w.toFloat(), h.toFloat())
-          GLES20.glUniform1f(uT, (if (frozen) 3f else clock) + seed)
-          GLES20.glUniform1f(uP, shown)
-          GLES20.glUniform1f(uM, mode)
-          GLES20.glUniform1f(uRad, if (innerPx > 0f) min(innerPx, min(w, h) / 2f) else radiusPx)
-          GLES20.glUniform1f(uD, density)
-          GLES20.glUniform1f(uZ, seed)
-          // Pas de lueur au-delà du cadre : la bulle est rognée à ses bords.
-          GLES20.glUniform1f(uPad, 1f)
-          GLES20.glUniform3fv(uC, 5, colors, 0)
-          val content = text
-          if (content.isNotEmpty() && (content != written || w != writtenW || h != writtenH)) {
-            if (textures[0] == 0) GLES20.glGenTextures(1, textures, 0)
-            writeText(textures[0], content, w, h)
-            written = content
-            writtenW = w
-            writtenH = h
-          }
-          GLES20.glUniform1f(uX, if (content.isEmpty()) 0f else 1f)
-          GLES20.glUniform1f(uL, lift)
-          GLES20.glUniform1f(uU, if (unitPx > 0f) unitPx else h.toFloat())
-          GLES20.glClearColor(0f, 0f, 0f, 0f)
-          GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-          GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
-          EGL14.eglSwapBuffers(display, eglSurface)
-          if (frozen) drewStill = true
-          drawn = now
-        }
-        val spent = (System.nanoTime() - now) / 1_000_000L
-        if (spent < FRAME_MS) Thread.sleep(FRAME_MS - spent)
-      }
-      if (textures[0] != 0) GLES20.glDeleteTextures(1, textures, 0)
-      GLES20.glDeleteProgram(program)
-    }
-
-    // Le texte, gras et centré, aussi grand que la vue le permet, en texture (l'image est retournée par le
-    // shader : OpenGL compte de bas en haut).
-    private fun writeText(id: Int, content: String, w: Int, h: Int) {
-      val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-      val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-      paint.color = Color.WHITE
-      paint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-      paint.textAlign = Paint.Align.CENTER
-      paint.letterSpacing = -0.03f
-      paint.textSize = h * 0.86f
-      val wide = paint.measureText(content)
-      if (wide > w * 0.98f) paint.textSize = paint.textSize * w * 0.98f / wide
-      val metrics = paint.fontMetrics
-      // Centré sur la hauteur des chiffres (sans les jambages).
-      val middle = h / 2f - (metrics.ascent * 0.78f) / 2f
-      Canvas(bitmap).drawText(content, w / 2f, middle, paint)
-      GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id)
-      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-      GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
-      bitmap.recycle()
-    }
-
-    private fun buildProgram(): Int? {
-      val vertex = compile(GLES20.GL_VERTEX_SHADER, VERTEX) ?: return null
-      val fragment = compile(GLES20.GL_FRAGMENT_SHADER, FRAGMENT) ?: return null
-      val program = GLES20.glCreateProgram()
-      GLES20.glAttachShader(program, vertex)
-      GLES20.glAttachShader(program, fragment)
-      GLES20.glLinkProgram(program)
-      val linked = IntArray(1)
-      GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linked, 0)
-      GLES20.glDeleteShader(vertex)
-      GLES20.glDeleteShader(fragment)
-      if (linked[0] == 0) {
-        Log.w("NebulaLiquid", "liaison : " + GLES20.glGetProgramInfoLog(program))
-        GLES20.glDeleteProgram(program)
-        return null
-      }
-      return program
-    }
-
-    private fun compile(type: Int, source: String): Int? {
-      val shader = GLES20.glCreateShader(type)
-      GLES20.glShaderSource(shader, source)
-      GLES20.glCompileShader(shader)
-      val ok = IntArray(1)
-      GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, ok, 0)
-      if (ok[0] == 0) {
-        Log.w("NebulaLiquid", "shader : " + GLES20.glGetShaderInfoLog(shader))
-        GLES20.glDeleteShader(shader)
-        return null
-      }
-      return shader
-    }
+    GLES20.glUniform2f(program.at("R"), width.toFloat(), height.toFloat())
+    GLES20.glUniform1f(program.at("T"), (if (still) 3f else clock) + seed)
+    GLES20.glUniform1f(program.at("P"), shown)
+    GLES20.glUniform1f(program.at("M"), mode)
+    GLES20.glUniform1f(program.at("RAD"), if (innerPx > 0f) min(innerPx, min(width, height) / 2f) else radiusPx)
+    GLES20.glUniform1f(program.at("D"), density)
+    GLES20.glUniform1f(program.at("Z"), seed)
+    // Pas de lueur au-delà du cadre : la bulle est rognée à ses bords.
+    GLES20.glUniform1f(program.at("PAD"), 1f)
+    GLES20.glUniform3fv(program.at("C"), 5, dye, 0)
+    GLES20.glUniform1f(program.at("U"), if (unitPx > 0f) unitPx else height.toFloat())
+    GLES20.glClearColor(0f, 0f, 0f, 0f)
+    GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+    GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
+    return true
   }
 
   private companion object {
-    const val BEAT_NS = 2_000_000_000L
-    const val FRAME_MS = 33L
     // L'horloge repart de zéro toutes les 10 minutes : les calculs de bruit gardent leur précision.
     const val LOOP_S = 600f
 
@@ -387,14 +146,12 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
       0xff / 255f, 0xc2 / 255f, 0xa0 / 255f,
     )
 
-    const val VERTEX = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"
-
     // Le shader de la planche (docs/pistes-contours, commit 2cdc2ec). Retouches : au tout début
     // de l'envoi, l'ondulation pouvait inverser les bornes du smoothstep (résultat indéfini en GLSL) et
     // faisait apparaître des taches nettes au milieu ; la borne haute reste maintenant au-dessus de la basse.
     // Les poussières scintillantes de la planche sont retirées (jugées moches sur le téléphone).
     const val FRAGMENT = """precision highp float;
-uniform vec2 R;uniform float T,P,M,RAD,PAD,U,X,L,D,Z;uniform vec3 C[5];uniform sampler2D S;
+uniform vec2 R;uniform float T,P,M,RAD,PAD,U,D,Z;uniform vec3 C[5];
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 vec3 pal(float t){t=clamp(t,0.,1.)*4.;vec3 c=mix(C[0],C[1],clamp(t,0.,1.));c=mix(c,C[2],clamp(t-1.,0.,1.));c=mix(c,C[3],clamp(t-2.,0.,1.));return mix(c,C[4],clamp(t-3.,0.,1.));}
@@ -428,9 +185,7 @@ void main(){
   else if(M<7.5){a.x*=.55;float l=length(a);float w=l<.001?0.:atan(a.y,a.x);v=.5+.5*sin(w*2.-l*4.5+t*.7+sm(a*1.5+t*.1)*3.);q=pal(.12+v*.66+(1.-smoothstep(0.,.7,l))*.18);}
   else if(M<8.5){vec2 z=(f-vec2(R.x*(.5+.42*sin(t*.22)),R.y*.5))/U;float d1=length(z),d2=length(z-vec2(.42*cos(t*.22)+.12,.16));v=(1.-smoothstep(.55,1.35,d1))*smoothstep(.45,1.05,d2);q=mix(vec3(.04,.035,.055),pal(.3+v*.66),clamp(v*1.5,0.,1.));}
   else q=flow(s,t);
-  q+=C[2]*L;q+=grain(f,T)*.13;
-  float al=X>.5?texture2D(S,vec2(f.x/R.x,1.-f.y/R.y)).a:1.;
-  gl_FragColor=vec4(clamp(q,0.,1.)*al,al);return;}
+  q+=grain(f,T)*.13;gl_FragColor=vec4(clamp(q,0.,1.),1.);return;}
  vec2 b=R*.5-PAD;float d=box(p,b,RAD);float ins=1.-smoothstep(-1.,1.,d);float e=-d;
  vec3 g=flow(f/R.y*.95,T);float m;
  if(M<.5){float w=(sm(f/(170.*k)+T*.3)-.5)*110.*k*(.6+P);float reach=mix(16.*k,max(b.x,b.y)*1.2,pow(P,1.4));m=1.-smoothstep(reach*.1,max(reach+w,reach*.1+1.),e);}

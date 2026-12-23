@@ -28,16 +28,31 @@ export const frontPage = () => current;
 export function setLightPage(key: string) {
   if (current === key) return;
   current = key;
-  front.set(key);
-  shift.set(withTiming(scrolls.get(key)?.get() ?? 0, { duration: SHIFT_MS, reduceMotion: ReduceMotion.System }));
+  follow();
   emit();
 }
 
-// Une page qui défile emmène sa lumière : front, la page ouverte ; shift, ce qu'elle a déjà défilé.
+// Une page qui défile emmène sa lumière : front, la page ouverte ; shift, ce qu'elle a déjà défilé ; lag, ce qui
+// reste à rattraper depuis la page d'avant. Séparés, ils se cumulent : défiler pendant le passage ne fait pas sauter
+// la lumière.
 const SHIFT_MS = 450;
+// Une fenêtre a pris la lumière : elle est posée sur l'écran, pas sur la page. Rien ne doit la faire défiler.
+const GUEST = '';
 export const front = makeMutable('home');
 export const shift = makeMutable(0);
+export const lag = makeMutable(0);
 const scrolls = new Map<string, SharedValue<number>>();
+
+function follow() {
+  const key = guests.length > 0 ? GUEST : current;
+  const offset = scrolls.get(key)?.get() ?? 0;
+  const gap = shift.get() + lag.get() - offset;
+  front.set(key);
+  shift.set(offset);
+  if (gap === 0) return;
+  lag.set(gap);
+  lag.set(withTiming(0, { duration: SHIFT_MS, reduceMotion: ReduceMotion.System }));
+}
 
 export function registerScroll(key: string, offset: SharedValue<number>): () => void {
   scrolls.set(key, offset);
@@ -61,9 +76,11 @@ export function dropLight(key: string, light: Light | null) {
 export function borrowLight(light: Light): () => void {
   const guest = { light };
   guests.push(guest);
+  follow();
   emit();
   return () => {
     guests = guests.filter((item) => item !== guest);
+    follow();
     emit();
   };
 }

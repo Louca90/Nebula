@@ -252,7 +252,7 @@ export function MusicScreen({ partner, onBack }: Props) {
 
   return (
     <View style={styles.screen}>
-      <Reanimated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingTop: top + 10, paddingBottom: bottom + 24 }]}>
+      <Reanimated.ScrollView onScroll={onScroll} overScrollMode="never" scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingTop: top + 10, paddingBottom: bottom + 24 }]}>
         <Rise>
           <LightHeader title={title} onBack={onBack} backLabel={t('commun.retour')} />
         </Rise>

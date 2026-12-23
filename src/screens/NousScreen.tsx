@@ -2,7 +2,7 @@ import { ComponentRef, ReactElement, useEffect, useRef, useState, useSyncExterna
 import { Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { cancelAnimation, Easing, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { EyeOff, Navigation } from 'lucide-react-native';
+import { EyeOff } from 'lucide-react-native';
 
 import { acceptedPairingFrom, describeMessage, getContactProfile, getConversationSettings, getLastMessage, getMediaMessages, getMutedKinds, getPendingRequests, getUnreadCounts, type Message, type PairingRequest } from '../chat/database';
 import { getDisplayName } from '../chat/displayName';
@@ -37,7 +37,7 @@ import { useThoughtStats } from '../couple/thoughts';
 import { haptics } from '../haptics';
 import { dateLocale, t } from '../i18n';
 import { Glyph, type GlyphName } from '../light/Glyph';
-import { Glide, PageLight, Rise, useInFront, useUnits } from '../light/page';
+import { Glide, PageLight, Rise, useInFront, useLightScroll, useUnits } from '../light/page';
 import { Face, Idle, LightButton, Round, SwapText, usePress } from '../light/parts';
 import { log } from '../log';
 import { enterUp } from '../motion';
@@ -59,7 +59,8 @@ import { ARC_EMOJIS, LastMessage } from './nous/LastMessage';
 type Props = {
   contacts: Contact[];
   // reply : la carte du dernier message a été glissée vers la droite (répondre à son dernier message).
-  onOpenChat: (contact: Contact, reply?: boolean) => void;
+  // write : prête à écrire ; reply : prête à répondre au dernier message.
+  onOpenChat: (contact: Contact, intent?: 'write' | 'reply') => void;
   onProfile: (contact: Contact) => void;
   // La fiche sortie de la photo : chercher dans la conversation.
   onSearch: (contact: Contact) => void;
@@ -224,6 +225,8 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
   const root = useRef<ViewRef>(null);
   const scrollRef = useRef<ComponentRef<typeof Reanimated.ScrollView>>(null);
   useScrollTopOnReselect('home', scrollRef);
+  // Le grand signe est posé dans la lumière : elle monte avec lui.
+  const onScroll = useLightScroll();
   // Planche 01 : tirer l'accueil vers le bas redemande sa musique et relit tout ; le rond tourne en lilas.
   const [refreshing, setRefreshing] = useState(false);
   const refresh = () => {
@@ -425,6 +428,9 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
       <PageLight light={heroLight(mode, horizonY, info)} />
       <Reanimated.ScrollView
         ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        overScrollMode="never"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[fixed.lilac]} progressBackgroundColor={fixed.cardSolid} progressViewOffset={top} />}
         scrollEnabled={!wheel && !rail && !arc}
         contentContainerStyle={{ paddingTop: start, paddingBottom: barSpace + 8 }}
@@ -463,12 +469,14 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
 
         <Rise i={3} style={styles.message}>
           <LastMessage
+            name={name}
             last={last}
             time={last ? when(last.created_at, now) : ''}
             unread={unread}
             typing={typing}
             onOpen={() => onOpenChat(partner)}
-            onReply={() => onOpenChat(partner, true)}
+            onWrite={() => onOpenChat(partner, 'write')}
+            onReply={() => onOpenChat(partner, 'reply')}
             onText={(text) => chat.send(key, text)}
             onHeart={() => react(LIKE)}
             onReact={react}
@@ -506,7 +514,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
             value={!cycleInfo ? t(cycleOwner(cycle, acceptedPairingFrom(key)) === 'me' ? 'lumiere.suivre' : 'lumiere.voir') : cycleInfo.current ? t('cycle.carteJourCourt', { n: cycleInfo.currentDay ?? 1 }) : cycleInfo.late ? t('cycle.carteRetard') : cycleInfo.daysToNext === 0 ? t('cycle.carteAujourdhui') : t('cycle.carteDans', { n: cycleInfo.daysToNext ?? 0 })}
             onPress={onCycle}
           />
-          {away !== null && <Tile icon={<Navigation size={15} color={fixed.light.lilac} strokeWidth={2} />} label={t('distance.titre')} value={formatDistance(away, t('position.virgule'))} onPress={() => onMap(partner)} />}
+          {away !== null && <Tile icon="pin" label={t('lumiere.distance')} value={formatDistance(away, t('position.virgule'))} onPress={() => onMap(partner)} />}
           <Tile icon="calendar" label={t('lumiere.revoir')} value={days !== null ? t('nous.jours', { n: days }) : t('lumiere.ajouterCourt')} onPress={onDates} />
         </Rise>
         {withMusic && (

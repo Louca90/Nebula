@@ -89,24 +89,25 @@ type Route =
   | { name: 'storage' }
   | { name: 'servers' }
   | { name: 'settings' }
-  // La carte des contacts ; focus : le contact à montrer d'abord.
-  | { name: 'map'; focus: string | null }
-  // Les kilomètres entre vous.
+  // Les kilomètres entre vous : un onglet, le même que la case « Distance » de l'accueil.
   | { name: 'distance' }
+  // La carte, ouverte depuis Distance ou une bulle de position ; focus : la personne à montrer d'abord.
+  // back, ici et plus bas : la page d'où l'on vient, celle où ramène le retour.
+  | { name: 'map'; focus: string | null; back?: Route }
   // Une catégorie des réglages, ouverte depuis le Profil.
   | { name: 'settingsPage'; page: SettingsPage }
   | { name: 'requests' }
   // Nébula : Pense à toi (et pouce contre pouce), puis Nos dates.
   | { name: 'pense'; publicKey: string }
   | { name: 'dates' }
-  | { name: 'music' }
+  | { name: 'music'; back?: Route }
   // Nébula : le suivi du cycle (carte de l'onglet Nous).
   | { name: 'cycle' }
   // Nébula : les médias échangés (planche « Médias et visionneuse »).
   | { name: 'media'; publicKey: string }
-  | { name: 'notifications'; publicKey: string }
+  | { name: 'notifications'; publicKey: string; back?: Route }
   // name : le pseudo lu dans le QR code ou le lien, proposé comme nom du contact.
-  | { name: 'contact'; publicKey: string; suggestedName?: string | null; tab?: 'profile' | 'media' }
+  | { name: 'contact'; publicKey: string; suggestedName?: string | null; tab?: 'profile' | 'media'; back?: Route }
   // jump : message à rejoindre à l'ouverture (résultat de recherche).
   | { name: 'chat'; publicKey: string; jump?: string; intent?: ChatIntent };
 
@@ -122,8 +123,8 @@ const UNDER_SHIFT = 24;
 // geste rapide), le voisin finit de prendre la place.
 const TAB_SWIPE_RATIO = 0.3;
 // Dans l'ordre de la barre du bas : le glissement horizontal passe de l'un à l'autre.
-// Nébula : Nous (le lys), Carte, Profil. L'appareil photo s'ouvre depuis la conversation.
-const TAB_ROUTES: string[] = ['home', 'map', 'profile'];
+// Nébula : Nous (le lys), Distance, Profil. L'appareil photo s'ouvre depuis la conversation.
+const TAB_ROUTES: string[] = ['home', 'distance', 'profile'];
 // L'écran parent reste monté sous la page (prêt pour le retour) ; pas la caméra, qui allumerait le capteur.
 const NOT_KEPT_UNDER = ['camera', 'scan'];
 // Délai avant de monter un parent qui ne l'était pas : la page qui vient d'arriver passe d'abord.
@@ -220,7 +221,7 @@ function sameDeps(a: unknown[], b: unknown[]) {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
-const tabRoute = (name: string): Route => (name === 'map' ? { name: 'map', focus: null } : ({ name } as Route));
+const tabRoute = (name: string) => ({ name }) as Route;
 
 function routeKey(route: Route) {
   return route.name + ('publicKey' in route ? `:${route.publicKey}` : '');
@@ -509,11 +510,10 @@ function App() {
 
   const isSaved = (publicKey: string) => contacts.some((contact) => contact.publicKey === publicKey);
 
-  const backFromContact = (publicKey: string) =>
-    setRoute(isSaved(publicKey) ? { name: 'chat', publicKey } : { name: 'home' });
-
   const parentOf = (current: Route): Route | null => {
     if (current.name === 'home') return null;
+    if ('back' in current && current.back) return current.back;
+    if (current.name === 'map') return { name: 'distance' };
     // Ouverts depuis une page des réglages (ou depuis Tous les réglages, qui y ramène aussi).
     if (current.name === 'servers') return { name: 'settingsPage', page: 'privacy' };
     if (current.name === 'diagnostic') return { name: 'settingsPage', page: 'updates' };
@@ -537,8 +537,8 @@ function App() {
     if (route.name === 'home' && !isSaved(key)) setPairOpen(true);
   }, [route]);
 
-  // Une bulle de position (ou autre) demande la carte.
-  useEffect(() => onOpenMap((focus) => setRoute({ name: 'map', focus })), []);
+  // Une bulle de position demande la carte : le retour ramène à la conversation.
+  useEffect(() => onOpenMap((focus) => setRoute({ name: 'map', focus, back: nav.current.route })), []);
 
   // Le bouton retour d'Android revient à l'écran précédent au lieu de quitter l'app.
   useEffect(() => {
@@ -620,7 +620,7 @@ function App() {
   // voisin qui occupe l'écran. Deux images plus tard (elle est dessinée), le décalage revient à zéro : dans
   // la même image, la page prend la place et le voisin sort. Puis le voisin est retiré.
   const swipeArrival = useRef<string | null>(null);
-  // L'onglet touché dans la barre du bas : seule arrivée qui joue les animations d'entrée de la page.
+  // L'onglet touché (barre du bas, case Distance) : seule arrivée qui joue les animations d'entrée de la page.
   const barArrival = useRef<string | null>(null);
   // La page touchée vient d'être montée (avec ses animations) : un retour plus tard ne les rejoue pas.
   useLayoutEffect(() => {
@@ -639,8 +639,7 @@ function App() {
     });
     return () => cancelAnimationFrame(frame);
   }, [route.name, tabDrag]);
-  // Sur toutes les pages d'onglet sauf la carte, qui garde ses glissés : elle a le geste sur son panneau du bas.
-  const pageSwipe = useTabSwipeGesture(TAB_ROUTES.includes(route.name) && route.name !== 'map', { edges: true });
+  const pageSwipe = useTabSwipeGesture(TAB_ROUTES.includes(route.name), { edges: true });
 
   // Retour animé vers le parent : la page repart vers la droite en s'effaçant, le parent (déjà monté)
   // reprend sa place.
@@ -758,6 +757,12 @@ function App() {
     setRouteState(next);
   }).current;
 
+  // La barre du bas et la case « Distance » de l'accueil passent toutes deux par ici : même page, même passage.
+  const openTab = (tab: Tab) => {
+    barArrival.current = tab;
+    setRoute(tabRoute(tab));
+  };
+
   // La lumière du fond prend la place demandée par la page ouverte.
   useLayoutEffect(() => {
     setLightPage(currentKey);
@@ -779,7 +784,9 @@ function App() {
     return () => clearTimeout(timer);
   }, [currentKey]);
 
-  const contactKey = route.name === 'contact' ? route.publicKey : null;
+  // La fiche ouverte, ou celle qui attend sous une page ouverte depuis elle.
+  const card = 'back' in route && route.back?.name === 'contact' ? route.back : route;
+  const contactKey = card.name === 'contact' ? card.publicKey : null;
 
   // Le secret est recalculé à la demande : seule la clé privée est stockée.
   const code = useMemo(() => {
@@ -870,10 +877,10 @@ function App() {
       );
     }
     if (current.name === 'map') {
-      return <MapScreen contacts={contacts} focus={current.focus} onOpenChat={(publicKey) => setRoute({ name: 'chat', publicKey })} onProfile={(publicKey) => setRoute({ name: 'contact', publicKey })} onMedia={(publicKey) => setRoute({ name: 'media', publicKey })} />;
+      return <MapScreen contacts={contacts} focus={current.focus} onBack={() => setRoute(parentOf(current) ?? { name: 'distance' })} onOpenChat={(publicKey, intent) => setRoute({ name: 'chat', publicKey, intent })} onProfile={(publicKey) => setRoute({ name: 'contact', publicKey, back: current })} onMedia={(publicKey) => setRoute({ name: 'media', publicKey })} />;
     }
     if (current.name === 'distance') {
-      return <DistanceScreen contacts={contacts} onBack={() => setRoute({ name: 'home' })} onMap={(focus) => setRoute({ name: 'map', focus })} onProfile={(publicKey) => setRoute({ name: 'contact', publicKey })} />;
+      return <DistanceScreen contacts={contacts} onMap={(focus) => setRoute({ name: 'map', focus })} onProfile={(publicKey) => setRoute({ name: 'contact', publicKey, back: current })} />;
     }
     if (current.name === 'settingsPage') {
       const back = () => setRoute({ name: 'profile' });
@@ -913,7 +920,7 @@ function App() {
         <NotificationSettingsScreen
           contactKey={publicKey}
           name={contacts.find((contact) => contact.publicKey === publicKey)?.name ?? t('app.contact')}
-          onBack={() => setRoute({ name: 'chat', publicKey })}
+          onBack={() => setRoute(parentOf(current) ?? { name: 'chat', publicKey })}
         />
       );
     }
@@ -948,11 +955,11 @@ function App() {
           profile={getContactProfile(publicKey)}
           isNew={!saved}
           initialTab={current.tab}
-          onBack={() => backFromContact(publicKey)}
+          onBack={() => setRoute(parentOf(current) ?? { name: 'home' })}
           onOpen={(intent) => setRoute({ name: 'chat', publicKey, intent })}
-          onNotifications={() => setRoute({ name: 'notifications', publicKey })}
-          onMap={() => setRoute({ name: 'distance' })}
-          onMusic={() => setRoute({ name: 'music' })}
+          onNotifications={() => setRoute({ name: 'notifications', publicKey, back: current })}
+          onMap={() => openTab('distance')}
+          onMusic={() => setRoute({ name: 'music', back: current })}
           onSave={(name) => {
             // Un nouveau contact attend que l'autre accepte la demande ; un contact connu reste tel quel.
             const pending = saved ? saved.pending : true;
@@ -1004,15 +1011,15 @@ function App() {
           setPairOpen(true);
         }}
         onRequests={() => setRoute({ name: 'requests' })}
-        onOpenChat={(contact, reply) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: reply ? 'reply' : undefined })}
-        onProfile={(contact) => setRoute({ name: 'contact', publicKey: contact.publicKey })}
+        onOpenChat={(contact, intent) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent })}
+        onProfile={(contact) => setRoute({ name: 'contact', publicKey: contact.publicKey, back: { name: 'home' } })}
         onSearch={(contact) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: 'search' })}
         onMedia={(contact) => setRoute({ name: 'media', publicKey: contact.publicKey })}
         onPense={(contact) => setRoute({ name: 'pense', publicKey: contact.publicKey })}
         onDates={() => setRoute({ name: 'dates' })}
         onCycle={() => setRoute({ name: 'cycle' })}
         onMusic={() => setRoute({ name: 'music' })}
-        onMap={() => setRoute({ name: 'distance' })}
+        onMap={() => openTab('distance')}
         onShareLocation={(contact, seconds) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: seconds ? `location:${seconds}` : 'location' })}
         onCamera={(contact) => setRoute({ name: 'camera', to: contact.publicKey, from: 'home' })}
       />
@@ -1187,8 +1194,7 @@ function App() {
       })}
       {neighbor && (
         <NeighborLayer tabDrag={tabDrag} offset={neighbor.side * screenWidth}>
-          {/* La carte n'est pas construite pour un simple glissement : un fond uni la représente. */}
-          {neighbor.name === 'map' ? <View style={styles.mapPlaceholder} /> : <LayoutAnimationConfig skipEntering>{render(tabRoute(neighbor.name), true)}</LayoutAnimationConfig>}
+          <LayoutAnimationConfig skipEntering>{render(tabRoute(neighbor.name), true)}</LayoutAnimationConfig>
         </NeighborLayer>
       )}
       </NebulaBlurTarget>
@@ -1214,10 +1220,7 @@ function App() {
           drag={tabDrag}
           blurTarget={pagesRef}
           active={(TAB_ROUTES.includes(route.name) ? route.name : lastTab.current) as Tab}
-          onChange={(tab) => {
-            barArrival.current = tab;
-            setRoute(tabRoute(tab));
-          }}
+          onChange={openTab}
         />
       )}
       {updatedInfo && identity && route.name === 'home' && (
@@ -1268,10 +1271,6 @@ function useThemeFade(colors: Palette) {
 const useStyles = createStyles((colors) => ({
   flex: {
     flex: 1,
-  },
-  mapPlaceholder: {
-    flex: 1,
-    backgroundColor: colors.background,
   },
   // Sous la lumière, tant qu'elle n'a pas dessiné sa première image.
   pages: {

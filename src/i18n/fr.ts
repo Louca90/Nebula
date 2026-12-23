@@ -124,6 +124,7 @@ export const fr = {
     voir: 'Voir',
     ajouterCourt: 'Ajouter',
     revoir: 'Se revoir',
+    ecrisA: 'Écris à {nom}…',
   },
   onglets: {
     messages: 'Messages',
@@ -1535,10 +1536,6 @@ export const fr = {
   enCeMoment: {
     titre: 'En ce moment',
     position: 'Position partagée',
-  },
-  distance: {
-    titre: 'Distance',
-    entreVous: 'entre vous deux',
   },
   flouMedias: {
     titre: 'Flouter les médias récents',

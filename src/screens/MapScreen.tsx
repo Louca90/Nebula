@@ -17,7 +17,6 @@ import { distanceKm, formatDistance, isFresh, isSharing, parseLocationText, Shar
 import { chat } from '../chat/manager';
 import { useMediaUri } from '../chat/media';
 import { showDialog } from '../components/dialog';
-import { useBottomBarSpace } from '../components/BottomBar';
 import { useInsets, useNavigationBarHeight } from '../components/ui';
 import { haptics } from '../haptics';
 import { t } from '../i18n';
@@ -30,8 +29,6 @@ import { EASE, enterUp, timing } from '../motion';
 import { Contact } from '../storage';
 import { LightButton, Round } from '../light/parts';
 import { createStyles, fixed, Palette, spacing, useIsDark } from '../theme';
-import { useTabSwipeGesture } from '../components/tabSwipeLock';
-import { GestureDetector } from 'react-native-gesture-handler';
 
 // Nébula : la planche « Nébula · Carte » (violette, calme, grain). Clair (non utilisé) : la même
 // carte en clair, pastilles et fiche blanches.
@@ -193,23 +190,20 @@ const cardIn: EntryExitAnimationFunction = () => {
 type Props = {
   contacts: Contact[];
   focus: string | null;
+  onBack: () => void;
   onOpenChat: (publicKey: string, intent?: 'search') => void;
   onProfile: (publicKey: string) => void;
   onMedia: (publicKey: string) => void;
 };
-// La carte est un onglet : pas de flèche retour, et la fiche se pose au-dessus de la barre du bas.
-
 // La carte des contacts qui me partagent leur position (planche « Carte ») : hors ligne, la zone gardée
 // sur le téléphone ; la fiche du bas rejoue son entrée quand on choisit un autre contact.
-export function MapScreen({ contacts, focus, onOpenChat, onProfile, onMedia }: Props) {
+export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMedia }: Props) {
   const styles = useStyles();
   const ink = useInk();
   const dark = useIsDark();
   const { top } = useInsets();
-  const bottom = useNavigationBarHeight() + useBottomBarSpace();
+  const bottom = useNavigationBarHeight();
   useSyncExternalStore(chat.subscribe, chat.getVersion);
-  // Changer d'onglet en glissant depuis le panneau du bas.
-  const panelSwipe = useTabSwipeGesture(true);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     keepMapOffline();
@@ -455,6 +449,7 @@ export function MapScreen({ contacts, focus, onOpenChat, onProfile, onMedia }: P
       )}
 
       <Reanimated.View entering={enterUp(-10, 300)} style={[styles.header, { top: top + spacing.sm }]}>
+        <Round icon="back" label={t('commun.retour')} size={44} background={ink.chrome} onPress={onBack} />
         <View style={styles.titlePill}>
           <Text style={styles.title}>{t('carte.titre')}</Text>
         </View>
@@ -471,10 +466,7 @@ export function MapScreen({ contacts, focus, onOpenChat, onProfile, onMedia }: P
         ) : null;
       })}
 
-      {/* Le panneau du bas : un glissé horizontal qui part d'ici change d'onglet (voir tabSwipeLock) ; sur
-          la carte elle-même, les glissés la déplacent. */}
-      <GestureDetector gesture={panelSwipe}>
-      <Reanimated.View entering={cardIn} style={[styles.sheet, { bottom: bottom + 26 }]}>
+      <Reanimated.View entering={cardIn} style={[styles.sheet, { bottom: bottom + 14 }]}>
         {!hasMap ? (
           <View style={styles.download}>
             <Text style={styles.cardTitle}>{t('carte.telechargerTitre')}</Text>
@@ -490,8 +482,8 @@ export function MapScreen({ contacts, focus, onOpenChat, onProfile, onMedia }: P
           </View>
         ) : chosen ? (
           <Reanimated.View key={chosen.contact.publicKey} entering={cardIn} style={styles.card}>
-            {/* Sa fiche sort de sa pastille (planche « Profil qui sort de l'avatar »). */}
-            <Pressable ref={faceRef} onPress={() => openPeek(chosen.contact)} accessibilityRole="button" accessibilityLabel={t('menu.voirProfil')}>
+            {/* Un appui ouvre son profil, un appui long le fait sortir de la photo : pareil partout. */}
+            <Pressable ref={faceRef} onPress={() => onProfile(chosen.contact.publicKey)} onLongPress={() => openPeek(chosen.contact)} accessibilityRole="button" accessibilityLabel={t('menu.voirProfil')}>
               <Reanimated.View entering={avatarIn} style={styles.cardAvatar}>
                 <Face publicKey={chosen.contact.publicKey} name={chosen.contact.name} size={48} />
               </Reanimated.View>
@@ -549,7 +541,6 @@ export function MapScreen({ contacts, focus, onOpenChat, onProfile, onMedia }: P
           <Text style={styles.footerText}>{hidden ? t('carte.footerDiscret') : t('carte.footer')}</Text>
         </View>
       </Reanimated.View>
-      </GestureDetector>
     </View>
   );
 }

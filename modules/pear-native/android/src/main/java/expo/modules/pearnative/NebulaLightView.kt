@@ -2,28 +2,26 @@ package expo.modules.pearnative
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.SurfaceTexture
-import android.opengl.EGL14
-import android.opengl.EGLConfig
-import android.opengl.EGLDisplay
-import android.opengl.EGLSurface
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import android.opengl.GLES20
 import android.os.PowerManager
-import android.util.Log
 import android.view.TextureView
-import android.view.View
 import expo.modules.kotlin.AppContext
-import expo.modules.kotlin.views.ExpoView
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.FloatBuffer
+import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 // La lumière unique de Nébula (planche « Une seule lumière pour toute l'app »).
 //
@@ -33,26 +31,21 @@ import kotlin.math.sin
 // glisse et change de forme, sans jamais couper. Il y en a deux (la tienne, la sienne), et jusqu'à douze
 // anneaux fins (les pensées envoyées).
 //
-// Tout ce qui bouge en continu (respiration, reflet, anneaux) est calculé ici, sur le fil de dessin : aucun
-// échange avec JavaScript. idle décrit la respiration, six nombres par mouvement : voir breathe().
+// Tout ce qui bouge en continu (respiration, reflet, anneaux) est calculé ici, sur le fil de dessin (NebulaGl) :
+// aucun échange avec JavaScript. idle décrit la respiration, six nombres par mouvement : voir breathe().
 //
 // Rien n'est dessiné quand la vue est cachée ou en pause ; en économie de batterie ou avec les animations
 // réduites, seulement quand quelque chose change.
 //
-// La lumière ne doit jamais rester noire. En quittant l'app, la surface est rendue à Android ; au retour, tout est
-// refait à neuf, comme au premier lancement. Et le fil de dessin se surveille : s'il s'arrête ou si son image
-// sort toute noire, il repart de zéro.
+// L'écran n'est jamais noir : dessous, il y a toujours une petite image de la même lumière, calculée sans la carte
+// graphique (sketch). Elle se voit le temps que la vraie arrive, au premier lancement comme au retour dans l'app.
 @SuppressLint("ViewConstructor")
-class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
-  private val density = resources.displayMetrics.density
+class NebulaLightView(context: Context, appContext: AppContext) : NebulaGlView(context, appContext) {
+  override val shader = FRAGMENT
+  override val solid = true
   // L'image est calculée un peu plus petite que l'écran (1,5 point par point au plus), comme sur la planche.
-  private val shrink = min(1f, MAX_DENSITY / density)
-  // Refaite à chaque retour dans l'app (voir mount).
-  private var texture: TextureView? = null
+  override val shrink = min(1f, MAX_DENSITY / density)
   private val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-  private var renderer: Renderer? = null
-  // Les arrêts de suite : on attend un peu plus à chaque fois.
-  private var failures = 1
 
   @Volatile private var arcs = FloatArray(ARCS)
   @Volatile private var colors = FloatArray(COLORS)
@@ -65,12 +58,7 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
   // Le point d'où partent les anneaux (le lys), en largeurs d'écran.
   @Volatile private var centerX = 0.5f
   @Volatile private var centerY = 0.777f
-  @Volatile private var still = false
   @Volatile private var paused = false
-  @Volatile private var stale = true
-  // La place a changé de taille : le nouveau format n'arrive qu'à l'image d'après, il faut donc redessiner
-  // plusieurs fois de suite, même au repos (sinon la lumière restait étirée à l'ancienne taille).
-  @Volatile private var settling = 0
   // Le début de la respiration en cours : une rotation part de là, jamais d'un angle au hasard.
   @Volatile private var idleSince = System.nanoTime()
   @Volatile private var glintSince = System.nanoTime()
@@ -83,46 +71,78 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
     var given = false
   }
 
-  private fun mount() {
-    if (texture != null) return
-    val view = TextureView(context)
-    texture = view
-    view.isOpaque = true
-    view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-      override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-        resize(surface, width, height)
-        renderer?.finish()
-        renderer = Renderer(surface).also { it.start() }
-      }
+  // Ce qui est à l'écran, sur le fil de dessin seulement. Gardé d'une surface à l'autre : au retour dans l'app, la
+  // lumière reprend où elle en était.
+  private val shown = FloatArray(ARCS)
+  private val wanted = FloatArray(ARCS)
+  private val tint = FloatArray(COLORS)
+  private val rings = FloatArray(RIPPLES * 4)
+  private var started = false
+  private var moving = true
+  private var last = System.nanoTime()
+  private var saving = false
+  private var checked = 0L
+  private var frames = 0
+  private val pixel = ByteBuffer.allocateDirect(4)
+  private var push = 0f
+  private var gift = 0f
+  private var shine = 0f
+  private var calm = 0f
+  private var voice = 0f
+  private var ringCount = 0
 
-      override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
-        resize(surface, width, height)
-        settling = SETTLE_FRAMES
-      }
+  // L'image de secours, dessinée sous la vraie.
+  private var under: Bitmap? = null
+  private val frame = Rect()
+  private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+  private var asked = false
 
-      override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-        renderer?.finish()
-        renderer = null
-        return true
-      }
+  init {
+    setWillNotDraw(false)
+  }
 
-      override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+  override fun onDraw(canvas: Canvas) {
+    super.onDraw(canvas)
+    val image = under ?: return
+    frame.set(0, 0, width, height)
+    canvas.drawBitmap(image, null, frame, smooth)
+  }
+
+  override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+    super.onSizeChanged(w, h, oldw, oldh)
+    sketch()
+  }
+
+  // Arrivent ensemble : les nombres et les couleurs d'une page, puis une seule image.
+  private fun sketch() {
+    if (asked) return
+    asked = true
+    post {
+      asked = false
+      if (width == 0 || height == 0) return@post
+      val tall = (SKETCH.toFloat() * height / width).toInt().coerceIn(1, SKETCH * 4)
+      val places = arcs
+      val dyes = colors
+      sketcher.execute {
+        val image = sketchOf(places, dyes, tall)
+        post {
+          if (places !== arcs || dyes !== colors) return@post
+          under = image
+          invalidate()
+        }
+      }
     }
-    addView(view)
-    // React Native ne replace pas les vues ajoutées après coup.
-    if (width > 0 && height > 0) place(view, width, height)
   }
 
-  private fun unmount() {
-    val view = texture ?: return
-    texture = null
-    renderer?.finish()
-    renderer = null
-    removeView(view)
+  // La vraie lumière arrive en fondu sur l'image de secours.
+  override fun prepare(view: TextureView) {
+    // Presque invisible jusqu'à sa première image (tout à fait invisible, Android pourrait ne pas la dessiner).
+    view.alpha = HIDDEN
   }
 
-  private fun resize(surface: SurfaceTexture, width: Int, height: Int) {
-    surface.setDefaultBufferSize((width * shrink).toInt().coerceAtLeast(1), (height * shrink).toInt().coerceAtLeast(1))
+  override fun arrived(view: TextureView) {
+    if (still) view.alpha = 1f
+    else view.animate().alpha(1f).duration = DAWN_MS
   }
 
   // Un nombre impossible (une mesure pas encore prête) resterait collé à l'image : il est ignoré.
@@ -132,12 +152,14 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
     if (value.size != ARCS || !sound(value)) return
     arcs = FloatArray(ARCS) { value[it].toFloat() }
     stale = true
+    sketch()
   }
 
   fun setColors(value: List<Double>) {
     if (value.size != COLORS || !sound(value)) return
     colors = FloatArray(COLORS) { value[it].toFloat() }
     stale = true
+    sketch()
   }
 
   fun setIdle(value: List<Double>) {
@@ -161,11 +183,15 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
   }
 
   fun setEnergy(value: Double) {
-    if (value.isFinite()) energy = value.toFloat().coerceIn(0f, 1f)
+    if (!value.isFinite()) return
+    energy = value.toFloat().coerceIn(0f, 1f)
+    stale = true
   }
 
   fun setLevel(value: Double) {
-    if (value.isFinite()) level = value.toFloat().coerceIn(0f, 1f)
+    if (!value.isFinite()) return
+    level = value.toFloat().coerceIn(0f, 1f)
+    stale = true
   }
 
   fun setCenter(value: List<Double>) {
@@ -176,11 +202,6 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
 
   fun setDose(value: Double) {
     if (value.isFinite()) dose = value.toFloat()
-    stale = true
-  }
-
-  fun setStill(value: Boolean) {
-    still = value
     stale = true
   }
 
@@ -204,363 +225,191 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
     stale = true
   }
 
-  override fun onWindowVisibilityChanged(visibility: Int) {
-    super.onWindowVisibilityChanged(visibility)
-    failures = 1
-    if (visibility == View.VISIBLE) mount() else unmount()
-  }
+  override fun due(now: Long, frames: Int) = !paused && super.due(now, frames)
 
-  fun release() = unmount()
-
-  // Le dessin s'est arrêté tout seul (surface reprise par Android, carte graphique) : on repart à neuf.
-  private fun restart(from: Renderer) {
-    postDelayed({
-      if (renderer === from) {
-        failures++
-        unmount()
-        mount()
-      }
-    }, RESTART_MS * min(failures, MAX_WAITS))
-  }
-
-  private fun place(view: TextureView, w: Int, h: Int) {
-    view.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
-    view.layout(0, 0, w, h)
-  }
-
-  override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-    texture?.let { place(it, right - left, bottom - top) }
-  }
-
-  private inner class Renderer(private val surface: SurfaceTexture) : Thread("NebulaLight") {
-    @Volatile private var running = true
-    private val shown = FloatArray(ARCS)
-    private val wanted = FloatArray(ARCS)
-    private val tint = FloatArray(COLORS)
-    private val rings = FloatArray(RIPPLES * 4)
-    private var started = false
-    private val birth = System.nanoTime()
-    private var push = 0f
-    private var gift = 0f
-    private var shine = 0f
-    private var calm = 0f
-    private var voice = 0f
-    private var ringCount = 0
-
-    fun finish() {
-      running = false
-      try {
-        join(500)
-      } catch (e: InterruptedException) {
-        Log.w("NebulaLight", "arrêt", e)
-      }
+  private fun quiet(now: Long): Boolean {
+    if (now - checked > POWER_CHECK_NS) {
+      checked = now
+      saving = power?.isPowerSaveMode == true
     }
+    return still || saving
+  }
 
-    override fun run() {
-      try {
-        work()
-      } catch (e: Exception) {
-        Log.w("NebulaLight", "dessin", e)
-      }
-      if (running) restart(this)
+  override fun resting(now: Long) = quiet(now) && !moving
+
+  // Une part de chemin par trentième de seconde, quel que soit le rythme réel des images.
+  private fun ease(part: Float, ticks: Float) = 1f - (1f - part).pow(ticks)
+
+  override fun draw(program: NebulaGl.Program, width: Int, height: Int, now: Long): Boolean {
+    val seconds = min(0.4f, (now - last) / 1e9f)
+    last = now
+    val quiet = quiet(now)
+    moving = step(now, seconds, quiet)
+    GLES20.glUniform2f(program.at("R"), width.toFloat(), height.toFloat())
+    arc(program.at("A1"), program.at("B1"), 0)
+    arc(program.at("A2"), program.at("B2"), 8)
+    val clock = ((now / 1_000_000L) % LOOP_MS) / 1000f
+    val reflet = reflect(now)
+    shine += ((if (quiet) 0f else reflet[2]) - shine) * ease(0.16f, seconds * 30f)
+    GLES20.glUniform4f(program.at("F1"), reflet[0], reflet[1], shine, calm)
+    GLES20.glUniform4fv(program.at("K"), RIPPLES, rings, 0)
+    GLES20.glUniform2f(program.at("G"), centerX, centerY)
+    GLES20.glUniform1f(program.at("N"), ringCount.toFloat())
+    GLES20.glUniform1f(program.at("T"), if (quiet) 3f else clock)
+    GLES20.glUniform1f(program.at("V"), dose)
+    GLES20.glUniform3fv(program.at("C"), 4, tint, 0)
+    GLES20.glUniform3fv(program.at("E"), 4, tint, 12)
+    GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
+    // Le fond n'est jamais tout à fait noir : un point à zéro veut dire que l'image est perdue.
+    if (frames++ % CHECK_FRAMES != 1) return true
+    pixel.clear()
+    GLES20.glReadPixels(width / 2, height / 2, 1, 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixel)
+    return pixel.get(0).toInt() != 0 || pixel.get(1).toInt() != 0 || pixel.get(2).toInt() != 0
+  }
+
+  private fun arc(place: Int, body: Int, from: Int) {
+    GLES20.glUniform4f(place, shown[from], shown[from + 1], shown[from + 2] * RAD, shown[from + 3])
+    GLES20.glUniform4f(body, shown[from + 4], shown[from + 5], shown[from + 6], shown[from + 7])
+  }
+
+  // Avance d'un pas : vrai si quelque chose bouge encore.
+  private fun step(now: Long, seconds: Float, quiet: Boolean): Boolean {
+    val ticks = seconds * 30f
+    var moving = false
+    if (!settled(push, voice, gift, shine, calm)) {
+      push = 0f
+      voice = 0f
+      gift = 0f
+      shine = 0f
+      calm = 0f
     }
-
-    private fun work() {
-      val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-      if (display == EGL14.EGL_NO_DISPLAY) return
-      val version = IntArray(2)
-      if (!EGL14.eglInitialize(display, version, 0, version, 1)) return
-      val attributes = intArrayOf(
-        EGL14.EGL_RED_SIZE, 8,
-        EGL14.EGL_GREEN_SIZE, 8,
-        EGL14.EGL_BLUE_SIZE, 8,
-        EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
-        EGL14.EGL_NONE,
-      )
-      val configs = arrayOfNulls<EGLConfig>(1)
-      val count = IntArray(1)
-      if (!EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0) || count[0] == 0) return
-      val config = configs[0] ?: return
-      val context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
-      if (context == EGL14.EGL_NO_CONTEXT) return
-      val target: EGLSurface = EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0)
-      if (target == EGL14.EGL_NO_SURFACE) {
-        EGL14.eglDestroyContext(display, context)
-        return
-      }
-      try {
-        EGL14.eglMakeCurrent(display, target, target, context)
-        draw(display, target)
-      } finally {
-        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-        EGL14.eglDestroySurface(display, target)
-        EGL14.eglDestroyContext(display, context)
-        EGL14.eglReleaseThread()
-      }
-    }
-
-    // Une part de chemin par trentième de seconde, quel que soit le rythme réel des images.
-    private fun ease(part: Float, ticks: Float) = 1f - (1f - part).pow(ticks)
-
-    private fun draw(display: EGLDisplay, target: EGLSurface) {
-      val program = buildProgram() ?: return
-      GLES20.glUseProgram(program)
-      val vertices: FloatBuffer = ByteBuffer.allocateDirect(6 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-      vertices.put(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f)).position(0)
-      val a = GLES20.glGetAttribLocation(program, "a")
-      GLES20.glEnableVertexAttribArray(a)
-      GLES20.glVertexAttribPointer(a, 2, GLES20.GL_FLOAT, false, 0, vertices)
-      val at = listOf("R", "A1", "B1", "A2", "B2", "F1", "K", "G", "N", "T", "V", "C", "E").associateWith { GLES20.glGetUniformLocation(program, it) }
-      val size = IntArray(2)
-      var last = System.nanoTime()
-      var saving = false
-      var checked = 0L
-      var frames = 0
-      var drawn = 0L
-      val pixel = ByteBuffer.allocateDirect(4)
-      while (running) {
-        val now = System.nanoTime()
-        val seconds = min(0.4f, (now - last) / 1e9f)
-        last = now
-        if (paused) {
-          sleep(100)
+    if (!settled(*shown) || !settled(*tint)) started = false
+    push += (energy - push) * (1f - exp(-seconds / (if (energy > push) 0.22f else 0.8f)))
+    voice += (level - voice) * ease(0.3f, ticks)
+    gift *= exp(-seconds / 1.1f)
+    synchronized(lock) {
+      ringCount = 0
+      val each = born.iterator()
+      while (each.hasNext()) {
+        val ring = each.next()
+        val age = (now - ring.at) / 1e9f / ring.seconds
+        if (age > 0.72f && !ring.given) {
+          ring.given = true
+          gift = min(1.5f, gift + ring.gift)
+        }
+        if (age >= 1f || still) {
+          each.remove()
           continue
         }
-        if (now - checked > POWER_CHECK_NS) {
-          checked = now
-          saving = power?.isPowerSaveMode == true
-        }
-        val quiet = still || saving
-        // La lumière monte doucement quand elle vient d'apparaître.
-        val dawn = if (still) 1f else min(1f, (now - birth) / DAWN_NS)
-        // Au repos, une seule image se perdait au retour dans l'app et la page restait noire : on dessine sans
-        // s'arrêter les premières secondes, puis une image de temps en temps.
-        val dirty = stale || settling > 0 || dawn < 1f || now - birth < FRESH_NS || now - drawn > BEAT_NS
-        stale = false
-        if (settling > 0) settling--
-        val moving = step(now, seconds, quiet)
-        // Au repos sans respiration : rien n'a changé, rien à redessiner.
-        if (quiet && !dirty && !moving) {
-          sleep(80)
-          continue
-        }
-        EGL14.eglQuerySurface(display, target, EGL14.EGL_WIDTH, size, 0)
-        EGL14.eglQuerySurface(display, target, EGL14.EGL_HEIGHT, size, 1)
-        if (size[0] > 0 && size[1] > 0) {
-          GLES20.glViewport(0, 0, size[0], size[1])
-          GLES20.glUniform2f(at.getValue("R"), size[0].toFloat(), size[1].toFloat())
-          arc(at.getValue("A1"), at.getValue("B1"), 0)
-          arc(at.getValue("A2"), at.getValue("B2"), 8)
-          val clock = ((now / 1_000_000L) % LOOP_MS) / 1000f
-          val reflet = reflect(now)
-          shine += ((if (quiet) 0f else reflet[2]) - shine) * ease(0.16f, seconds * 30f)
-          GLES20.glUniform4f(at.getValue("F1"), reflet[0], reflet[1], shine, calm)
-          GLES20.glUniform4fv(at.getValue("K"), RIPPLES, rings, 0)
-          GLES20.glUniform2f(at.getValue("G"), centerX, centerY)
-          GLES20.glUniform1f(at.getValue("N"), ringCount.toFloat())
-          GLES20.glUniform1f(at.getValue("T"), if (quiet) 3f else clock)
-          GLES20.glUniform1f(at.getValue("V"), dose * dawn * dawn * (3f - 2f * dawn))
-          GLES20.glUniform3fv(at.getValue("C"), 4, tint, 0)
-          GLES20.glUniform3fv(at.getValue("E"), 4, tint, 12)
-          GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
-          // Le fond n'est jamais tout à fait noir : un point à zéro veut dire que l'image est perdue.
-          if (frames % CHECK_FRAMES == 1) {
-            GLES20.glReadPixels(size[0] / 2, size[1] / 2, 1, 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixel)
-            if (pixel.get(0).toInt() == 0 && pixel.get(1).toInt() == 0 && pixel.get(2).toInt() == 0) {
-              Log.w("NebulaLight", "image noire ${GLES20.glGetError()}")
-              break
-            }
-          }
-          frames++
-          drawn = now
-          if (!EGL14.eglSwapBuffers(display, target)) {
-            Log.w("NebulaLight", "image perdue ${EGL14.eglGetError()}")
-            break
-          }
-        }
-        val spent = (System.nanoTime() - now) / 1_000_000L
-        if (spent < FRAME_MS) sleep(FRAME_MS - spent)
+        val i = ringCount * 4
+        rings[i] = 0.15f + 0.66f * (1f - (1f - age).pow(1.55f))
+        rings[i + 1] = ring.width * (0.55f + 1.35f * age)
+        rings[i + 2] = ring.strength * min(1f, age / 0.07f) * (1f - ((age - 0.6f).coerceAtLeast(0f) / 0.4f).pow(2))
+        rings[i + 3] = age.coerceAtLeast(0f)
+        ringCount++
       }
-      GLES20.glDeleteProgram(program)
-    }
-
-    private fun arc(place: Int, body: Int, from: Int) {
-      GLES20.glUniform4f(place, shown[from], shown[from + 1], shown[from + 2] * RAD, shown[from + 3])
-      GLES20.glUniform4f(body, shown[from + 4], shown[from + 5], shown[from + 6], shown[from + 7])
-    }
-
-    // Avance d'un pas : vrai si quelque chose bouge encore.
-    private fun step(now: Long, seconds: Float, quiet: Boolean): Boolean {
-      val ticks = seconds * 30f
-      var moving = false
-      if (!settled(push, voice, gift, shine, calm)) {
-        push = 0f
-        voice = 0f
-        gift = 0f
-        shine = 0f
-        calm = 0f
-      }
-      if (!settled(*shown) || !settled(*tint)) started = false
-      push += (energy - push) * (1f - exp(-seconds / (if (energy > push) 0.22f else 0.8f)))
-      voice += (level - voice) * ease(0.3f, ticks)
-      gift *= exp(-seconds / 1.1f)
-      synchronized(lock) {
-        ringCount = 0
-        val each = born.iterator()
-        while (each.hasNext()) {
-          val ring = each.next()
-          val age = (now - ring.at) / 1e9f / ring.seconds
-          if (age > 0.72f && !ring.given) {
-            ring.given = true
-            gift = min(1.5f, gift + ring.gift)
-          }
-          if (age >= 1f || still) {
-            each.remove()
-            continue
-          }
-          val i = ringCount * 4
-          rings[i] = 0.15f + 0.66f * (1f - (1f - age).pow(1.55f))
-          rings[i + 1] = ring.width * (0.55f + 1.35f * age)
-          rings[i + 2] = ring.strength * min(1f, age / 0.07f) * (1f - ((age - 0.6f).coerceAtLeast(0f) / 0.4f).pow(2))
-          rings[i + 3] = age.coerceAtLeast(0f)
-          ringCount++
-        }
-        jumpTo?.let {
-          // 9999 : ce nombre garde sa place (une seule des deux lumières saute).
-          for (i in 0 until ARCS) if (it[i] < 9000f) shown[i] = it[i]
-          started = true
-          jumpTo = null
-        }
-      }
-      if (ringCount > 0) moving = true
-      calm += ((if (ringCount > 0 || gift > 0.05f) 1f else 0f) - calm) * ease(0.12f, ticks)
-      arcs.copyInto(wanted)
-      breathe(now, quiet)
-      if (!started) {
-        wanted.copyInto(shown)
-        colors.copyInto(tint)
+      jumpTo?.let {
+        // 9999 : ce nombre garde sa place (une seule des deux lumières saute).
+        for (i in 0 until ARCS) if (it[i] < 9000f) shown[i] = it[i]
         started = true
-      }
-      val pull = if (still) 1f else ease(speed, ticks)
-      for (i in 0 until ARCS) {
-        // L'angle prend le plus court chemin.
-        if (i == 2 || i == 10) {
-          while (shown[i] - wanted[i] > 180f) shown[i] -= 360f
-          while (shown[i] - wanted[i] < -180f) shown[i] += 360f
-        }
-        val gap = wanted[i] - shown[i]
-        if (abs(gap) > 0.0008f) moving = true
-        shown[i] += gap * pull
-      }
-      val dye = if (still) 1f else ease(0.09f, ticks)
-      for (i in 0 until COLORS) {
-        val gap = colors[i] - tint[i]
-        if (abs(gap) > 0.004f) moving = true
-        tint[i] += gap * dye
-      }
-      return moving
-    }
-
-    private fun settled(vararg values: Float) = values.all { it.isFinite() }
-
-    // La respiration : [nombre visé (0 à 15), genre, ampleur, période, a, b] par mouvement.
-    // 0 : s'ajoute en va-et-vient ; 1 : multiplie en va-et-vient ; 2 : une bosse entre a et b secondes ;
-    // 3 : tourne (ampleur en degrés par seconde) autour du point (période, a) ; 4 et 5 : suit l'élan des
-    // pensées (ajoute, multiplie) ; 6 : ce que les anneaux ont apporté ; 7 et 8 : suit la voix (ajoute, multiplie).
-    private fun breathe(now: Long, quiet: Boolean) {
-      val t = (now / 1_000_000L) / 1000.0
-      val list = idle
-      var i = 0
-      while (i + STEP <= list.size) {
-        val target = list[i].toInt().coerceIn(0, ARCS - 1)
-        val size = list[i + 2]
-        val period = list[i + 3]
-        val x = list[i + 4]
-        val y = list[i + 5]
-        when (list[i + 1].toInt()) {
-          0 -> if (!quiet && period > 0f) wanted[target] += size * wave(t, period, x)
-          1 -> if (!quiet && period > 0f) wanted[target] *= 1f + size * wave(t, period, x)
-          2 -> if (!quiet && period > 0f) wanted[target] += size * bump((t % period).toFloat(), x, y)
-          3 -> if (!quiet) spin(target, size * ((now - idleSince) / 1e9f), period, x)
-          4 -> wanted[target] += size * push
-          5 -> wanted[target] *= 1f + size * push
-          6 -> wanted[target] += size * gift
-          7 -> wanted[target] += size * voice
-          8 -> wanted[target] *= 1f + size * voice
-        }
-        i += STEP
+        jumpTo = null
       }
     }
-
-    private fun spin(from: Int, degrees: Float, cx: Float, cy: Float) {
-      val base = if (from >= 8) 8 else 0
-      val turn = degrees % 360f * RAD
-      val dx = wanted[base] - cx
-      val dy = wanted[base + 1] - cy
-      wanted[base] = cx + dx * cos(turn) - dy * sin(turn)
-      wanted[base + 1] = cy + dx * sin(turn) + dy * cos(turn)
-      wanted[base + 2] += degrees % 360f
+    if (ringCount > 0) moving = true
+    calm += ((if (ringCount > 0 || gift > 0.05f) 1f else 0f) - calm) * ease(0.12f, ticks)
+    arcs.copyInto(wanted)
+    breathe(now, quiet)
+    if (!started) {
+      wanted.copyInto(shown)
+      colors.copyInto(tint)
+      started = true
     }
-
-    // Le reflet qui court sur la lumière : place, largeur, force.
-    // [genre, période, largeur, force, a, b, c, d] ; 1 : passe de a à a + b, visible entre c et d (parts de la
-    // période) ; 2 : va et vient de a ; 3 : avance de b par seconde ; 4 : parcourt a en une période, attend b secondes.
-    private fun reflect(now: Long): FloatArray {
-      val g = glint
-      val t = (now / 1_000_000L) / 1000.0
-      return when (g[0].toInt()) {
-        1 -> {
-          val v = ((t % g[1]) / g[1]).toFloat()
-          floatArrayOf(g[4] + g[5] * v, g[2], g[3] * bump(v, g[6], g[7]))
-        }
-        2 -> floatArrayOf(g[4] * wave(t, g[1], 0f), g[2], g[3])
-        4 -> {
-          // La comète du cycle : elle part d'aujourd'hui au moment où le jour choisi change.
-          val v = (((now - glintSince) / 1e9) % (g[1] + g[5]) / g[1]).toFloat()
-          floatArrayOf(min(v, 1f) * g[4], g[2], if (v < 1f) g[3] * min(1f, min(v * 6f, (1f - v) * 6f + 0.2f)) else 0f)
-        }
-        3 -> floatArrayOf(((g[4] + g[5] * (t % 3600.0)) % 100.0).toFloat(), g[2], g[3])
-        else -> floatArrayOf(0f, 1f, 0f)
+    val pull = if (still) 1f else ease(speed, ticks)
+    for (i in 0 until ARCS) {
+      // L'angle prend le plus court chemin.
+      if (i == 2 || i == 10) {
+        while (shown[i] - wanted[i] > 180f) shown[i] -= 360f
+        while (shown[i] - wanted[i] < -180f) shown[i] += 360f
       }
+      val gap = wanted[i] - shown[i]
+      if (abs(gap) > 0.0008f) moving = true
+      shown[i] += gap * pull
     }
-
-    private fun wave(t: Double, period: Float, phase: Float) = sin((t % period) / period * 2.0 * PI + phase).toFloat()
-
-    private fun bump(v: Float, from: Float, to: Float) = if (v < from || v > to || to <= from) 0f else sin((v - from) / (to - from) * PI.toFloat())
-
-    private fun buildProgram(): Int? {
-      val vertex = compile(GLES20.GL_VERTEX_SHADER, VERTEX) ?: return null
-      val fragment = compile(GLES20.GL_FRAGMENT_SHADER, FRAGMENT) ?: return null
-      val program = GLES20.glCreateProgram()
-      GLES20.glAttachShader(program, vertex)
-      GLES20.glAttachShader(program, fragment)
-      GLES20.glLinkProgram(program)
-      val linked = IntArray(1)
-      GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linked, 0)
-      GLES20.glDeleteShader(vertex)
-      GLES20.glDeleteShader(fragment)
-      if (linked[0] == 0) {
-        Log.w("NebulaLight", "liaison : " + GLES20.glGetProgramInfoLog(program))
-        GLES20.glDeleteProgram(program)
-        return null
-      }
-      return program
+    val dye = if (still) 1f else ease(0.09f, ticks)
+    for (i in 0 until COLORS) {
+      val gap = colors[i] - tint[i]
+      if (abs(gap) > 0.004f) moving = true
+      tint[i] += gap * dye
     }
+    return moving
+  }
 
-    private fun compile(type: Int, source: String): Int? {
-      val shader = GLES20.glCreateShader(type)
-      GLES20.glShaderSource(shader, source)
-      GLES20.glCompileShader(shader)
-      val ok = IntArray(1)
-      GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, ok, 0)
-      if (ok[0] == 0) {
-        Log.w("NebulaLight", "shader : " + GLES20.glGetShaderInfoLog(shader))
-        GLES20.glDeleteShader(shader)
-        return null
+  private fun settled(vararg values: Float) = values.all { it.isFinite() }
+
+  // La respiration : [nombre visé (0 à 15), genre, ampleur, période, a, b] par mouvement.
+  // 0 : s'ajoute en va-et-vient ; 1 : multiplie en va-et-vient ; 2 : une bosse entre a et b secondes ;
+  // 3 : tourne (ampleur en degrés par seconde) autour du point (période, a) ; 4 et 5 : suit l'élan des
+  // pensées (ajoute, multiplie) ; 6 : ce que les anneaux ont apporté ; 7 et 8 : suit la voix (ajoute, multiplie).
+  private fun breathe(now: Long, quiet: Boolean) {
+    val t = (now / 1_000_000L) / 1000.0
+    val list = idle
+    var i = 0
+    while (i + STEP <= list.size) {
+      val target = list[i].toInt().coerceIn(0, ARCS - 1)
+      val size = list[i + 2]
+      val period = list[i + 3]
+      val x = list[i + 4]
+      val y = list[i + 5]
+      when (list[i + 1].toInt()) {
+        0 -> if (!quiet && period > 0f) wanted[target] += size * wave(t, period, x)
+        1 -> if (!quiet && period > 0f) wanted[target] *= 1f + size * wave(t, period, x)
+        2 -> if (!quiet && period > 0f) wanted[target] += size * bump((t % period).toFloat(), x, y)
+        3 -> if (!quiet) spin(target, size * ((now - idleSince) / 1e9f), period, x)
+        4 -> wanted[target] += size * push
+        5 -> wanted[target] *= 1f + size * push
+        6 -> wanted[target] += size * gift
+        7 -> wanted[target] += size * voice
+        8 -> wanted[target] *= 1f + size * voice
       }
-      return shader
+      i += STEP
     }
   }
+
+  private fun spin(from: Int, degrees: Float, cx: Float, cy: Float) {
+    val base = if (from >= 8) 8 else 0
+    val turn = degrees % 360f * RAD
+    val dx = wanted[base] - cx
+    val dy = wanted[base + 1] - cy
+    wanted[base] = cx + dx * cos(turn) - dy * sin(turn)
+    wanted[base + 1] = cy + dx * sin(turn) + dy * cos(turn)
+    wanted[base + 2] += degrees % 360f
+  }
+
+  // Le reflet qui court sur la lumière : place, largeur, force.
+  // [genre, période, largeur, force, a, b, c, d] ; 1 : passe de a à a + b, visible entre c et d (parts de la
+  // période) ; 2 : va et vient de a ; 3 : avance de b par seconde ; 4 : parcourt a en une période, attend b secondes.
+  private fun reflect(now: Long): FloatArray {
+    val g = glint
+    val t = (now / 1_000_000L) / 1000.0
+    return when (g[0].toInt()) {
+      1 -> {
+        val v = ((t % g[1]) / g[1]).toFloat()
+        floatArrayOf(g[4] + g[5] * v, g[2], g[3] * bump(v, g[6], g[7]))
+      }
+      2 -> floatArrayOf(g[4] * wave(t, g[1], 0f), g[2], g[3])
+      4 -> {
+        // La comète du cycle : elle part d'aujourd'hui au moment où le jour choisi change.
+        val v = (((now - glintSince) / 1e9) % (g[1] + g[5]) / g[1]).toFloat()
+        floatArrayOf(min(v, 1f) * g[4], g[2], if (v < 1f) g[3] * min(1f, min(v * 6f, (1f - v) * 6f + 0.2f)) else 0f)
+      }
+      3 -> floatArrayOf(((g[4] + g[5] * (t % 3600.0)) % 100.0).toFloat(), g[2], g[3])
+      else -> floatArrayOf(0f, 1f, 0f)
+    }
+  }
+
+  private fun wave(t: Double, period: Float, phase: Float) = sin((t % period) / period * 2.0 * PI + phase).toFloat()
+
+  private fun bump(v: Float, from: Float, to: Float) = if (v < from || v > to || to <= from) 0f else sin((v - from) / (to - from) * PI.toFloat())
 
   private companion object {
     const val ARCS = 16
@@ -569,20 +418,65 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
     const val GLINT = 8
     const val RIPPLES = 12
     const val MAX_DENSITY = 1.5f
-    const val FRAME_MS = 33L
-    const val SETTLE_FRAMES = 4
-    const val RESTART_MS = 400L
-    const val MAX_WAITS = 20
     // Une image sur 60 (deux secondes) est vérifiée.
     const val CHECK_FRAMES = 60
-    const val FRESH_NS = 3_000_000_000L
-    const val BEAT_NS = 2_000_000_000L
-    const val DAWN_NS = 450_000_000f
+    const val DAWN_MS = 450L
+    const val HIDDEN = 0.01f
     const val LOOP_MS = 600_000L
     const val POWER_CHECK_NS = 2_000_000_000L
     const val RAD = (PI / 180.0).toFloat()
+    // La largeur de l'image de secours, en points de cette image.
+    const val SKETCH = 72
 
-    const val VERTEX = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"
+    val sketcher = Executors.newSingleThreadExecutor { task -> Thread(task, "NebulaSketch").apply { isDaemon = true } }
+
+    // Le même calcul que le shader plus bas, sans grain ni reflet, sur une toute petite image que l'écran étire.
+    fun sketchOf(arcs: FloatArray, colors: FloatArray, tall: Int): Bitmap {
+      val pixels = IntArray(SKETCH * tall)
+      val light = FloatArray(3)
+      for (row in 0 until tall) {
+        for (column in 0 until SKETCH) {
+          light.fill(0f)
+          val x = (column + 0.5f) / SKETCH
+          val y = (row + 0.5f) / SKETCH
+          for (which in 0..1) if (arcs[which * 8 + 7] > 0.001f) lit(arcs, which * 8, colors, which * 12, x, y, light)
+          val red = shade(0.043f + light[0] * 0.92f)
+          val green = shade(0.043f + light[1] * 0.92f)
+          val blue = shade(0.047f + light[2] * 0.92f)
+          pixels[row * SKETCH + column] = (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
+        }
+      }
+      return Bitmap.createBitmap(pixels, SKETCH, tall, Bitmap.Config.ARGB_8888).apply { setHasAlpha(false) }
+    }
+
+    private fun shade(value: Float) = (value.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+
+    // li() du shader : la distance à l'arc (d), la place le long de l'arc (l).
+    private fun lit(arcs: FloatArray, at: Int, colors: FloatArray, dye: Int, x: Float, y: Float, sum: FloatArray) {
+      val angle = arcs[at + 2] * RAD
+      val curve = arcs[at + 3]
+      val nx = cos(angle)
+      val ny = sin(angle)
+      val vx = x - arcs[at]
+      val vy = y - arcs[at + 1]
+      val wx = curve * vx + nx
+      val wy = curve * vy + ny
+      val size = sqrt(wx * wx + wy * wy)
+      val d = (curve * (vx * vx + vy * vy) + 2f * (vx * nx + vy * ny)) / (size + 1f)
+      val l = if (abs(curve) < 0.03f) nx * vy - ny * vx else atan2(nx * wy - ny * wx, nx * wx + ny * wy) / curve
+      val g = if (d > 0f) d / arcs[at + 4] else -d / arcs[at + 5]
+      val e = abs(l) / arcs[at + 6]
+      val s = exp(-e * e * e)
+      val i = (exp(-g * g) * 0.62f + exp(-abs(g) * 2.6f) * 0.38f) * s * arcs[at + 7]
+      val q = 0.5f + 0.5f * (nx * wx + ny * wy) / max(size, 0.0001f)
+      val part = ((l / arcs[at + 6] + 0.05f) / 1.05f).coerceIn(0f, 1f)
+      val turn = part * part * (3f - 2f * part) * q * q
+      val hot = (0.55f * s * exp(-abs(g) * 3f)).coerceIn(0f, 1f)
+      for (n in 0..2) {
+        val color = colors[dye + 3 + n] + (colors[dye + 9 + n] - colors[dye + 3 + n]) * turn
+        sum[n] += (color + (colors[dye + 6 + n] - color) * hot) * i
+      }
+    }
 
     // Le shader de la planche (docs/planches/une-lumiere.html), réduit à la lumière du fond.
     // li : un arc ; d est la distance à l'arc, l la place le long de l'arc. Le grain est mêlé à la lumière,

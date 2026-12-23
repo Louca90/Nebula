@@ -88,7 +88,7 @@ type Props = {
 
 // location:<secondes> : partage choisi sur le rail du bouton Position de l'accueil (planche 06).
 // reply : glissé depuis la carte du dernier message de l'accueil (planche 03), on répond à son dernier message.
-export type ChatIntent = 'search' | 'location' | 'ephemeral' | 'reply' | `location:${number}`;
+export type ChatIntent = 'write' | 'search' | 'location' | 'ephemeral' | 'reply' | `location:${number}`;
 
 export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview, jump, intent, onNotifications, onMedia, onCamera }: Props) {
   const styles = useStyles();
@@ -116,6 +116,10 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const [menuOpen, setMenuOpen] = useState(false);
   const [callRect, setCallRect] = useState<Rect | null>(null);
   const [profileFrom, setProfileFrom] = useState<Rect | null>(null);
+  const openPeek = (from: Rect) => {
+    haptics.select();
+    setProfileFrom(from);
+  };
   const [stickersOpen, setStickersOpen] = useState(false);
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const [selection, setSelection] = useState<{ message: Message; rect: Rect; origin: { y: number; height: number }; clip: { top: number; bottom: number }; position: GroupPosition; keepOriginal: boolean } | null>(null);
@@ -424,7 +428,8 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     if (!intent || intended.current || preview) return;
     intended.current = true;
     const timer = setTimeout(() => {
-      if (intent === 'search') setSearching(true);
+      if (intent === 'write') focusComposer();
+      else if (intent === 'search') setSearching(true);
       else if (intent === 'location') shareLocation();
       else if (intent.startsWith('location:')) startSharing({ seconds: Number(intent.slice('location:'.length)), open: false });
       else if (intent === 'reply') {
@@ -682,7 +687,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   }).current;
 
   // Le menu « 3 points » de Nébula : rien que l'utile à deux (le fond se choisit dans le Profil, la position
-  // dans l'onglet Carte, et on ne bloque pas la personne avec qui on est lié). Vider, à part, en rouge.
+  // sur la carte, et on ne bloque pas la personne avec qui on est lié). Vider, à part, en rouge.
   const mutedKinds = getMutedKinds(contactKey).length;
   const menuItems: ChatMenuItem[] = [
     { icon: UserRound, animated: UserRoundIcon, label: t('menu.voirProfil'), onPress: onInfo },
@@ -715,7 +720,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     <Screen edgeToEdgeBottom>
       <View ref={root} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} />
       <BlurTargetView ref={blurTarget} style={styles.flex}>
-        <ChatHeader contactKey={contactKey} name={name} onBack={onBack} onInfo={setProfileFrom} onCall={setCallRect} callOpen={!!callRect} onMenu={() => setMenuOpen(true)} ephemeral={ephemeral} onEphemeral={chooseEphemeral} dimmed={attachOpen} onUndim={() => setAttachOpen(false)} />
+        <ChatHeader contactKey={contactKey} name={name} onBack={onBack} onInfo={onInfo} onPeek={openPeek} onCall={setCallRect} callOpen={!!callRect} onMenu={() => setMenuOpen(true)} ephemeral={ephemeral} onEphemeral={chooseEphemeral} dimmed={attachOpen} onUndim={() => setAttachOpen(false)} />
         <Reanimated.View style={[styles.flex, keyboardPad]}>
           <View ref={listArea} collapsable={false} style={styles.flex} onLayout={(event) => setComposerTop(event.nativeEvent.layout.y + event.nativeEvent.layout.height)}>
           {!!ephemeral && <EphemeralBanner seconds={ephemeral} />}

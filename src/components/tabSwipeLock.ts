@@ -1,14 +1,13 @@
 import { useRef } from 'react';
 import { GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
 
-// Glisser entre les onglets (Nous, Carte, Profil). Le geste passe par react-native-gesture-handler : sur
+// Glisser entre les onglets (Nous, Distance, Profil). Le geste passe par react-native-gesture-handler : sur
 // Android, une liste qui défile prend les glissés avant les gestes de React Native, si bien qu'un
 // PanResponder posé autour des pages ne recevait jamais rien sur Nous ni sur Profil. Le geste de
 // gesture-handler s'active en même temps que la liste : un glissé horizontal change d'onglet, un glissé
 // vertical (qui le fait échouer) reste au défilement.
 //
-// App.tsx fait bouger les pages (setTabSwipeHandlers) ; le geste est posé sur toutes les pages (sauf la
-// carte), et sur la carte seulement sur le panneau du bas (MapScreen), la carte gardant ses glissés.
+// App.tsx fait bouger les pages (setTabSwipeHandlers) ; le geste est posé autour des pages.
 
 // Une zone qui défile horizontalement (la bande des filtres de la caméra) garde le doigt : tant qu'elle
 // est touchée, le glissé entre onglets ne part pas.

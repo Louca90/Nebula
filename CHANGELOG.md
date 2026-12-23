@@ -1,5 +1,28 @@
 # Journal des versions
 
+## 1.1.42 (versionCode 44)
+
+### Résumé
+
+- L'écran ne devrait plus devenir noir, ni les boutons se vider.
+- Une nouvelle barre « Écrire » sur l'accueil, qui ouvre directement le clavier.
+- Le profil est le même partout, et le retour te ramène d'où tu viens.
+- L'onglet et la case « Distance » ouvrent la même page.
+
+### Détails
+
+#### Nouveautés
+
+- Accueil : une barre « Écris à… » avec les réponses toutes prêtes et le bouton « Écrire ». Elle ouvre la conversation, prête à taper.
+- Distance : l'onglet du milieu et la case de l'accueil ouvrent la même page, avec la même transition. La carte s'ouvre depuis cette page et a un bouton retour.
+- Profil : le même depuis l'accueil, la conversation, la page Distance et la carte.
+- Mise à jour : une lueur bleue douce monte du bas de l'écran pendant le téléchargement, à la place de la ligne qui passait sur le texte.
+
+#### Corrections
+
+- Fond et boutons : toutes les lumières sont dessinées ensemble et se réparent seules après un problème. Une image de secours reste toujours dessous, au lancement comme au retour dans l'app.
+- Lumière : elle suit la page quand on défile et ne se coupe plus net en bas.
+
 ## 1.1.41 (versionCode 43)
 
 ### Résumé
