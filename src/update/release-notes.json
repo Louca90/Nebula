@@ -1,6 +1,6 @@
 {
-  "version": "1.1.39",
-  "versionCode": 41,
-  "summary": "- Une seule lumière pour toute l'app : elle change de forme et de place d'un écran à l'autre.\n- Accueil, Pense à toi, Nos dates, Musique, Cycle, Distance, appel, verrou et profil sont refaits.\n- Barre du bas : le lys, l'appareil photo, la position et le profil, avec du flou.\n- L'app est vraiment pour deux : plus jamais de personne à choisir.",
+  "version": "1.1.40",
+  "versionCode": 42,
+  "summary": "- L'accueil revient à sa présentation d'avant et tient sur un seul écran.\n- Un bouton « Écrire » ouvre la conversation, tout en haut.\n- La barre du bas d'avant est de retour : lys, carte, profil.\n- La lumière va d'un bord à l'autre et suit la taille de l'écran.",
   "pages": {}
 }
