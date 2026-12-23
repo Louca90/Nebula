@@ -148,7 +148,7 @@ const GROW = { transitionDuration: '500ms', transitionTimingFunction: EASE_CSS }
 const growRow = { ...GROW, transitionProperty: 'height' } as const;
 const growNumber = { ...GROW, transitionProperty: ['transform', 'opacity'] as ('transform' | 'opacity')[] };
 const growTop = { ...GROW, transitionProperty: 'top' } as const;
-const growText = { ...GROW, transitionProperty: ['left', 'top', 'transform', 'opacity'] as ('left' | 'top' | 'transform' | 'opacity')[] };
+const growText = { ...GROW, transitionProperty: ['left', 'top', 'opacity'] as ('left' | 'top' | 'opacity')[] };
 
 function lineSizes(away: number, k: number) {
   const size = SIZES[Math.min(away, SIZES.length - 1)] * k;
@@ -166,7 +166,8 @@ function DateLine({ line, away, index, k, now, clock, onPress, onEdit, onDelete 
   // Le nombre est dessiné une fois, en grand, puis réduit : sa largeur place le titre à côté.
   const [wide, setWide] = useState(SIZES[0] * k * 0.6 * String(days).length);
   const scale = size / (SIZES[0] * k);
-  const day = format(line.at, { weekday: 'long', day: 'numeric', month: 'long', ...(new Date(line.at).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
+  // Comme la planche : le jour entier pour la date choisie, « 2 février » pour les autres ; l'année si c'est loin.
+  const day = format(line.at, { ...(chosen && { weekday: 'long' }), day: 'numeric', month: 'long', ...(Math.abs(days) > 300 && { year: 'numeric' }), ...(chosen && !wholeDay(line.at) && { hour: '2-digit', minute: '2-digit' }) });
   const detail = past ? t('dates.passee') : days === 0 ? t('dates.aujourdhui') : day.charAt(0).toUpperCase() + day.slice(1);
   return (
     <Rise i={index + 1}>
@@ -193,19 +194,22 @@ function DateLine({ line, away, index, k, now, clock, onPress, onEdit, onDelete 
           <Reanimated.View
             style={[
               styles.words,
-              styles.corner,
               chosen
-                ? { left: 0, right: 56, top: top + number + 28 * k, transform: [{ scale: 1 }], opacity: 1 }
-                : { left: wide * scale + 16, right: 0, top: (height - 38) / 2, transform: [{ scale: SMALL / TITLE }], opacity: 0.6 },
+                ? { left: 0, right: 56, top: top + number + 28 * k, opacity: 1 }
+                : { left: wide * scale + 16, right: 0, top: (height - 40) / 2, opacity: 0.6 },
               growText,
             ]}
           >
-            <Text style={styles.lineTitle} numberOfLines={1}>
-              {line.title}
-            </Text>
-            <Text style={styles.lineDetail} numberOfLines={1}>
-              {detail}
-            </Text>
+            <Reanimated.View style={[styles.corner, { transform: [{ scale: chosen ? 1 : SMALL / TITLE }] }, growNumber]}>
+              <Text style={[styles.lineTitle, !chosen && styles.far]} numberOfLines={1}>
+                {line.title}
+              </Text>
+            </Reanimated.View>
+            <Reanimated.View style={[{ transform: [{ translateY: chosen ? 0 : -6 }] }, growNumber]}>
+              <Text style={styles.lineDetail} numberOfLines={1}>
+                {detail}
+              </Text>
+            </Reanimated.View>
             {chosen && !!clock && (
               <Text style={styles.lineDetail} numberOfLines={1}>
                 {clock}
@@ -222,6 +226,8 @@ function DateLine({ line, away, index, k, now, clock, onPress, onEdit, onDelete 
     </Rise>
   );
 }
+
+const wholeDay = (at: number) => at === startOfDay(at);
 
 // Le nombre de la première ligne vient du grand nombre de l'accueil.
 function DayNumber({ days, size, glide }: { days: number; size: number; glide: boolean }) {
@@ -257,13 +263,13 @@ export function DatesScreen({ partner, onBack }: Props) {
   const place = Math.max(0, lines.findIndex((line) => line.id === picked));
   const chosen = lines[place] ?? null;
 
-  // Les heures défilent sous la date choisie : jours, heures, minutes, secondes.
-  const counting = inFront && chosen !== null && chosen.at > now;
+  // Les heures défilent sous la date choisie si elle a une heure (une journée entière n'en a pas).
+  const counting = inFront && chosen !== null && chosen.at > now && !wholeDay(chosen.at);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), counting ? 1000 : 30_000);
     return () => clearInterval(timer);
   }, [counting]);
-  const left = chosen ? Math.max(0, chosen.at - now) : 0;
+  const left = chosen && !wholeDay(chosen.at) ? Math.max(0, chosen.at - now) : 0;
   const clock =
     left > 0
       ? t('dates.restantDetail', {
@@ -368,6 +374,7 @@ const useStyles = createStyles((colors) => ({
   number: { position: 'absolute', left: 0 },
   words: { position: 'absolute' },
   lineTitle: { fontSize: TITLE, lineHeight: 26, fontWeight: '600', letterSpacing: -0.2, color: fixed.light.ink },
+  far: { fontWeight: '500' },
   lineDetail: { fontSize: SMALL, lineHeight: 24, color: fixed.light.label, fontVariant: ['tabular-nums'] },
   edit: { position: 'absolute', right: 0 },
   empty: { alignItems: 'center', gap: 10, paddingBottom: 90 },

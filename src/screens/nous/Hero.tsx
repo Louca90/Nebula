@@ -10,7 +10,7 @@ import { dateLocale, t } from '../../i18n';
 import { alter, ANGLE, breath, FORCE, horizon, INNER, type Light, onHorizon, OUTER, passing, pulse, ring, sway, sweep, withGift, Y } from '../../light/arcs';
 import { Glyph } from '../../light/Glyph';
 import { Glide, LIGHT_EASE, Rise } from '../../light/page';
-import { fitSize, Idle, PageDots, SunkText, SwapText } from '../../light/parts';
+import { fitSize, Idle, PageDots, SunkText, SwapText, tight } from '../../light/parts';
 import { rippleLight } from '../../light/store';
 import { fixed, motion, textSheet } from '../../theme';
 
@@ -184,7 +184,7 @@ export function Hero({ mode, now, width, k, active, onNext, onOpen, ...info }: P
                 <SunkText text={sign.text} size={sign.size} width={width} height={height} baseline={154 * k - (SUNK * k - sign.size) * 0.2} spacing={sign.spacing} />
               </Idle>
             ) : (
-              <SwapText id={sign.text} text={sign.text} style={[styles.plain, { fontSize: sign.size, lineHeight: sign.size * 1.33, letterSpacing: sign.spacing * sign.size, marginTop: (mode === 'lies' ? 6 : 12) * k }]} numberOfLines={1} />
+              <SwapText id={sign.text} text={sign.text} style={[styles.plain, { fontSize: sign.size, lineHeight: sign.size * 1.33, ...tight(sign.size, sign.spacing), marginTop: (mode === 'lies' ? 6 : 12) * k }]} numberOfLines={1} />
             )}
           </Reanimated.View>
         </Pressable>

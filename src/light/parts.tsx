@@ -111,6 +111,9 @@ export function SwapText({ text, style, numberOfLines, id }: { text: string; sty
 
 // La largeur d'un caractère de Host Grotesk Medium, en fraction de sa taille (un peu large, pour ne jamais déborder).
 const CHAR = 0.68;
+// Des lettres serrées : la dernière dépasse de sa boîte, et son bord droit est rogné. On lui rend sa place.
+export const tight = (size: number, spacing: number) => ({ letterSpacing: spacing * size, paddingRight: -spacing * size });
+
 export function fitSize(text: string, size: number, spacing: number, width: number) {
   const chars = [...text].length || 1;
   return Math.min(size, width / (chars * (CHAR + spacing)));
@@ -155,12 +158,16 @@ function RollDigit({ char, size, color }: { char: string; size: number; color: s
   );
 }
 
+// Les chiffres sont serrés, comme sur la planche (letter-spacing -0,06 em).
+const TIGHT = 0.06;
 export function RollNumber({ value, size, color = L.ink }: { value: number | string; size: number; color?: string }) {
   const chars = [...String(value)];
   return (
     <View style={styles.row} accessible accessibilityLabel={String(value)}>
       {chars.map((char, index) => (
-        <RollDigit key={chars.length - index} char={char} size={size} color={color} />
+        <View key={chars.length - index} style={index > 0 && { marginLeft: -size * TIGHT }}>
+          <RollDigit char={char} size={size} color={color} />
+        </View>
       ))}
     </View>
   );

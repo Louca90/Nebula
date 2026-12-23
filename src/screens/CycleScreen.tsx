@@ -36,7 +36,6 @@ import { cycleComet, CycleRing, dayAngle, RING_BOX, RING_RADIUS } from './cycle/
 // aussi loin qu'on veut. Lui voit la même chose, sans rien modifier.
 type Props = { partner: Contact | null; onBack: () => void };
 
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 const SIDE = 20;
 const NOTED_MS = 1800;
 // Ce qui dépasse de la suite, sous les boutons : on voit que la page continue.
@@ -484,12 +483,12 @@ export function CycleScreen({ partner, onBack }: Props) {
         ? t('cycle.introElle')
         : t('cycle.introLui', { nom: name })
       : away !== 0
-        ? `${phase ? `${phaseText[phase]()}, ` : ''}${format(chosenDate, { weekday: 'long', day: 'numeric', month: 'long' })}`
+        ? `${phase ? `${phaseText[phase]()}\n` : ''}${format(chosenDate, { weekday: 'long', day: 'numeric', month: 'long' })}`
         : summary.current
           ? t('cycle.finPrevue', { n: Math.max(1, summary.periodLength - (summary.currentDay ?? 1) + 1) })
           : lateBy > 0
             ? t('lumiere.prevuesLe', { jour: format(addDays(today, -lateBy), { day: 'numeric', month: 'long' }) })
-            : `${phase ? `${phaseText[phase]()}, ` : ''}${lowerFirst(t('lumiere.prevuesLe', { jour: format(summary.next ?? today, { day: 'numeric', month: 'long' }) }))}`;
+            : `${phase ? `${phaseText[phase]()}\n` : ''}${t('lumiere.prevuesLe', { jour: format(summary.next ?? today, { day: 'numeric', month: 'long' }) })}`;
 
   // L'arc de lumière est posé sur le jour choisi ; un reflet en part jusqu'aux prochaines règles.
   const box = RING_BOX * k;
@@ -548,7 +547,7 @@ export function CycleScreen({ partner, onBack }: Props) {
     <View style={styles.screen}>
       <PageBackdrop page="cycle" light={light} />
       <Reanimated.ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 40 }} showsVerticalScrollIndicator={false}>
-        <View style={{ minHeight: height - top - 10 - bottom - PEEK }}>
+        <View style={canEdit && { minHeight: height - top - 10 - bottom - PEEK }}>
           <Rise style={styles.side}>
             <LightHeader title={owner === 'partner' && name ? t('cycle.sousTitreLui', { nom: name }) : t('cycle.titre')} onBack={onBack} backLabel={t('commun.retour')}>
               {hasCalendar && <Round icon="calendar" size={44} label={t('cycle.calendrier')} onPress={toCalendar} />}

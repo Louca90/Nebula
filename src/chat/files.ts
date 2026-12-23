@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { log } from '../log';
 import { CHUNK_BYTES, MAX_FILE_BYTES } from '../config';
-import { t } from '../i18n';
+import { dateLocale, t } from '../i18n';
 
 export { CHUNK_BYTES, MAX_FILE_BYTES };
 
@@ -69,9 +69,12 @@ export function deleteStoredFile(uri: string) {
   }
 }
 
+// 65,7 en français, 65.7 en anglais.
+const decimal = (value: number) => value.toLocaleString(dateLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;
   if (bytes < 1024 * 1024) return t('taille.ko', { n: Math.round(bytes / 1024) });
-  if (bytes < 1024 * 1024 * 1024) return t('taille.mo', { n: (bytes / (1024 * 1024)).toFixed(1) });
-  return t('taille.go', { n: (bytes / (1024 * 1024 * 1024)).toFixed(1) });
+  if (bytes < 1024 * 1024 * 1024) return t('taille.mo', { n: decimal(bytes / (1024 * 1024)) });
+  return t('taille.go', { n: decimal(bytes / (1024 * 1024 * 1024)) });
 }

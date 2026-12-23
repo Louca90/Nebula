@@ -698,7 +698,8 @@ export function CameraScreen({ partner, onSent, onRecordingChange, onClose }: Pr
   ).current;
 
   const rowBottom = bottomInset + 44;
-  const tabsBottom = rowBottom + SHUTTER_SIZE + 6;
+  // La lueur autour du déclencheur passe entre lui et PHOTO / VIDÉO, sans être recouverte.
+  const tabsBottom = rowBottom + SHUTTER_SIZE + 26;
   const stripBottom = tabsBottom + MODE_TABS_HEIGHT;
   // Sans la bande des filtres, l'aperçu en reprend la place.
   const previewBottom = stripBottom + (FILTERS_ENABLED ? FILTER_ROW_HEIGHT : 0) + 10;
@@ -942,6 +943,7 @@ const useStyles = createMediaStyles((colors) => ({
     lineHeight: 210,
     fontWeight: '500',
     letterSpacing: -12,
+    paddingRight: 12,
     color: fixed.light.ink,
   },
   hint: {

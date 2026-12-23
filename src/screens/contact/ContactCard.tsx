@@ -8,7 +8,7 @@ import { haptics } from '../../haptics';
 import { t } from '../../i18n';
 import { Glyph, type GlyphName } from '../../light/Glyph';
 import { Glide, LIGHT_EASE, useInFront } from '../../light/page';
-import { EdgeGlow, Face, fitSize, LightButton, SwapText } from '../../light/parts';
+import { EdgeGlow, Face, fitSize, LightButton, SwapText, tight } from '../../light/parts';
 import { fixed, motion, textSheet } from '../../theme';
 
 // La carte de l'autre (planche « Une seule lumière ») : sa photo, son nom en grand, et ce qui se passe pour lui en
@@ -174,7 +174,7 @@ export function ContactCard({ k, width, name, photoUri, status, lines, code, ver
 function BigName({ name, k, width }: { name: string; k: number; width: number }) {
   const size = fitSize(name, 84 * k, -0.065, width);
   return (
-    <Text pointerEvents="none" style={[styles.name, { fontSize: size, lineHeight: size * 1.16, letterSpacing: -0.065 * size }]} numberOfLines={1}>
+    <Text pointerEvents="none" style={[styles.name, { fontSize: size, lineHeight: size * 1.16, ...tight(size, -0.065) }]} numberOfLines={1}>
       {name}
     </Text>
   );

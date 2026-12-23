@@ -161,7 +161,7 @@ export function DistanceScreen({ contacts, focus, onMap = false, onOpenChat, onP
             <Round icon="map" label={t('carte.voir')} size={44} onPress={() => setMap(true)} />
           </Rise>
 
-          <View pointerEvents="none" style={[styles.middle, { top: (56 / 692) * height + top * 0.5 }]}>
+          <View pointerEvents="none" style={[styles.middle, { top: top + 54, height: y * width - 40 * k - top - 54 }]}>
             {said ? (
               <>
                 <Rise i={1}>
@@ -233,9 +233,10 @@ const styles = textSheet({
   fill: { flex: 1 },
   space: { flex: 1 },
   top: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', zIndex: 2 },
-  middle: { position: 'absolute', left: 20, right: 20, alignItems: 'center' },
+  // Entre les boutons du haut et la lumière, au milieu, comme sur la planche.
+  middle: { position: 'absolute', left: 20, right: 20, alignItems: 'center', justifyContent: 'center' },
   unit: { marginTop: 14, fontSize: 20, lineHeight: 26, fontWeight: '600', color: L.ink, textAlign: 'center' },
-  none: { alignItems: 'center', gap: 10, paddingTop: 34 },
+  none: { alignItems: 'center', gap: 10 },
   noneTitle: { fontWeight: '500', letterSpacing: -1, color: L.ink, textAlign: 'center' },
   noneText: { fontSize: 15, lineHeight: 21, color: L.soft, textAlign: 'center' },
   ends: { position: 'absolute', left: 22, right: 22, flexDirection: 'row', justifyContent: 'space-between' },
