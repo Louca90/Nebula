@@ -17,7 +17,7 @@ import { spring } from '../../motion';
 import { fixed, motion, textSheet } from '../../theme';
 import { toneSolid } from '../../tones';
 
-// Le dernier message sur l'accueil : une vraie bulle, comme dans la conversation, qui l'ouvre. Dessous, tes
+// Le dernier message sur l'accueil, de toi ou de l'autre : la même bulle dans les deux cas, qui ouvre la conversation. Dessous, tes
 // réponses prêtes et le bouton violet « Écrire ». La glisser vers la droite pour répondre, la maintenir pour réagir.
 export const ARC_EMOJIS = ['❤️', '😂', '😮', '😢'] as const;
 const ARC_POINTS = arcOffsets(ARC_EMOJIS.length);
@@ -45,7 +45,6 @@ export function LastMessage({ last, time, unread, typing, onOpen, onReply, onTex
   const follow = useFollow();
   // Sur un écran étroit, le bouton garde son mot et perd son icône.
   const wide = useUnits().width >= 390;
-  const mine = !!last && last.mine === 1 && !typing;
   const answerable = !!last && last.mine === 0 && last.kind !== 'system' && last.kind !== 'wallpaper';
 
   // La bulle suit le doigt, une flèche grandit derrière ; passé le seuil, un tic, et au lâcher la conversation
@@ -133,9 +132,10 @@ export function LastMessage({ last, time, unread, typing, onOpen, onReply, onTex
   });
 
   const text = last ? describeMessage(last) : t('nous.premierMessage');
+  const when = last?.mine === 1 && !typing ? `${t('pense.toi')} · ${time}` : time;
   const at = !!time && (
     <Text style={[styles.time, unread > 0 && styles.fresh]} numberOfLines={2}>
-      {unread > 0 ? `${t('nous.nouveaux', { n: unread })}\n${time}` : time}
+      {unread > 0 ? `${t('nous.nouveaux', { n: unread })}\n${time}` : when}
     </Text>
   );
   return (
@@ -144,7 +144,7 @@ export function LastMessage({ last, time, unread, typing, onOpen, onReply, onTex
         <Glyph name="back" color={fixed.light.lilac} />
       </Reanimated.View>
       <GestureDetector gesture={arcGesture}>
-        <View collapsable={false} style={[styles.line, mine && styles.lineMine]}>
+        <View collapsable={false} style={styles.line}>
           <GestureDetector gesture={swipeGesture}>
             <Reanimated.View style={[styles.holder, bubbleStyle, press.style]}>
               <Pressable
@@ -155,13 +155,13 @@ export function LastMessage({ last, time, unread, typing, onOpen, onReply, onTex
                 onPressOut={press.onPressOut}
                 accessibilityRole="button"
                 accessibilityLabel={`${t('nous.conversation')}. ${typing ? t('lumiere.ecritMessage') : text}`}
-                style={[styles.bubble, mine ? styles.mine : styles.hers]}
+                style={styles.bubble}
               >
-                {!mine && <EdgeGlow width={26} corner={23} />}
+                <EdgeGlow width={26} corner={23} />
                 {typing ? (
                   <TypingDots />
                 ) : (
-                  <Reanimated.Text key={last?.id ?? 'rien'} entering={motion.reduced ? undefined : swapIn} style={[styles.text, mine && styles.textMine]} numberOfLines={2}>
+                  <Reanimated.Text key={last?.id ?? 'rien'} entering={motion.reduced ? undefined : swapIn} style={styles.text} numberOfLines={2}>
                     {text}
                   </Reanimated.Text>
                 )}
@@ -188,13 +188,9 @@ export function LastMessage({ last, time, unread, typing, onOpen, onReply, onTex
 const styles = textSheet({
   flex: { flex: 1, minWidth: 0 },
   line: { flexDirection: 'row', alignItems: 'flex-end', gap: 9 },
-  lineMine: { flexDirection: 'row-reverse' },
   holder: { flexShrink: 1 },
-  bubble: { paddingVertical: 12, paddingHorizontal: 17, borderTopLeftRadius: 23, borderTopRightRadius: 23, overflow: 'hidden' },
-  hers: { borderBottomRightRadius: 23, borderBottomLeftRadius: 7, backgroundColor: fixed.light.raised },
-  mine: { borderBottomLeftRadius: 23, borderBottomRightRadius: 7, backgroundColor: fixed.light.ink },
+  bubble: { paddingVertical: 12, paddingHorizontal: 17, borderTopLeftRadius: 23, borderTopRightRadius: 23, borderBottomRightRadius: 23, borderBottomLeftRadius: 7, overflow: 'hidden', backgroundColor: fixed.light.raised },
   text: { fontSize: 18, lineHeight: 23, letterSpacing: -0.18, color: fixed.light.ink },
-  textMine: { color: fixed.light.onInk },
   time: { fontSize: 13, lineHeight: 17, marginBottom: 6, color: fixed.light.soft },
   fresh: { color: fixed.light.lilac, fontWeight: '600' },
   under: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },

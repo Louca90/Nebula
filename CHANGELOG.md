@@ -1,5 +1,28 @@
 # Journal des versions
 
+## 1.1.41 (versionCode 43)
+
+### Résumé
+
+- Le grand affichage revient sur l'accueil : prochaine date, humeur, jours liés, pensées.
+- Le dernier message est de nouveau une vraie bulle, qui ouvre la conversation.
+- La lumière est sur toutes les pages et ne disparaît plus au retour dans l'app.
+- Les fonds d'écran à choisir sont supprimés.
+
+### Détails
+
+#### Nouveautés
+
+- Accueil : touche le grand signe pour passer d'une information à l'autre, et la ligne dessous pour ouvrir sa page. Son humeur s'affiche en grand, avec sa couleur.
+- Dernier message : la même bulle, qu'il vienne de toi ou de l'autre, avec un gros bouton « Écrire » dessous.
+- Cycle, distance et prochaine date sont trois petites cases. Ton humeur se choisit avec le rond en haut à droite.
+- La lumière et ses transitions sont aussi dans les réglages, les médias, le stockage, les demandes et le cycle.
+
+#### Corrections
+
+- Lumière : en économie d'énergie ou avec les animations réduites, elle pouvait disparaître au retour dans l'app et laisser un fond noir.
+- Boutons violets : le même défaut pouvait effacer leur dégradé avec les animations réduites.
+
 ## 1.1.40 (versionCode 42)
 
 ### Résumé
