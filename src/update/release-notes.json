@@ -1,6 +1,6 @@
 {
-  "version": "1.1.38",
-  "versionCode": 40,
-  "summary": "- Pouce contre pouce : chacun voit le pouce de l'autre, même quand la liaison directe est coupée.\n- Les deux téléphones vibrent au même rythme.\n- Le pouce ne lâche plus quand il bouge un peu, et la zone est plus grande.",
+  "version": "1.1.39",
+  "versionCode": 41,
+  "summary": "- Une seule lumière pour toute l'app : elle change de forme et de place d'un écran à l'autre.\n- Accueil, Pense à toi, Nos dates, Musique, Cycle, Distance, appel, verrou et profil sont refaits.\n- Barre du bas : le lys, l'appareil photo, la position et le profil, avec du flou.\n- L'app est vraiment pour deux : plus jamais de personne à choisir.",
   "pages": {}
 }
