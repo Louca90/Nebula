@@ -12,7 +12,7 @@ const rad = (degrees: number) => (degrees * Math.PI) / 180;
 export const OFF: Arc = [0.5, -0.4, -90, 0.2, 0.1, 0.1, 0.5, 0];
 
 // Un horizon : l'arc posé sous un grand signe. y en largeurs d'écran.
-export const horizon = (y: number): Arc => [0.5, y, -90, 0.55, 0.25, 0.035, 0.62, 1];
+export const horizon = (y: number): Arc => [0.5, y, -90, 0.55, 0.25, 0.035, 0.85, 1];
 
 // Un anneau (ou un morceau d'anneau) de centre (0,5 ; cy) : length, sa demi-longueur ; angle, son milieu.
 export function ring(cy: number, r: number, length = 3, strength = 0.9, angle = -90): Arc {

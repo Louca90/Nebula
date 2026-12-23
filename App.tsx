@@ -55,12 +55,13 @@ import { runAutoCleanup, StorageScreen } from './src/screens/StorageScreen';
 import type { ChatIntent } from './src/screens/chat/ChatScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { DistanceScreen } from './src/screens/DistanceScreen';
+import { MapScreen } from './src/screens/MapScreen';
 import { onOpenMap } from './src/map/openMap';
 import { AppearancePage, BackupPage, NotificationsPage, PermissionsPage, PrivacyPage, SettingsPage, UpdatesPage } from './src/screens/settings/SettingsPages';
 import { Contact, hasIdentity, loadContacts, loadOrCreateIdentity, saveContacts } from './src/storage';
 import { NebulaBlurTarget } from './modules/pear-native/blur';
 import { RootLight } from './src/light/LightView';
-import { captureGlides, CLOCK_MS, glideBack, LightPage, showGlides, startClock } from './src/light/page';
+import { captureGlides, CLOCK_MS, glideBack, LightPage, setAppSize, showGlides, startClock } from './src/light/page';
 import { setLightPage } from './src/light/store';
 import { createStyles, fixed, loadTheme, motion, Palette, spacing, useColors } from './src/theme';
 import { markUpdateSeen, pendingUpdatedInfo, UpdatedInfo } from './src/update/updated';
@@ -89,8 +90,9 @@ type Route =
   | { name: 'servers' }
   | { name: 'settings' }
   // La carte des contacts ; focus : le contact à montrer d'abord.
-  // view : la carte s'ouvre tout de suite sur la page Position.
-  | { name: 'map'; focus: string | null; view?: boolean }
+  | { name: 'map'; focus: string | null }
+  // Les kilomètres entre vous.
+  | { name: 'distance' }
   // Une catégorie des réglages, ouverte depuis le Profil.
   | { name: 'settingsPage'; page: SettingsPage }
   | { name: 'requests' }
@@ -134,7 +136,7 @@ type PageMotion = { g: SharedValue<number>; enter: SharedValue<number>; clock: S
 // Les pages éclairées par la lumière du fond (planche « Une seule lumière ») : leur fond est transparent. Elles
 // ne glissent pas l'une sur l'autre ; l'ancienne s'efface, la lumière change de place, et les éléments de la
 // nouvelle montent un par un.
-const LIT_ROUTES = new Set(['home', 'map', 'profile', 'pense', 'contact', 'chat', 'camera', 'dates', 'music', 'cycle']);
+const LIT_ROUTES = new Set(['home', 'distance', 'profile', 'pense', 'contact', 'chat', 'camera', 'dates', 'music', 'cycle']);
 const LIT_MS = 200;
 const litTiming = () => ({ duration: motion.reduced ? 0 : LIT_MS, easing: Easing.linear });
 const LIT_DRAG_SHIFT = 40;
@@ -154,21 +156,8 @@ const BACK_COMMIT = 0.3;
 const BACK_DRAG_MAX = 0.5;
 const NO_BACK_DRAG = ['chat', 'camera', 'map', 'scan'];
 
-type LayerKind = 'top' | 'parent' | 'hidden';
-
-// L'onglet qu'on vient de quitter en touchant la barre : il s'efface sous le nouveau.
-function LeavingLayer({ children }: { children: ReactNode }) {
-  const gone = useSharedValue(0);
-  useEffect(() => {
-    gone.set(withTiming(1, litTiming()));
-  }, [gone]);
-  const style = useAnimatedStyle(() => ({ opacity: 1 - gone.get() }));
-  return (
-    <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, pageStyles.clip, style]}>
-      {children}
-    </Reanimated.View>
-  );
-}
+// leaving : l'onglet qu'on vient de quitter en touchant la barre ; il s'efface sous le nouveau.
+type LayerKind = 'top' | 'parent' | 'hidden' | 'leaving';
 
 // L'enveloppe de chaque page montée. Toujours le même composant, quelle que soit sa place : une page qui
 // passe du dessus au-dessous (ou l'inverse) n'est jamais remontée.
@@ -179,7 +168,12 @@ function LeavingLayer({ children }: { children: ReactNode }) {
 // lit : la page du dessus est éclairée (voir LIT_ROUTES) : fondu, sans décalage.
 function PageLayer({ kind, top, tabDrag, lit = false, origin = null, children }: { kind: LayerKind; top: PageMotion; tabDrag: SharedValue<number>; lit?: boolean; origin?: PageOrigin | null; children: ReactNode }) {
   const screen = useWindowDimensions();
+  const gone = useSharedValue(0);
+  useEffect(() => {
+    gone.set(kind === 'leaving' ? withTiming(1, litTiming()) : 0);
+  }, [gone, kind]);
   const style = useAnimatedStyle(() => {
+    if (kind === 'leaving') return { opacity: 1 - gone.get(), borderRadius: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
     if (kind === 'hidden') return { opacity: 0, borderRadius: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
     const enter = top.enter.get();
     const g = top.g.get();
@@ -449,7 +443,6 @@ function App() {
 
   // Nébula : les rappels du cycle sont reprogrammés à chaque ouverture (les dates prévues avancent).
   const partnerName = contacts.find((contact) => !contact.pending)?.name ?? null;
-  const partnerKey = contacts.find((contact) => !contact.pending)?.publicKey ?? null;
   // L'onglet d'où l'on vient : la barre qui se range le garde allumé.
   const lastTab = useRef<string>('home');
   if (TAB_ROUTES.includes(route.name)) lastTab.current = route.name;
@@ -545,7 +538,7 @@ function App() {
   }, [route]);
 
   // Une bulle de position (ou autre) demande la carte.
-  useEffect(() => onOpenMap((focus) => setRoute({ name: 'map', focus, view: true })), []);
+  useEffect(() => onOpenMap((focus) => setRoute({ name: 'map', focus })), []);
 
   // Le bouton retour d'Android revient à l'écran précédent au lieu de quitter l'app.
   useEffect(() => {
@@ -877,7 +870,10 @@ function App() {
       );
     }
     if (current.name === 'map') {
-      return <DistanceScreen contacts={contacts} focus={current.focus} onMap={current.view} onOpenChat={(publicKey, intent) => setRoute({ name: 'chat', publicKey, intent })} onProfile={(publicKey) => setRoute({ name: 'contact', publicKey })} onMedia={(publicKey) => setRoute({ name: 'media', publicKey })} />;
+      return <MapScreen contacts={contacts} focus={current.focus} onOpenChat={(publicKey) => setRoute({ name: 'chat', publicKey })} onProfile={(publicKey) => setRoute({ name: 'contact', publicKey })} onMedia={(publicKey) => setRoute({ name: 'media', publicKey })} />;
+    }
+    if (current.name === 'distance') {
+      return <DistanceScreen contacts={contacts} onBack={() => setRoute({ name: 'home' })} onMap={(focus) => setRoute({ name: 'map', focus })} onProfile={(publicKey) => setRoute({ name: 'contact', publicKey })} />;
     }
     if (current.name === 'settingsPage') {
       const back = () => setRoute({ name: 'profile' });
@@ -955,7 +951,7 @@ function App() {
           onBack={() => backFromContact(publicKey)}
           onOpen={(intent) => setRoute({ name: 'chat', publicKey, intent })}
           onNotifications={() => setRoute({ name: 'notifications', publicKey })}
-          onMap={() => setRoute({ name: 'map', focus: publicKey })}
+          onMap={() => setRoute({ name: 'distance' })}
           onMusic={() => setRoute({ name: 'music' })}
           onSave={(name) => {
             // Un nouveau contact attend que l'autre accepte la demande ; un contact connu reste tel quel.
@@ -1016,7 +1012,7 @@ function App() {
         onDates={() => setRoute({ name: 'dates' })}
         onCycle={() => setRoute({ name: 'cycle' })}
         onMusic={() => setRoute({ name: 'music' })}
-        onMap={(contact) => setRoute({ name: 'map', focus: contact.publicKey })}
+        onMap={() => setRoute({ name: 'distance' })}
         onShareLocation={(contact, seconds) => setRoute({ name: 'chat', publicKey: contact.publicKey, intent: seconds ? `location:${seconds}` : 'location' })}
         onCamera={(contact) => setRoute({ name: 'camera', to: contact.publicKey, from: 'home' })}
       />
@@ -1078,7 +1074,10 @@ function App() {
   // la personnalisation ne se redessine pas quand on navigue au-dessus.
   const renderDeps = [contacts, identity, error, code];
   const pageCache = useRef(new Map<string, { deps: unknown[]; preview: boolean; element: ReactNode }>()).current;
-  for (const key of [...pageCache.keys()]) if (!mountedKeys.current.has(key)) pageCache.delete(key);
+  // L'onglet quitté reste à sa place dans la liste, avec sa clé : la page garde son défilement et ses images le temps
+  // du fondu, au lieu d'être recréée.
+  const leavingKeyTab = leavingTab && !layers.some((layer) => routeKey(layer) === routeKey(leavingTab)) ? routeKey(leavingTab) : null;
+  for (const key of [...pageCache.keys()]) if (!mountedKeys.current.has(key) && key !== leavingKeyTab) pageCache.delete(key);
   const renderPage = (layer: Route, isTop: boolean) => {
     const key = routeKey(layer);
     const cached = pageCache.get(key);
@@ -1139,20 +1138,12 @@ function App() {
       {/* L'appareil photo gardé au chaud passe en premier, caché, avec la même clé que l'onglet : en y
           revenant, React garde l'écran et sa caméra déjà prête. */}
       <GestureDetector gesture={backDrag}>
-      <View collapsable={false} style={StyleSheet.absoluteFill}>
+      <View collapsable={false} style={StyleSheet.absoluteFill} onLayout={(event) => setAppSize(event.nativeEvent.layout.width, event.nativeEvent.layout.height)}>
       <GestureDetector gesture={pageSwipe}>
       <View collapsable={false} style={StyleSheet.absoluteFill}>
       <NebulaBlurTarget ref={pagesRef} style={[StyleSheet.absoluteFill, styles.pages]}>
       {identity && !error && <RootLight />}
-      {/* L'onglet quitté garde sa clé : React garde la page telle quelle le temps du fondu. */}
-      {leavingTab && routeKey(leavingTab) !== currentKey && (
-        <LeavingLayer key={routeKey(leavingTab)}>
-          <LayoutAnimationConfig skipEntering>
-            <View style={StyleSheet.absoluteFill}>{renderPage(leavingTab, false)}</View>
-          </LayoutAnimationConfig>
-        </LeavingLayer>
-      )}
-      {[...(warmCamera ? [CAMERA_ROUTE] : []), ...layers].map((layer, position) => {
+      {[...(warmCamera ? [CAMERA_ROUTE] : []), ...(leavingTab && leavingKeyTab ? [leavingTab] : []), ...layers].map((layer, position) => {
         const key = routeKey(layer);
         if (warmCamera && position === 0) {
           return (
@@ -1161,7 +1152,16 @@ function App() {
             </PageLayer>
           );
         }
-        const index = position - (warmCamera ? 1 : 0);
+        if (key === leavingKeyTab) {
+          return (
+            <PageLayer key={key} kind="leaving" top={top} tabDrag={tabDrag}>
+              <LayoutAnimationConfig skipEntering>
+                <View style={StyleSheet.absoluteFill}>{renderPage(layer, false)}</View>
+              </LayoutAnimationConfig>
+            </PageLayer>
+          );
+        }
+        const index = position - (warmCamera ? 1 : 0) - (leavingKeyTab ? 1 : 0);
         const isTop = index === layers.length - 1;
         if (!isTop) {
           const isParent = index === layers.length - 2;
@@ -1187,7 +1187,8 @@ function App() {
       })}
       {neighbor && (
         <NeighborLayer tabDrag={tabDrag} offset={neighbor.side * screenWidth}>
-          <LayoutAnimationConfig skipEntering>{render(tabRoute(neighbor.name), true)}</LayoutAnimationConfig>
+          {/* La carte n'est pas construite pour un simple glissement : un fond uni la représente. */}
+          {neighbor.name === 'map' ? <View style={styles.mapPlaceholder} /> : <LayoutAnimationConfig skipEntering>{render(tabRoute(neighbor.name), true)}</LayoutAnimationConfig>}
         </NeighborLayer>
       )}
       </NebulaBlurTarget>
@@ -1217,7 +1218,6 @@ function App() {
             barArrival.current = tab;
             setRoute(tabRoute(tab));
           }}
-          onCamera={partnerKey ? () => setRoute({ name: 'camera', to: partnerKey, from: 'home' }) : null}
         />
       )}
       {updatedInfo && identity && route.name === 'home' && (
@@ -1268,6 +1268,10 @@ function useThemeFade(colors: Palette) {
 const useStyles = createStyles((colors) => ({
   flex: {
     flex: 1,
+  },
+  mapPlaceholder: {
+    flex: 1,
+    backgroundColor: colors.background,
   },
   // Sous la lumière, tant qu'elle n'a pas dessiné sa première image.
   pages: {

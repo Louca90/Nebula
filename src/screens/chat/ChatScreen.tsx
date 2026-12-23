@@ -304,7 +304,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const light: Light = burst
     ? { arc: [0.5, lightY - 0.13, -90, 0.5, 0.42, 0.12, 0.8, 1], color: ephemeral ? 'bleu' : 'violet', speed: 0.16 }
     : {
-        arc: [0.5, lightY + 0.025, -90, 0.5, 0.24, 0.1, 0.6, 0.62],
+        arc: [0.5, lightY + 0.025, -90, 0.5, 0.24, 0.1, 0.85, 0.62],
         color: ephemeral ? 'bleu' : 'violet',
         idle: [...sway(Y, 0.025, 6), ...pulse(OUTER, 0.3, 6), ...pulse(FORCE, 0.25, 6)],
         glint: passing(9, 0.6),

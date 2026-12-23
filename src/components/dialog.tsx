@@ -151,7 +151,7 @@ function DialogBox({ dialog }: { dialog: Dialog }) {
 
 // Elle est vue à travers le voile : sa force est montée d'autant.
 const redLight = (tall: number): Light => ({
-  arc: [0.5, tall + 0.05, -90, 0.5, 0.26, 0.12, 0.7, 0.9],
+  arc: [0.5, tall + 0.05, -90, 0.5, 0.26, 0.12, 0.9, 0.9],
   color: 'rouge',
   idle: [...pulse(OUTER, 0.33, 5), ...pulse(FORCE, 0.36, 5)],
 });

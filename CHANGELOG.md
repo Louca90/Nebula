@@ -1,5 +1,28 @@
 # Journal des versions
 
+## 1.1.40 (versionCode 42)
+
+### Résumé
+
+- L'accueil revient à sa présentation d'avant et tient sur un seul écran.
+- Un bouton « Écrire » ouvre la conversation, tout en haut.
+- La barre du bas d'avant est de retour : lys, carte, profil.
+- La lumière va d'un bord à l'autre et suit la taille de l'écran.
+
+### Détails
+
+#### Nouveautés
+
+- Accueil : sa photo et vos jours ensemble, la conversation, quatre boutons ronds, la journée et les médias, sans avoir à défiler. L'appareil photo s'ouvre avec le bouton « Photo ».
+- Conversation : toute la carte du dernier message l'ouvre. La glisser vers la droite pour répondre et la maintenir pour réagir marchent toujours.
+- Carte : l'onglet ouvre directement la carte. Les kilomètres entre vous ont leur page, depuis la ligne « Distance ».
+
+#### Corrections
+
+- Lumière : elle pouvait rester petite, étirée ou figée en changeant vite d'onglet, en économie de batterie ou au retour dans l'app.
+- Changement d'onglet : la page quittée ne saute plus en haut pendant le fondu.
+- Les boutons ronds de l'accueil suivent de nouveau le doigt.
+
 ## 1.1.39 (versionCode 41)
 
 ### Résumé

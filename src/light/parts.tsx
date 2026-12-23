@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, type AccessibilityState, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Reanimated, { cubicBezier, Easing, useAnimatedStyle, useSharedValue, withTiming, type CSSAnimationKeyframes, type EntryExitAnimationFunction } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Stop, Text as SvgText } from 'react-native-svg';
 
 import { NebulaLiquidView } from '../../modules/pear-native/liquid';
 import { useMediaUri } from '../chat/media';
 import { useFollow } from '../components/follow';
 import { haptics } from '../haptics';
-import { FONT, fixed, motion, textSheet } from '../theme';
+import { fixed, motion, textSheet } from '../theme';
 import { LIGHTS, toneSolid, type LightColor } from '../tones';
 import { Glyph, type GlyphName } from './Glyph';
 import { LIGHT_EASE } from './page';
@@ -117,23 +116,6 @@ export const tight = (size: number, spacing: number) => ({ letterSpacing: spacin
 export function fitSize(text: string, size: number, spacing: number, width: number) {
   const chars = [...text].length || 1;
   return Math.min(size, width / (chars * (CHAR + spacing)));
-}
-
-// Un grand signe posé sur l'horizon : il s'efface vers le bas, comme s'il s'y enfonçait.
-export function SunkText({ text, size, width, height, baseline, spacing = -0.075, color = L.ink }: { text: string; size: number; width: number; height: number; baseline: number; spacing?: number; color?: string }) {
-  return (
-    <Svg width={width} height={height + 24}>
-      <Defs>
-        <LinearGradient id="sunk" gradientUnits="userSpaceOnUse" x1={0} y1={height * 0.4} x2={0} y2={height * 0.9}>
-          <Stop offset={0} stopColor={color} stopOpacity={1} />
-          <Stop offset={1} stopColor={color} stopOpacity={0} />
-        </LinearGradient>
-      </Defs>
-      <SvgText x={width / 2} y={baseline} fontSize={size} fontFamily={FONT} fontWeight="500" letterSpacing={spacing * size} textAnchor="middle" fill="url(#sunk)">
-        {text}
-      </SvgText>
-    </Svg>
-  );
 }
 
 // Un compteur dont chaque chiffre roule (220 ms) quand il change.

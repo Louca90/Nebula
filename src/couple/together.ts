@@ -6,7 +6,6 @@ import { readJson, writeJson } from './store';
 // message), noté une fois pour toutes, car les vieux messages peuvent disparaître ensuite.
 const KEY = 'couple.linkedSince';
 const DAY = 24 * 3600 * 1000;
-export const YEAR_DAYS = 365;
 
 export function linkedSince(contact: string, now = Date.now()): number {
   const saved = readJson<{ contact: string; at: number } | null>(KEY, null);
@@ -22,13 +21,11 @@ export function linkedSince(contact: string, now = Date.now()): number {
   return at;
 }
 
-// Les jours passés ensemble, et ceux qui restent avant votre prochain anniversaire.
-export function daysTogether(since: number, now: number): { days: number; year: number; left: number } {
+// Les jours passés ensemble.
+export function daysTogether(since: number, now: number): number {
   const start = new Date(since);
   start.setHours(0, 0, 0, 0);
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
-  const days = Math.max(0, Math.round((today.getTime() - start.getTime()) / DAY));
-  const inYear = days % YEAR_DAYS;
-  return { days, year: Math.floor(days / YEAR_DAYS) + 1, left: YEAR_DAYS - inYear };
+  return Math.max(0, Math.round((today.getTime() - start.getTime()) / DAY));
 }

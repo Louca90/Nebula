@@ -193,16 +193,15 @@ const cardIn: EntryExitAnimationFunction = () => {
 type Props = {
   contacts: Contact[];
   focus: string | null;
-  onBack: () => void;
   onOpenChat: (publicKey: string, intent?: 'search') => void;
   onProfile: (publicKey: string) => void;
   onMedia: (publicKey: string) => void;
 };
-// La carte s'ouvre depuis la page Position (DistanceScreen) : la fiche se pose au-dessus de la barre du bas.
+// La carte est un onglet : pas de flèche retour, et la fiche se pose au-dessus de la barre du bas.
 
 // La carte des contacts qui me partagent leur position (planche « Carte ») : hors ligne, la zone gardée
 // sur le téléphone ; la fiche du bas rejoue son entrée quand on choisit un autre contact.
-export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMedia }: Props) {
+export function MapScreen({ contacts, focus, onOpenChat, onProfile, onMedia }: Props) {
   const styles = useStyles();
   const ink = useInk();
   const dark = useIsDark();
@@ -456,8 +455,9 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
       )}
 
       <Reanimated.View entering={enterUp(-10, 300)} style={[styles.header, { top: top + spacing.sm }]}>
-        <Round icon="back" label={t('commun.retour')} size={44} background={ink.chrome} onPress={onBack} />
-        <View style={styles.flex} />
+        <View style={styles.titlePill}>
+          <Text style={styles.title}>{t('carte.titre')}</Text>
+        </View>
         <Round icon={hidden ? 'eyeOff' : 'eye'} label={t('carte.discret')} size={44} background={ink.chrome} active={hidden} role="switch" onPress={goDiscreet} />
       </Reanimated.View>
 
@@ -568,6 +568,8 @@ const useStyles = createStyles((colors) => {
   screen: { flex: 1, backgroundColor: p.map.background },
   blank: { backgroundColor: p.map.background },
   header: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  titlePill: { flex: 1, height: 44, borderRadius: 22, paddingHorizontal: spacing.md, justifyContent: 'center', backgroundColor: p.chrome },
+  title: { fontSize: 16, fontWeight: '600', color: p.ink },
   sheet: { position: 'absolute', left: 10, right: 10, padding: spacing.md, gap: 12, borderRadius: 32, backgroundColor: fixed.light.surface },
   card: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardAvatar: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: p.face, alignItems: 'center', justifyContent: 'center' },
