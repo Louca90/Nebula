@@ -1,5 +1,23 @@
 # Journal des versions
 
+## 1.1.38 (versionCode 40)
+
+### Résumé
+
+- Pouce contre pouce : chacun voit le pouce de l'autre, même quand la liaison directe est coupée.
+- Les deux téléphones vibrent au même rythme.
+- Le pouce ne lâche plus quand il bouge un peu, et la zone est plus grande.
+
+### Détails
+
+#### Corrections
+
+- Pouce contre pouce : le pouce posé part par deux chemins chiffrés à la fois. Avant, une liaison directe absente ou morte le rendait invisible.
+- Ouvrir Pense à toi ouvre la liaison avec l'autre et la garde ouverte.
+- Les vibrations et la fleur battent au même instant sur les deux téléphones, même si leurs horloges diffèrent.
+- Le pouce reste posé jusqu'à ce qu'il se lève vraiment, et le texte se met à jour dès que l'autre arrive.
+- Lys : le maintien ne s'annule plus quand le doigt bouge.
+
 ## 1.1.37 (versionCode 39)
 
 ### Résumé

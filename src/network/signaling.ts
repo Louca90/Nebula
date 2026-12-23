@@ -15,6 +15,8 @@ export class SignalingChannel {
   private room: DatabaseReference;
   private key: Uint8Array;
   private sent: DatabaseReference[] = [];
+  // La dernière annonce du moment (le pouce) : une seule reste dans Firebase.
+  private live: DatabaseReference | null = null;
   private unsubscribe?: () => void;
   private onError: (error: Error) => void = () => undefined;
 
@@ -50,8 +52,23 @@ export class SignalingChannel {
 
   // On n'attend pas la fin des écritures : hors ligne, elles restent en attente et bloqueraient tout.
   send(signal: unknown) {
+    this.sent.push(this.write(signal));
+  }
+
+  // Un état du moment, renvoyé souvent : il remplace le précédent, pour ne rien laisser s'empiler.
+  sendLive(signal: unknown) {
+    const before = this.live;
+    this.live = this.write(signal);
+    if (before) this.erase(before);
+  }
+
+  private erase(message: DatabaseReference) {
+    remove(message).catch(this.onError);
+    onDisconnect(message).cancel().catch(this.onError);
+  }
+
+  private write(signal: unknown) {
     const message = push(this.room);
-    this.sent.push(message);
     // Si l'app est tuée, Firebase efface quand même ce message de lui-même.
     onDisconnect(message).remove().catch(this.onError);
     set(message, {
@@ -59,6 +76,7 @@ export class SignalingChannel {
       data: seal(JSON.stringify(signal), this.key, CONTEXT),
       at: Date.now(),
     }).catch(this.onError);
+    return message;
   }
 
   clearSent() {
@@ -70,5 +88,7 @@ export class SignalingChannel {
   close() {
     this.unsubscribe?.();
     this.clearSent();
+    if (this.live) this.erase(this.live);
+    this.live = null;
   }
 }

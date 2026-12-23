@@ -26,7 +26,7 @@ import { sendCurrentLocation, sharedLocationId, sharedLocationShare, startLocati
 import { isRepairPending, requestRepair } from './sessions';
 import { getMyProfile, saveProfile, shareProfile } from './profile';
 import { acceptFile, closeIncomingFiles, dropIncomingFile, refuseFile, releaseSendService, resumeStalledFiles, sendFile } from './transfers';
-import { AFTER_SEND_MS, PickedFile, WAKE_CHECK_MS } from './types';
+import { AFTER_ACTIVITY_MS, AFTER_SEND_MS, PickedFile, WAKE_CHECK_MS } from './types';
 import { contactForTag, receivePush } from './incoming';
 import { resumeRelayTexts } from './messageIO';
 import { reconcile } from './strategy';
@@ -782,13 +782,24 @@ class ChatManager extends ChatCore {
     sendEvent(this, contact, strong ? { action: 'thought', id: '', at, strong: true } : { action: 'thought', id: '', at });
   }
 
-  // « Pouce contre pouce » : seulement en direct (c'est un geste du moment, jamais stocké ni poussé).
-  // Rend false si l'autre téléphone n'est pas joignable en direct.
+  // « Pouce contre pouce » : un geste du moment, jamais stocké ni poussé. Il part en direct et, en
+  // double, par Firebase (chiffré) : l'autre le voit même si la connexion directe manque.
+  // Rend false si la connexion directe n'est pas ouverte.
   sendThumb(contact: string, down: boolean): boolean {
     const peer = this.links.get(contact)?.peer;
-    if (!peer?.isOpen()) return false;
-    peer.send({ type: 'thumb', state: down ? 'down' : 'up' });
-    return true;
+    if (!peer) return false;
+    return peer.sendLive({ type: 'thumb', state: down ? 'down' : 'up', at: Date.now(), gap: this.thumbSync(contact).gap() });
+  }
+
+  // L'écran Pense à toi est ouvert : la connexion avec l'autre est ouverte et gardée (rappelé régulièrement).
+  keepThumbReady(contact: string) {
+    this.keepConnected(contact, AFTER_ACTIVITY_MS);
+    reconcile(this);
+  }
+
+  // Dans combien de temps tombe le prochain battement commun aux deux téléphones.
+  untilThumbBeat(contact: string, period: number) {
+    return this.thumbSync(contact).untilBeat(Date.now(), period);
   }
 
   // « Pouce contre pouce » : poser son pouce appelle l'autre par une notification (push compris, même
