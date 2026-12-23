@@ -263,7 +263,9 @@ function receiveTyping(core: ChatCore, contact: string, state: unknown) {
 
 // Nébula, « pouce contre pouce » : son pouce posé, rafraîchi tant qu'il reste posé. Sans nouvelle au
 // bout de ce délai (connexion coupée, app quittée), il est considéré comme levé.
-export const THUMB_TTL_MS = 3000;
+// Assez long pour qu'un rafraîchissement en retard (réseau lent) ne le fasse pas clignoter ; lever le pouce
+// l'annonce tout de suite.
+export const THUMB_TTL_MS = 5000;
 
 function receiveThumb(core: ChatCore, contact: string, down: boolean) {
   if (down) {

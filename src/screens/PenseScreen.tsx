@@ -40,6 +40,8 @@ const RING_STAGGER = 180;
 // Le lys bat une fois, doucement, sans dépasser sa taille de repos au retour.
 const BEAT = [1.12, 1, 1.06, 1];
 const THUMB_REFRESH_MS = 1200;
+// Un pouce qui bouge peut perdre le contact un court instant : il n'est levé qu'après ce délai.
+const LIFT_GRACE_MS = 300;
 const BUZZ_MS = 700;
 const HOLD_MS = 800;
 const HOLD_R = 96;
@@ -135,6 +137,8 @@ export function PenseScreen({ contact, onBack }: Props) {
     beat.set(withSequence(...BEAT.map((value) => withTiming(strong ? 1 + (value - 1) * 1.6 : value, { duration: 220, easing: EASE }))));
     if (strong) [180, 360].forEach((at) => setTimeout(() => haptics.success(), at));
   };
+  const sendLatest = useRef(send);
+  sendLatest.current = send;
   const lift = useSharedValue(0);
   const beatStyle = useAnimatedStyle(() => ({ transform: [{ scale: beat.get() }, { translateY: lift.get() }] }));
 
@@ -148,20 +152,28 @@ export function PenseScreen({ contact, onBack }: Props) {
     holdTimers.current = [];
   };
   useEffect(() => clearHold, []);
+  // Compté ici et non par onLongPress, qui s'annule dès que le doigt bouge de quelques points.
+  const heldFully = useRef(false);
   const holdIn = () => {
     hold.set(withTiming(1, { duration: HOLD_MS, easing: Easing.linear }));
-    holdTimers.current = [200, 400, 600].map((at) => setTimeout(() => haptics.tick(), at));
+    heldFully.current = false;
+    holdTimers.current = [
+      ...[200, 400, 600].map((at) => setTimeout(() => haptics.tick(), at)),
+      setTimeout(() => {
+        heldFully.current = true;
+        sendLatest.current(true);
+      }, HOLD_MS),
+    ];
   };
   const holdOut = () => {
     clearHold();
     hold.set(withTiming(0, { duration: 200 }));
   };
   const holdArc = useAnimatedProps(() => ({ strokeDashoffset: HOLD_CIRCUMFERENCE * (1 - hold.get()) }));
-  const sendLatest = useRef(send);
-  sendLatest.current = send;
   const fling = () => sendLatest.current();
   const flingGesture = usePanGesture({
-    activeOffsetY: [-14, 14],
+    // Vers le haut seulement, et franchement : un pouce qui bouge un peu ne coupe pas le maintien.
+    activeOffsetY: [-32, 10000],
     onUpdate: (event) => {
       'worklet';
       lift.set(Math.min(0, event.translationY) * 0.5);
@@ -182,18 +194,34 @@ export function PenseScreen({ contact, onBack }: Props) {
   const theirs = chat.isThumbDown(contact.publicKey);
   const together = mine && theirs;
   const refresh = useRef<ReturnType<typeof setInterval> | null>(null);
-  const press = (down: boolean) => {
-    setMine(down);
-    if (refresh.current) clearInterval(refresh.current);
-    refresh.current = null;
-    const reached = chat.sendThumb(contact.publicKey, down);
-    setUnreachable(down && !reached);
-    if (down) {
-      haptics.select();
-      // L'autre est prévenu par une notification, même app fermée (une fois par minute au plus).
-      chat.callThumb(contact.publicKey);
-      refresh.current = setInterval(() => chat.sendThumb(contact.publicKey, true), THUMB_REFRESH_MS);
+  const lifting = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // À chaque rafraîchissement, on sait si l'autre est joignable : le texte suit dès qu'il arrive ou repart.
+  const tell = () => setUnreachable(!chat.sendThumb(contact.publicKey, true));
+  const thumbDown = () => {
+    // Le contact s'est perdu un instant (le pouce a roulé) : rien n'a changé, on continue.
+    if (lifting.current) {
+      clearTimeout(lifting.current);
+      lifting.current = null;
+      return;
     }
+    if (refresh.current) return;
+    setMine(true);
+    haptics.select();
+    tell();
+    // L'autre est prévenu par une notification, même app fermée (une fois par minute au plus).
+    chat.callThumb(contact.publicKey);
+    refresh.current = setInterval(tell, THUMB_REFRESH_MS);
+  };
+  const thumbUp = () => {
+    if (!refresh.current || lifting.current) return;
+    lifting.current = setTimeout(() => {
+      lifting.current = null;
+      if (refresh.current) clearInterval(refresh.current);
+      refresh.current = null;
+      setMine(false);
+      setUnreachable(false);
+      chat.sendThumb(contact.publicKey, false);
+    }, LIFT_GRACE_MS);
   };
   // Écran ouvert : un appel du pouce reçu ici ne fait pas de notification (il arrive en direct).
   useEffect(() => {
@@ -202,6 +230,7 @@ export function PenseScreen({ contact, onBack }: Props) {
   }, []);
   useEffect(() => () => {
     if (refresh.current) clearInterval(refresh.current);
+    if (lifting.current) clearTimeout(lifting.current);
     chat.sendThumb(contact.publicKey, false);
   }, [contact.publicKey]);
   // Ensemble : les deux téléphones vibrent doucement, au même rythme, tant que les pouces restent posés.
@@ -266,7 +295,9 @@ export function PenseScreen({ contact, onBack }: Props) {
           </Svg>
           <GestureDetector gesture={flingGesture}>
             <Pressable
-              onPress={() => send()}
+              onPress={() => {
+                if (!heldFully.current) send();
+              }}
               onPressIn={() => {
                 holdIn();
                 lilyLight.onPressIn();
@@ -275,11 +306,6 @@ export function PenseScreen({ contact, onBack }: Props) {
                 holdOut();
                 lilyLight.onPressOut();
               }}
-              onLongPress={() => {
-                clearHold();
-                send(true);
-              }}
-              delayLongPress={HOLD_MS}
               accessibilityRole="button"
               accessibilityLabel={t('pense.envoyer')}
               style={({ pressed }) => [styles.button, pressed && styles.pressed]}
@@ -317,16 +343,22 @@ export function PenseScreen({ contact, onBack }: Props) {
           </View>
         </View>
         <Text style={styles.thumbText}>{thumbText}</Text>
-        <Pressable
-          onPressIn={() => press(true)}
-          onPressOut={() => press(false)}
+        {/* Le pouce posé garde la zone jusqu'à ce qu'il se lève : il peut rouler ou glisser à côté sans la
+            lâcher (un bouton ordinaire s'arrêtait dès que le doigt sortait un peu). */}
+        <View
+          onStartShouldSetResponder={() => true}
+          onResponderTerminationRequest={() => false}
+          onResponderGrant={thumbDown}
+          onResponderRelease={thumbUp}
+          onResponderTerminate={thumbUp}
+          accessible
           accessibilityRole="button"
           accessibilityLabel={t('pense.poser')}
           style={[styles.hold, mine && styles.holdOn]}
         >
           {mine && <LiquidFill look="tourbillon" tone="rose" />}
           <Text style={[styles.holdLabel, mine && styles.holdLabelOn]}>{t('pense.poser')}</Text>
-        </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -507,8 +539,8 @@ const useStyles = createStyles((colors) => ({
   },
   hold: {
     overflow: 'hidden',
-    height: 48,
-    borderRadius: 24,
+    height: 84,
+    borderRadius: 32,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
