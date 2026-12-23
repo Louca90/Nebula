@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withDelay } from 'react-native-reanimated';
 
 import { spring, timing } from '../../motion';
-import { fixed } from '../../theme';
+import { fixed, textSheet } from '../../theme';
 import { arcOffsets } from './arc';
 
 const ITEM = 50;
@@ -49,7 +49,7 @@ export function ReactionArc({ x, y, emojis, selected }: { x: number; y: number; 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   veil: { backgroundColor: fixed.scrim },
   anchor: { position: 'absolute', width: ITEM, height: ITEM },
   item: {

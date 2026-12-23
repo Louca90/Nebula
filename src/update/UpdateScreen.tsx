@@ -1,25 +1,34 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { AppState, BackHandler, Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { ArrowRight, Download, ExternalLink, LogOut, RotateCw, Settings } from 'lucide-react-native';
 
 import { formatSize } from '../chat/files';
 import { LilyFill } from '../components/Lily';
-import { Button, Screen, useNavigationBarHeight } from '../components/ui';
-import { createStyles, fixed, radius, spacing, useColors } from '../theme';
-import { DownloadButton } from '../components/morph';
-import { Backdrop } from '../components/nebula';
+import { Screen, useNavigationBarHeight } from '../components/ui';
+import { FORCE, OUTER, passing, pulse, sway, Y, type Light } from '../light/arcs';
+import { LightView } from '../light/LightView';
+import { LightPage, Rise, startClock, useUnits } from '../light/page';
+import { LightButton, SwapText } from '../light/parts';
+import { createStyles, fixed } from '../theme';
 import { Release } from './release';
 import { canSkipUpdate, getInstallPermission, previewUpdateScreen, requestInstallPermission, skipUpdateOnce, startUpdate, useUpdateState } from './updates';
 import { t } from '../i18n';
+import { useSharedValue } from 'react-native-reanimated';
 
+// Planche « Une seule lumière », Mise à jour : un horizon bleu qui respire sous le texte, et qui se lève avec le
+// téléchargement. Deux boutons de la même taille.
 // Plein écran et bloquant : ni le bouton retour ni le geste ne le ferment. On met à jour, ou on quitte.
 export function UpdateScreen({ release }: { release: Release }) {
-  const colors = useColors();
   const styles = useStyles();
   const update = useUpdateState();
   const { phase, progress, error, preview } = update;
   const bottom = useNavigationBarHeight();
-  const busy = phase === 'downloading' || phase === 'verifying';
+  const { tall, k } = useUnits();
+  const clock = useSharedValue(0);
+  useEffect(() => startClock(clock), [clock]);
+  const loading = phase === 'downloading';
+  const checking = phase === 'verifying';
+  const ready = phase === 'installing';
+  const done = checking || ready;
 
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => true);
@@ -34,130 +43,100 @@ export function UpdateScreen({ release }: { release: Release }) {
     return () => subscription.remove();
   }, [phase]);
 
-  const status =
-    phase === 'downloading'
-      ? t('maj.telechargement', { pourcent: Math.round(progress * 100) })
-      : phase === 'verifying'
-        ? t('maj.verification')
-        : phase === 'installing'
-          ? t('maj.confirmer')
-          : phase === 'permission'
-            ? t('maj.autoriser')
-            : phase === 'failed'
-              ? t('maj.echec', { erreur: error ?? '' })
-              : null;
+  // L'horizon est posé aux trois quarts de l'écran ; téléchargé, il est monté derrière le texte.
+  const risen = done ? 1 : loading ? progress : 0;
+  const light = useMemo<Light>(
+    () => ({
+      arc: [0.5, tall * (0.757 - 0.442 * risen), -90, 0.5 + 0.6 * risen, 0.3, 0.05 + 0.3 * risen, 0.65, 0.8 + 0.15 * risen],
+      color: 'bleu',
+      idle: risen > 0 ? [] : [...sway(Y, 0.045, 8), ...pulse(OUTER, 0.35, 8), ...pulse(FORCE, 0.2, 8)],
+      glint: risen > 0 ? [] : passing(8, 0.7),
+      speed: risen > 0 ? 0.2 : 0.06,
+    }),
+    [risen, tall],
+  );
+
+  const total = formatSize(release.apkSize);
+  const detail =
+    loading ? t('lumiere.majFait', { fait: formatSize(release.apkSize * progress), total })
+    : checking ? t('maj.verification')
+    : ready ? t('maj.confirmer')
+    : phase === 'permission' ? t('maj.autoriser')
+    : phase === 'failed' ? t('maj.echec', { erreur: error ?? '' })
+    : t('lumiere.majVersion', { version: release.version, taille: total });
 
   return (
     <Screen>
-      {/* Nébula : le fond Améthyste à grain de la planche « Nouveautés ». */}
-      <Backdrop kind="amethyste" />
-      <View style={[styles.content, { paddingBottom: bottom }]}>
-        {/* Nébula : le lys se remplit avec le téléchargement, pâle au départ, plein quand tout est arrivé. */}
-        <View style={styles.icon} accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}>
-          <LilyFill size={76} color={colors.text} trackColor={fixed.thumbTrack} progress={phase === 'downloading' ? progress : 1} />
+      <LightView light={light} />
+      <LightPage pageKey={null} clock={clock}>
+        <View style={[styles.content, { paddingBottom: bottom + 24 }]}>
+          {/* Le lys se remplit avec le téléchargement, pâle au départ, plein quand tout est arrivé. */}
+          <Rise i={0} style={styles.lily}>
+            <View accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round((loading ? progress : 1) * 100) }}>
+              <LilyFill size={76 * k} color={fixed.light.ink} trackColor={fixed.light.dot} progress={loading ? progress : 1} />
+            </View>
+          </Rise>
+          <Rise i={1} style={styles.big}>
+            {loading ? (
+              <SwapText id="number" text={String(Math.round(progress * 100))} style={[styles.number, { fontSize: 112 * k, lineHeight: 118 * k }]} />
+            ) : (
+              <SwapText text={done ? t('lumiere.majPrete') : t('maj.disponible')} style={[styles.title, { fontSize: 38 * k, lineHeight: 41 * k }]} />
+            )}
+          </Rise>
+          <Rise i={2}>
+            <SwapText id={loading ? 'loading' : detail} text={detail} style={[styles.detail, phase === 'failed' && styles.failed]} />
+          </Rise>
+          <Rise i={3} style={styles.notes}>
+            {!loading && !done && (
+              <ScrollView contentContainerStyle={styles.notesIn} showsVerticalScrollIndicator={false}>
+                <Text style={styles.notesText}>{release.summary || t('maj.prete')}</Text>
+                <Pressable onPress={() => Linking.openURL(release.pageUrl)} hitSlop={8} accessibilityRole="link">
+                  <Text style={styles.link}>{t('maj.toutLeDetail')}</Text>
+                </Pressable>
+                {preview && (
+                  <Pressable onPress={() => previewUpdateScreen(false)} hitSlop={8} accessibilityRole="button">
+                    <Text style={styles.link}>{t('maj.fermerApercu')}</Text>
+                  </Pressable>
+                )}
+              </ScrollView>
+            )}
+          </Rise>
+          <Rise i={4} style={styles.buttons}>
+            {phase === 'permission' ? (
+              <LightButton label={t('commun.ouvrirReglages')} color="bleu" icon="go" onPress={requestInstallPermission} />
+            ) : phase === 'failed' ? (
+              <LightButton label={t('maj.reessayer')} color="bleu" icon="turn" onPress={startUpdate} />
+            ) : (
+              <LightButton
+                label={ready ? t('maj.installer') : checking ? t('lumiere.majVerif') : loading ? t('lumiere.majEnCours') : t('maj.mettreAJour')}
+                color="bleu"
+                icon={ready ? 'check' : loading || checking ? undefined : 'down'}
+                progress={loading ? progress : 1}
+                onPress={() => {
+                  if (!loading && !checking) startUpdate();
+                }}
+              />
+            )}
+            {phase === 'failed' && canSkipUpdate(update) && <LightButton label={t('maj.continuer')} icon="go" onPress={skipUpdateOnce} />}
+            <LightButton label={t('maj.quitter')} icon="out" onPress={() => BackHandler.exitApp()} />
+          </Rise>
         </View>
-        <Text style={styles.title}>{t('maj.disponible')}</Text>
-        <Text style={styles.version}>{t('commun.version')} {release.version} · {formatSize(release.apkSize)}</Text>
-
-        <ScrollView style={styles.notes} contentContainerStyle={styles.notesContent}>
-          <Text style={styles.notesText}>{release.summary || t('maj.prete')}</Text>
-        </ScrollView>
-        <Pressable onPress={() => Linking.openURL(release.pageUrl)} hitSlop={8} style={styles.link}>
-          <ExternalLink size={16} color={colors.text} strokeWidth={1.75} />
-          <Text style={styles.linkText}>{t('maj.toutLeDetail')}</Text>
-        </Pressable>
-
-        {status && <Text style={[styles.status, phase === 'failed' && styles.statusError]}>{status}</Text>}
-        <View style={styles.actions}>
-          {phase === 'permission' ? (
-            <Button label={t('commun.ouvrirReglages')} icon={Settings} onPress={requestInstallPermission} />
-          ) : phase === 'failed' ? (
-            <Button label={t('maj.reessayer')} icon={RotateCw} onPress={startUpdate} />
-          ) : (
-            // Le bouton s'aplatit en barre pendant le téléchargement et la vérification, puis dit « Installer ».
-            <DownloadButton
-              label={phase === 'installing' ? t('maj.installer') : t('maj.mettreAJour')}
-              progress={busy ? (phase === 'downloading' ? progress : 1) : null}
-              tone={phase === 'installing' ? 'vert' : 'bleu'}
-              icon={<Download size={18} color={fixed.white} strokeWidth={2} />}
-              onPress={startUpdate}
-            />
-          )}
-          {phase === 'failed' && canSkipUpdate(update) && (
-            <Button label={t('maj.continuer')} icon={ArrowRight} variant="secondary" onPress={skipUpdateOnce} />
-          )}
-          <Button label={t('maj.quitter')} icon={LogOut} variant="secondary" onPress={() => BackHandler.exitApp()} />
-          {preview && (
-            <Pressable onPress={() => previewUpdateScreen(false)} style={styles.link}>
-              <Text style={styles.linkText}>{t('maj.fermerApercu')}</Text>
-            </Pressable>
-          )}
-        </View>
-      </View>
+      </LightPage>
     </Screen>
   );
 }
 
 const useStyles = createStyles((colors) => ({
-  content: {
-    flex: 1,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg * 2,
-  },
-  icon: {
-    alignSelf: 'flex-start',
-    marginBottom: spacing.lg,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  version: {
-    fontSize: 15,
-    color: colors.textMuted,
-    marginTop: 4,
-    marginBottom: spacing.lg,
-  },
-  notes: {
-    flexGrow: 0,
-    maxHeight: 280,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  notesContent: {
-    padding: spacing.md,
-  },
-  notesText: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.text,
-  },
-  link: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-  },
-  linkText: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: colors.text,
-    textDecorationLine: 'underline',
-  },
-  status: {
-    fontSize: 15,
-    color: colors.textMuted,
-    marginBottom: spacing.sm,
-  },
-  statusError: {
-    color: colors.danger,
-  },
-
-  actions: {
-    marginTop: 'auto',
-    gap: spacing.sm,
-    paddingBottom: spacing.md,
-  },
+  content: { flex: 1, paddingHorizontal: 20 },
+  lily: { marginTop: 48, alignItems: 'center' },
+  big: { marginTop: 24, minHeight: 132, alignItems: 'center', justifyContent: 'center' },
+  title: { maxWidth: 280, fontWeight: '600', letterSpacing: -1, textAlign: 'center', color: colors.text },
+  number: { fontWeight: '500', letterSpacing: -8, textAlign: 'center', fontVariant: ['tabular-nums'], color: colors.text },
+  detail: { fontSize: 16, lineHeight: 22, textAlign: 'center', fontVariant: ['tabular-nums'], color: fixed.light.label },
+  failed: { color: colors.danger },
+  notes: { flex: 1, marginTop: 18, marginBottom: 18 },
+  notesIn: { alignItems: 'center', gap: 12 },
+  notesText: { fontSize: 15, lineHeight: 22, textAlign: 'center', color: colors.textMuted },
+  link: { fontSize: 15, fontWeight: '500', paddingVertical: 4, color: colors.text },
+  buttons: { gap: 10 },
 }));

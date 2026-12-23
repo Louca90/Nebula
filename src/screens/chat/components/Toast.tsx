@@ -4,7 +4,7 @@ import Reanimated, { ReduceMotion, useAnimatedProps, useAnimatedStyle, useShared
 import Svg, { Path } from 'react-native-svg';
 
 import { EASE } from '../../../motion';
-import { LiquidFill } from '../../../components/liquid';
+import { ToneFill } from '../../../light/parts';
 import { createStyles, fixed, spacing } from '../../../theme';
 import type { Tone } from '../../../tones';
 
@@ -41,7 +41,7 @@ export function Toast({ text, token, tone = 'vert' }: { text: string; token: num
   return (
     <Reanimated.View pointerEvents="none" accessibilityLiveRegion="polite" style={[styles.toast, style]}>
       <View style={styles.badge}>
-        <LiquidFill sheen tone={tone} />
+        <ToneFill tone={tone} />
         <Svg width={16} height={16} viewBox="0 0 24 24">
           <AnimatedPath d="M5 12.5 10 17 19 7" fill="none" stroke={fixed.white} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={CHECK_LENGTH} animatedProps={check} />
         </Svg>

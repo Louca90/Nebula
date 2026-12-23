@@ -72,12 +72,12 @@ const light: Palette = {
 const dark: Palette = {
   scheme: 'dark',
   background: '#0B0B0C',
-  surface: '#161618',
-  elevated: '#16121E',
-  elevatedActive: '#2A2A2E',
-  border: '#222226',
+  surface: '#17161A',
+  elevated: '#232127',
+  elevatedActive: '#36333C',
+  border: '#2A282F',
   text: '#F2F2F0',
-  textMuted: '#8E8E93',
+  textMuted: '#A6A3AD',
   onDarkMuted: '#B8B8B8',
   onDarkTrack: '#4A4A4A',
   overlay: 'rgba(0, 0, 0, 0.7)',
@@ -144,20 +144,17 @@ export const fixed = {
   tabBarShadow: 'rgba(0, 0, 0, 0.35)',
   tabBarFallback: 'rgba(20, 16, 28, 0.94)',
   // Planches Elvira : surfaces posées sur les fonds à grain (sombres, un peu transparentes, sans flou).
-  card: 'rgba(20, 16, 28, 0.78)',
-  tile: 'rgba(34, 28, 46, 0.82)',
+  card: '#17161A',
+  tile: '#232127',
   cardText: '#E5E5E7',
   lilac: '#B9A3E3',
   lilacDeep: '#5B3FA0',
   // Pastille d'un sélecteur à onglets (planches « Médias », « Réglages »).
   segment: '#2E2E33',
   // Boutons sur fond à grain (planche « Boutons ») : Grain lilas et Fumé sombre.
-  grainButton: '#D9CCF7',
-  onGrainButton: '#140B26',
-  smokeButton: 'rgba(10, 6, 20, 0.42)',
-  smokeEdge: 'rgba(255, 255, 255, 0.14)',
-  grainHighlight: 'rgba(255, 255, 255, 0.7)',
-  grainShadow: 'rgba(40, 10, 90, 0.45)',
+  grainButton: '#E6DDF5',
+  onGrainButton: '#241645',
+  smokeButton: '#232127',
   // Planche « Interactions » : la lueur sous le doigt sur les boutons sombres, le fond qui s'éveille
   // sous une carte, le reflet qui traverse un bouton au lâcher, et l'ombre des ronds d'appel.
   pressGlow: '#D9CCF7',
@@ -195,9 +192,35 @@ export const fixed = {
   sensor: 'rgba(255, 255, 255, 0.07)',
   ridgeIdle: 'rgba(255, 255, 255, 0.18)',
   // Appel audio (planche « Appel ») : boutons au repos, translucides sur le fond à grain.
-  callButton: 'rgba(255, 255, 255, 0.1)',
+  callButton: '#232127',
   // Texte secondaire posé sur les fonds à grain (planche « Bienvenue »).
   cardTextSoft: '#DCD5E8',
+  // Planche « Une seule lumière » : les gris des surfaces, du plus sombre au plus clair, et les textes.
+  light: {
+    surface: '#17161A',
+    raised: '#232127',
+    small: '#1E1C21',
+    sheetButton: '#36333C',
+    bar: 'rgba(23, 22, 26, 0.95)',
+    ink: '#F2F2F0',
+    onInk: '#121114',
+    soft: '#A6A3AD',
+    label: '#D6D3DC',
+    idle: '#85818D',
+    line: 'rgba(255, 255, 255, 0.07)',
+    lilac: '#B9A3E3',
+    pale: '#E6DDF5',
+    onPale: '#241645',
+    dot: 'rgba(255, 255, 255, 0.22)',
+    glass: 'rgba(18, 14, 28, 0.6)',
+    thumb: 'rgba(27, 25, 31, 0.95)',
+    face: '#3A3150',
+    onFace: '#E9E0FB',
+    recording: '#D8363F',
+    hangUp: '#C22F36',
+    switchOn: '#7450D8',
+    switchOff: '#2D2B32',
+  },
   // Nébula, suivi du cycle : un rose poudré (plus doux que le cœur des réactions) pour les règles, le
   // lilas des planches pour la fertilité. Texte sombre lisible sur le rose plein.
   // Création d'un sticker : le voile posé hors du contour (noir violacé des planches).
@@ -330,6 +353,23 @@ function scaleText<T extends NamedStyles<T>>(styles: T, scale: number): T {
   return out as T;
 }
 
+// La police de la planche « Une seule lumière » (Host Grotesk, voir plugins/with-app-font.js) : posée sur
+// chaque style de texte qui n'en demande pas une autre. Les graisses 800 et 900 prennent la plus forte.
+export const FONT = 'HostGrotesk';
+function withFont<T extends NamedStyles<T>>(styles: T): T {
+  const out: Record<string, unknown> = {};
+  for (const [name, style] of Object.entries(styles) as [string, Record<string, unknown>][]) {
+    const text = 'fontSize' in style || 'fontWeight' in style;
+    out[name] = text && !('fontFamily' in style) ? { fontFamily: FONT, ...style } : style;
+  }
+  return out as T;
+}
+
+// Comme StyleSheet.create, avec la police de l'app : pour les styles qui ne dépendent pas du thème.
+export function textSheet<T extends NamedStyles<T>>(styles: T): T {
+  return StyleSheet.create(withFont(styles));
+}
+
 // Des styles qui dépendent de la palette, créés une seule fois par thème et par taille de texte.
 export function createStyles<T extends NamedStyles<T>>(factory: (colors: Palette) => T) {
   const cache = new Map<Palette, Map<number, T>>();
@@ -343,7 +383,7 @@ export function createStyles<T extends NamedStyles<T>>(factory: (colors: Palette
     }
     let styles = bySize.get(index);
     if (!styles) {
-      styles = StyleSheet.create(scaleText(factory(colors), TEXT_SCALES[index]));
+      styles = StyleSheet.create(scaleText(withFont(factory(colors)), TEXT_SCALES[index]));
       bySize.set(index, styles);
     }
     return styles;
@@ -357,7 +397,7 @@ export function useMediaColors(): Palette {
 }
 
 export function createMediaStyles<T extends NamedStyles<T>>(factory: (colors: Palette) => T) {
-  const styles = StyleSheet.create(factory(light));
+  const styles = StyleSheet.create(withFont(factory(light)));
   return function useStyles(): T {
     return styles;
   };

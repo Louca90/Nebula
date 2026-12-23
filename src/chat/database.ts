@@ -533,6 +533,16 @@ export function getContactState(contact: string): 'active' | 'pending' | null {
 
 // Nébula : vrai si c'est ce téléphone qui a accepté la demande de liaison de ce contact (elle, d'après la
 // prise en main : lui scanne son code, elle accepte). Sert à deviner qui note son cycle, sans rien demander.
+// Le plus ancien signe d'un contact : sa demande acceptée, ou le tout premier message encore gardé.
+export function firstTraceOf(contact: string): number | null {
+  const row = db().getFirstSync<{ at: number | null }>(
+    "SELECT MIN(at) AS at FROM (SELECT MIN(created_at) AS at FROM messages WHERE contact = ? UNION ALL SELECT MIN(at) AS at FROM pairing_requests WHERE from_key = ? AND state = 'accepted')",
+    contact,
+    contact,
+  );
+  return row?.at ?? null;
+}
+
 export function acceptedPairingFrom(contact: string): boolean {
   return !!db().getFirstSync<{ one: number }>("SELECT 1 AS one FROM pairing_requests WHERE from_key = ? AND state = 'accepted' LIMIT 1", contact);
 }

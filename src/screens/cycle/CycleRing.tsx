@@ -10,7 +10,7 @@ import { DAY_MS, dayInfo, dayStart, Phase } from '../../couple/cycleMath';
 import { haptics } from '../../haptics';
 import { dateLocale, t } from '../../i18n';
 import { spring } from '../../motion';
-import { fixed } from '../../theme';
+import { fixed, textSheet } from '../../theme';
 
 const BEAD = 24;
 const TICK = 9;
@@ -158,7 +158,7 @@ export function CycleRing({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 48 },
   day: { fontSize: 46, fontWeight: '800', color: fixed.white, letterSpacing: -1, fontVariant: ['tabular-nums'] },
   line: { marginTop: 2, fontSize: 14, color: fixed.mutedLight, textAlign: 'center' },

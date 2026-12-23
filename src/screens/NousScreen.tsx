@@ -1,66 +1,62 @@
 import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, PermissionsAndroid, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Reanimated, { cancelAnimation, Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { Image, PermissionsAndroid, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import Reanimated, { cancelAnimation, Easing, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Svg, { Path } from 'react-native-svg';
+import { EyeOff, Navigation } from 'lucide-react-native';
 
-import { chat } from '../chat/manager';
-import { acceptedPairingFrom, describeMessage, getContactProfile, getConversationSettings, getMutedKinds, getLastMessage, getLocationMessages, getMediaMessages, getPendingRequests, getUnreadCounts, Message, PairingRequest } from '../chat/database';
 import { lastKnownLocation } from '../../modules/pear-native';
+import { acceptedPairingFrom, describeMessage, getContactProfile, getConversationSettings, getLastMessage, getLocationMessages, getMediaMessages, getMutedKinds, getPendingRequests, getUnreadCounts, type Message, type PairingRequest } from '../chat/database';
+import { getDisplayName } from '../chat/displayName';
+import { useHiddenMedia } from '../chat/hiddenMedia';
 import { distanceKm, formatDistance, isSharing, LOCATION_DURATIONS, parseLocationText } from '../chat/location';
-import { cycleOwner, cycleSummary, useCycle } from '../couple/cycle';
-import { MoodId, MOODS, useMoods } from '../couple/mood';
-import { lastMoodReset, moodSheetRequests, subscribeMoodSheet, takeMoodSheetRequest } from '../couple/moodAsk';
-import { MoodIcon } from '../components/MoodIcon';
+import { chat } from '../chat/manager';
+import { useMediaPreview } from '../chat/media';
+import { useRecentBlur } from '../chat/recentBlur';
+import { useBottomBarSpace } from '../components/BottomBar';
+import { Equalizer } from '../components/Equalizer';
 import { MoodWheel } from '../components/gestures/MoodWheel';
-import { usePressScale } from '../components/gestures/press';
+import { PositionRail } from '../components/gestures/PositionRail';
+import { railStop } from '../components/gestures/rail';
+import { ReactionArc } from '../components/gestures/ReactionArc';
 import { RollingText } from '../components/gestures/RollingText';
 import { VinylCover } from '../components/gestures/Vinyl';
-import { clampCenter, wheelIndex } from '../couple/moodWheel';
-import { PositionRail } from '../components/gestures/PositionRail';
-import { QuickReplies } from '../components/gestures/QuickReplies';
-import { ReactionArc } from '../components/gestures/ReactionArc';
-import { arcIndex, arcOffsets } from '../components/gestures/arc';
-import { LIKE } from './chat/constants';
-import { openFrom } from '../navigation/pageOrigin';
-import { railStop } from '../components/gestures/rail';
-import { Camera, ChevronRight, Reply, Droplet, EyeOff, MapPin, MessageCircle, Music, Navigation, Phone, Plus } from 'lucide-react-native';
-import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
-import { Equalizer } from '../components/Equalizer';
-import { Sheet } from '../components/Sheet';
-import { haptics } from '../haptics';
-import { log } from '../log';
-import type { PairMode } from '../components/PairSheet';
-import { useMediaPreview } from '../chat/media';
-import { useBottomBarSpace } from '../components/BottomBar';
 import { Lily } from '../components/Lily';
-import { Card, GrainButton } from '../components/nebula';
-import { OnlineRing, useRingArrival } from '../components/OnlineRing';
-import { Avatar, useInsets } from '../components/ui';
-import { PressGlow, PressWake, usePressLight } from '../components/pressLight';
-import { callFrom, peekFrom } from '../components/popMenu';
-import { useFollow } from '../components/follow';
-import { LiquidFill } from '../components/liquid';
-import { HoldRing } from './chat/components/HoldRing';
-import { ephemeralLabel } from './chat/format';
-import { dateLocale, t } from '../i18n';
-import { enterUp, spring } from '../motion';
-import { Contact } from '../storage';
-import { useScrollTopOnReselect } from '../navigation/tabReselect';
-import { createStyles, fixed, useColors } from '../theme';
-import { relativeTime } from './home/listFormat';
-import { daysUntil, useNextDate } from '../couple/dates';
-import { useThoughtsToday } from '../couple/thoughts';
-import { BackgroundCard } from './nous/BackgroundCard';
-import { getDisplayName } from '../chat/displayName';
+import { MoodIcon } from '../components/MoodIcon';
 import { PageBackdrop } from '../components/PageBackdrop';
-import { useRecentBlur } from '../chat/recentBlur';
-import { useHiddenMedia } from '../chat/hiddenMedia';
-import { loadViewerMedia, MediaViewer, Viewing } from './chat/components/MediaViewer';
+import type { PairMode } from '../components/PairSheet';
+import { callFrom, peekFrom } from '../components/popMenu';
+import { Sheet } from '../components/Sheet';
+import { useInsets } from '../components/ui';
+import { cycleOwner, cycleSummary, useCycle } from '../couple/cycle';
+import { daysUntil, useNextDate } from '../couple/dates';
+import { type MoodId, MOODS, useMoods } from '../couple/mood';
+import { lastMoodReset, moodSheetRequests, subscribeMoodSheet, takeMoodSheetRequest } from '../couple/moodAsk';
+import { clampCenter, wheelIndex } from '../couple/moodWheel';
+import { linkedSince } from '../couple/together';
+import { useThoughtStats } from '../couple/thoughts';
+import { haptics } from '../haptics';
+import { dateLocale, t } from '../i18n';
+import { Glyph, type GlyphName } from '../light/Glyph';
+import { Glide, Rise, useInFront, useLightScroll, useUnits } from '../light/page';
+import { Face, Idle, LightButton, Round, SwapText, usePress } from '../light/parts';
+import { log } from '../log';
+import { enterUp } from '../motion';
+import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
+import { useScrollTopOnReselect } from '../navigation/tabReselect';
+import type { Contact } from '../storage';
+import { createStyles, fixed, useColors } from '../theme';
+import { HoldRing } from './chat/components/HoldRing';
+import { loadViewerMedia, MediaViewer, type Viewing } from './chat/components/MediaViewer';
+import { LIKE } from './chat/constants';
+import { ephemeralLabel } from './chat/format';
+import { relativeTime } from './home/listFormat';
+import { BackgroundCard } from './nous/BackgroundCard';
+import { Hero, heroLight, type HeroMode, heroModes } from './nous/Hero';
+import { ARC_EMOJIS, LastMessage } from './nous/LastMessage';
 
-// Onglet Nous : la planche « Elvira · Accueil ». Sa photo, son état, la conversation, Pense à toi,
-// le compte à rebours et les médias partagés, sur le fond Horizon.
+// Onglet Nous : la planche « Une seule lumière ». En haut, sa photo et son état ; puis un seul grand signe posé
+// dans la lumière (les jours avant de se revoir, les jours liés, les pensées, son humeur), son dernier message
+// en vraie bulle, et quatre gestes. Plus bas, en faisant défiler : la journée et les médias partagés.
 type Props = {
   contacts: Contact[];
   // reply : la carte du dernier message a été glissée vers la droite (répondre à son dernier message).
@@ -82,14 +78,8 @@ type Props = {
 };
 
 const REFRESH_MS = 900;
-const AVATAR = 72;
-const CARD_REPLY = 96;
-const CARD_AWAY = 480;
-// Un appui long ne doit jamais ouvrir la conversation au lâcher : c'est l'arc de réactions qui le prend.
-const HOLD_NOTHING = () => {};
-// Les réactions de l'arc (appui long sur la carte du dernier message).
-const ARC_EMOJIS = ['❤️', '😂', '😮', '😢'] as const;
-const ARC_POINTS = arcOffsets(ARC_EMOJIS.length);
+const AVATAR = 44;
+const SIDE = 20;
 // Les trois crans du rail Position : 15 min, 1 h, 8 h (les durées de la feuille de partage).
 const RAIL_SECONDS = LOCATION_DURATIONS.slice(0, 3);
 const RAIL_LABELS = [t('position.min15'), t('position.h1'), t('position.h8')];
@@ -97,6 +87,8 @@ const MEDIA_COUNT = 4;
 // Maintien d'une action ronde : l'anneau attend un instant (simple appui) puis se remplit.
 const HOLD_START_MS = 140;
 const QUICK_HOLD_MS = 700;
+// Le titre de la suite dépasse un peu au-dessus de la barre : on voit que la page continue.
+const PEEK = 40;
 type ViewRef = ComponentRef<typeof View>;
 
 // L'heure du dernier message aujourd'hui (« 19:02 »), « hier », puis « il y a 3 j » ou la date.
@@ -144,12 +136,10 @@ function PairInvite({ pending, request, onPair, onRequests }: { pending: boolean
   return (
     <View style={styles.invite}>
       {request && (
-        <Reanimated.View entering={enterUp(10, 300)} style={styles.requestWrap}>
-          <Card style={styles.request}>
-            <Text style={styles.requestTitle}>{t('nous.demandeRecue', { nom: request.name || t('app.contact') })}</Text>
-            <Text style={styles.requestText}>{t('nous.demandeAide')}</Text>
-            <GrainButton variant="liquid" label={t('nous.voirDemande')} onPress={onRequests} />
-          </Card>
+        <Reanimated.View entering={enterUp(10, 300)} style={[styles.requestWrap, styles.request]}>
+          <Text style={styles.requestTitle}>{t('nous.demandeRecue', { nom: request.name || t('app.contact') })}</Text>
+          <Text style={styles.requestText}>{t('nous.demandeAide')}</Text>
+          <LightButton color="violet" label={t('nous.voirDemande')} onPress={onRequests} />
         </Reanimated.View>
       )}
       <StaticLily size={64} color={colors.text} />
@@ -169,8 +159,8 @@ function PairInvite({ pending, request, onPair, onRequests }: { pending: boolean
             ))}
           </View>
           <View style={styles.inviteButtons}>
-            <GrainButton variant="liquid" label={t('nous.scanner')} onPress={() => onPair('scan')} />
-            <GrainButton label={t('nous.montrer')} variant="smoke" onPress={() => onPair('code')} />
+            <LightButton color="violet" icon="camera" label={t('nous.scanner')} onPress={() => onPair('scan')} />
+            <LightButton label={t('nous.montrer')} onPress={() => onPair('code')} />
           </View>
         </>
       )}
@@ -180,9 +170,11 @@ function PairInvite({ pending, request, onPair, onRequests }: { pending: boolean
 
 export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia, onPense, onDates, onCycle, onMusic, onMap, onShareLocation, onCamera, onPair, onRequests }: Props) {
   const styles = useStyles();
-  const colors = useColors();
   const { top } = useInsets();
   const barSpace = useBottomBarSpace();
+  const { width, height, k, u } = useUnits();
+  const onScroll = useLightScroll();
+  const inFront = useInFront();
   useSyncExternalStore(chat.subscribe, chat.getVersion);
   // Rien que vous deux : la première personne liée (une demande en attente sinon).
   const partner = contacts.find((contact) => !contact.pending) ?? contacts[0] ?? null;
@@ -192,8 +184,9 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
     return () => clearInterval(timer);
   }, []);
   const nextDate = useNextDate();
-  const thoughts = useThoughtsToday();
-  const arriving = useRingArrival();
+  const thoughts = useThoughtStats();
+  // L'information montrée en grand : la prochaine date s'il y en a une, sinon les jours liés.
+  const [chosen, setChosen] = useState<HeroMode | null>(null);
   const cycle = useCycle();
   const moods = useMoods();
   const music = useMusic();
@@ -220,7 +213,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
   // Planche 08 : appui long sur la ligne Humeur, la roue sort autour du doigt ; glisser choisit, lâcher
   // envoie, lâcher au centre annule. L'appui simple ouvre toujours la liste des humeurs.
   const root = useRef<ViewRef>(null);
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollRef = useRef<ComponentRef<typeof Reanimated.ScrollView>>(null);
   useScrollTopOnReselect('home', scrollRef);
   // Planche 01 : tirer l'accueil vers le bas redemande sa musique et relit tout ; le rond tourne en lilas.
   const [refreshing, setRefreshing] = useState(false);
@@ -236,65 +229,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
   const hoveredRef = useRef<MoodId | null>(null);
   const wheelUsedAt = useRef(0);
   const pickMoodRef = useRef<(mood: MoodId) => void>(() => {});
-  const messagePress = usePressScale(0.97);
-  // Sous le doigt, le fond de la carte s'éveille et le bouton rond s'allume (planche « Interactions »).
-  const cardLight = usePressLight();
   const photoRef = useRef<ViewRef>(null);
-  const cardRef = useRef<ViewRef>(null);
-  // Planche 03 : glisser la carte du dernier message vers la droite pour lui répondre. La carte suit
-  // le doigt, une flèche grandit derrière ; passé le seuil, un tic, et au lâcher la conversation
-  // s'ouvre prête à répondre.
-  const cardSwipe = useSharedValue(0);
-  const cardArmed = useSharedValue(false);
-  const cardLeaving = useSharedValue(false);
-  const replyRef = useRef<() => void>(() => {});
-  const tick = () => haptics.tick();
-  const replyNow = () => {
-    replyRef.current();
-    // La carte est partie à droite : elle revient à sa place une fois la conversation ouverte.
-    setTimeout(() => cardSwipe.set(0), 600);
-  };
-  const cardGesture = usePanGesture({
-    activeOffsetX: [-10000, 10],
-    failOffsetY: [-20, 20],
-    onUpdate: (event) => {
-      'worklet';
-      // La carte suit le doigt 1:1 sur toute la largeur (avant, elle freinait fort passé le seuil et
-      // paraissait bloquée à mi-chemin).
-      const distance = Math.max(0, event.translationX);
-      cardSwipe.set(distance);
-      const reached = distance >= CARD_REPLY;
-      if (reached !== cardArmed.get()) {
-        cardArmed.set(reached);
-        if (reached) scheduleOnRN(tick);
-      }
-    },
-    onDeactivate: (event) => {
-      'worklet';
-      // Seuil franchi (ou lancer franc vers la droite) : la carte file hors de l'écran avec l'élan du
-      // doigt, puis la conversation s'ouvre.
-      if (!event.canceled && (cardArmed.get() || (event.velocityX > 800 && event.translationX > 40))) {
-        cardLeaving.set(true);
-        cardSwipe.set(withTiming(CARD_AWAY, { duration: 160 }, (finished) => {
-          if (finished) scheduleOnRN(replyNow);
-        }));
-      }
-    },
-    onFinalize: () => {
-      'worklet';
-      cardArmed.set(false);
-      if (cardLeaving.get()) {
-        cardLeaving.set(false);
-        return;
-      }
-      cardSwipe.set(spring(0, 'souple', 0));
-    },
-  });
-  const cardStyle = useAnimatedStyle(() => ({ transform: [{ translateX: cardSwipe.get() }] }));
-  const arrowStyle = useAnimatedStyle(() => {
-    const amount = interpolate(cardSwipe.get(), [12, CARD_REPLY], [0, 1], 'clamp');
-    return { opacity: amount, transform: [{ scale: 0.4 + 0.6 * amount }] };
-  });
   const wheelGesture = usePanGesture({
     activateAfterLongPress: 220,
     runOnJS: true,
@@ -362,57 +297,25 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
       setRail(null);
     },
   });
-  // Planche 03 : appui long sur la carte de son dernier message, les réactions sortent en arc ; le
-  // doigt glisse dessus sans se lever, lâcher sur une réaction l'envoie.
-  const [arc, setArc] = useState<{ x: number; y: number } | null>(null);
-  const [arcPick, setArcPick] = useState<number | null>(null);
-  const arcRef = useRef<number | null>(null);
-  const reactRef = useRef<(emoji: string) => void>(() => {});
-  const arcGesture = usePanGesture({
-    activateAfterLongPress: 300,
-    runOnJS: true,
-    onActivate: (event) => {
-      haptics.action();
-      const { absoluteX, absoluteY } = event;
-      root.current?.measureInWindow((x, y) => setArc({ x: absoluteX - x, y: absoluteY - y }));
-    },
-    onUpdate: (event) => {
-      const index = arcIndex(event.translationX, event.translationY, ARC_POINTS);
-      if (index === arcRef.current) return;
-      arcRef.current = index;
-      setArcPick(index);
-      if (index !== null) haptics.tick();
-    },
-    onDeactivate: (event) => {
-      const index = arcRef.current;
-      if (index !== null && !event.canceled) {
-        haptics.thud();
-        reactRef.current(ARC_EMOJIS[index]);
-      }
-    },
-    onFinalize: () => {
-      arcRef.current = null;
-      setArcPick(null);
-      setArc(null);
-    },
-  });
+  // Maintenir son dernier message : les réactions sortent en arc, par-dessus la page (voir LastMessage).
+  const [arc, setArc] = useState<{ x: number; y: number; picked: number | null } | null>(null);
+  const showArc = (at: { x: number; y: number } | null, picked: number | null) => {
+    if (!at) setArc(null);
+    else root.current?.measureInWindow((x, y) => setArc({ x: at.x - x, y: at.y - y, picked }));
+  };
   // Juste après la roue, le doigt levé ne doit pas aussi ouvrir la liste.
   const openMoods = () => {
     if (Date.now() - wheelUsedAt.current > 400) setMoodOpen(true);
   };
 
-  const header = (
-    <View style={[styles.header, { paddingTop: top + 8 }]}>
-      <StaticLily size={22} color={colors.text} />
-      <Text style={styles.appName}>Nébula</Text>
-    </View>
-  );
+  // Où finit le grand signe : la lumière se pose là.
+  const start = Math.max(top + 10, 44);
+  const horizonY = u(start + AVATAR + (14 + 176) * k);
 
   if (!partner || partner.pending) {
     return (
       <View style={styles.screen}>
-        <PageBackdrop page="nous" />
-        {header}
+        <PageBackdrop page="nous" light={heroLight('lies', horizonY, { next: null, since: now, mine: 0, theirs: 0, name: '', theirMood: null, myMood: null }, now)} />
         <PairInvite pending={!!partner?.pending} request={getPendingRequests()[0] ?? null} onPair={onPair} onRequests={onRequests} />
       </View>
     );
@@ -446,7 +349,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
       }
     });
   };
-  const status = recording ? t('chat.enregistreVocal') : typing ? t('nous.ecrit') : online ? (route === 'relay' ? t('nous.enLigneRelais') : t('nous.enLigneDirect')) : t('nous.horsLigne');
+  const status = recording ? t('chat.enregistreVocal') : typing ? t('lumiere.ecritMessage') : online ? (route === 'relay' ? t('nous.enLigneRelais') : t('lumiere.enLigne')) : t('nous.horsLigne');
   const days = nextDate ? daysUntil(nextDate, now) : null;
   const away = distanceBetween(key, located, now);
   const cycleInfo = cycle.periods.length > 0 ? cycleSummary(cycle, now) : null;
@@ -468,10 +371,17 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
     chat.sendMood(key, mood);
   };
   pickMoodRef.current = pickMood;
-  replyRef.current = () => onOpenChat(partner, true);
-  const answerable = !!last && last.mine === 0 && last.kind !== 'system' && last.kind !== 'wallpaper';
-  reactRef.current = (emoji) => {
-    if (answerable && last && last.my_reaction !== emoji) chat.react(key, last.id, emoji);
+  const react = (emoji: string) => {
+    if (last && last.my_reaction !== emoji) chat.react(key, last.id, emoji);
+  };
+  // Le grand signe et sa lumière.
+  const modes = heroModes(nextDate);
+  const mode = chosen && modes.includes(chosen) ? chosen : modes[0];
+  const info = { next: nextDate, since: linkedSince(key), mine: thoughts.mineToday, theirs: thoughts.theirsToday, name, theirMood: theirMood?.mood ?? null, myMood: myMood?.mood ?? null };
+  const openMode = () => {
+    if (mode === 'pensees') onPense(partner);
+    else if (mode === 'humeur') setMoodOpen(true);
+    else onDates();
   };
   shareForRef.current = (seconds) => onShareLocation(partner, seconds);
   const openLocation = () => {
@@ -500,122 +410,86 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
 
   return (
     <View ref={root} collapsable={false} style={styles.screen}>
-      <PageBackdrop page="nous" />
-      <ScrollView ref={scrollRef} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[fixed.lilac]} progressBackgroundColor={fixed.cardSolid} />} scrollEnabled={!wheel && !rail && !arc} contentContainerStyle={{ paddingBottom: barSpace + 16 }} showsVerticalScrollIndicator={false}>
-        {header}
-
-        <Reanimated.View entering={enterUp(8, 260)} style={styles.who}>
-          <Pressable ref={photoRef} onPress={openPeek} onLongPress={() => onProfile(partner)} accessibilityRole="button" accessibilityLabel={name}>
-            <OnlineRing online={online} size={AVATAR} trace={arriving.current}>
-              <View style={!online && styles.dim}>
-                <Avatar uri={profile.photo_uri} size={AVATAR} />
-              </View>
-            </OnlineRing>
-          </Pressable>
-          <View style={styles.whoText}>
-            <Text style={styles.name} numberOfLines={1}>
-              {name}
-            </Text>
-            <View style={styles.statusRow}>
-              <Text style={[styles.status, { color: online || typing ? fixed.lilac : colors.textMuted }]}>{status}</Text>
-              {/* Il écoute de la musique en ce moment : de petites barres qui bougent. */}
-              {listening && <Equalizer size={12} />}
-            </View>
-          </View>
-        </Reanimated.View>
-
-        {/* Notifications coupées ou batterie « optimisée » : les messages arrivent en retard app fermée. */}
-        <BackgroundCard />
-
-        {/* Nébula : la conversation est une barre de message (son dernier message, l'heure, les nouveaux),
-            avec un bouton rond qui ouvre la discussion : plus de carte « Conversation ». */}
-        <Reanimated.View entering={enterUp(8, 260, 40)}>
-          <Reanimated.View pointerEvents="none" style={[styles.cardReply, arrowStyle]}>
-            <Reply size={20} color={fixed.lilac} strokeWidth={1.8} />
-          </Reanimated.View>
-          <GestureDetector gesture={arcGesture}>
-          <View collapsable={false}>
-          <GestureDetector gesture={cardGesture}>
-          <Reanimated.View style={cardStyle}>
-          <Pressable
-            ref={cardRef}
-            onPress={() => openFrom(cardRef.current, () => onOpenChat(partner))}
-            onPressIn={() => {
-              messagePress.onPressIn();
-              cardLight.onPressIn();
-            }}
-            onPressOut={() => {
-              messagePress.onPressOut();
-              cardLight.onPressOut();
-            }} onLongPress={HOLD_NOTHING} delayLongPress={300} accessibilityRole="button" accessibilityLabel={t('nous.conversation')} style={styles.message}>
-            <Reanimated.View style={[styles.rowInner, messagePress.style]}>
-            <View style={styles.flex}>
-              <Text style={styles.messageText} numberOfLines={1}>
-                {last ? describeMessage(last) : t('nous.premierMessage')}
-              </Text>
-              {last && (
-                <Text style={styles.messageMeta} numberOfLines={1}>
-                  {unread > 0 ? `${when(last.created_at, now)} · ${t('nous.nouveaux', { n: unread })}` : when(last.created_at, now)}
+      <PageBackdrop page="nous" light={heroLight(mode, horizonY, info, now)} />
+      <Reanimated.ScrollView
+        ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[fixed.lilac]} progressBackgroundColor={fixed.cardSolid} progressViewOffset={top} />}
+        scrollEnabled={!wheel && !rail && !arc}
+        contentContainerStyle={{ paddingBottom: barSpace + 16 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={{ minHeight: height - barSpace - PEEK, paddingTop: start }}>
+          <Rise style={styles.header}>
+            <Pressable ref={photoRef} onPress={() => onProfile(partner)} onLongPress={openPeek} accessibilityRole="button" accessibilityLabel={name} style={styles.who}>
+              <Glide id="av">
+                <Face uri={profile.photo_uri} name={name} size={AVATAR} />
+              </Glide>
+              <View style={styles.flex}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {name}
                 </Text>
-              )}
-            </View>
-            <View style={styles.messageButton}>
-              <PressGlow light={cardLight} size={72} color={fixed.white} strength={0.6} centered={{ width: 48, height: 48 }} />
-              <MessageCircle size={20} color={fixed.onGrainButton} strokeWidth={2} />
-            </View>
-            </Reanimated.View>
-            <PressWake light={cardLight} radius={32} />
-          </Pressable>
-          </Reanimated.View>
-          </GestureDetector>
-          </View>
-          </GestureDetector>
-          {answerable && last && (
-            <QuickReplies
-              messageId={last.id}
+                <View style={styles.statusRow}>
+                  <SwapText text={status} style={styles.status} numberOfLines={1} />
+                  {/* Il écoute de la musique en ce moment : de petites barres qui bougent. */}
+                  {listening && <Equalizer size={12} />}
+                </View>
+              </View>
+            </Pressable>
+            {nextDate === null ? (
+              <Round icon="calendar" size={44} label={t('lumiere.ajouterDate')} onPress={onDates} />
+            ) : (
+              <Round icon="bell" size={44} label={t('lumiere.demandes')} onPress={onRequests}>
+                {getPendingRequests().length > 0 && <View style={styles.bellDot} />}
+              </Round>
+            )}
+          </Rise>
+
+          <Hero {...info} mode={mode} now={now} width={width} k={k} active={inFront} onNext={() => setChosen(modes[(modes.indexOf(mode) + 1) % modes.length])} onOpen={openMode} />
+
+          <View style={styles.space} />
+          {/* Notifications coupées ou batterie « optimisée » : les messages arrivent en retard app fermée. */}
+          <BackgroundCard />
+
+          <Rise i={4} style={styles.message}>
+            <LastMessage
+              last={last}
+              time={last ? when(last.created_at, now) : ''}
+              unread={unread}
+              typing={typing}
+              onOpen={() => onOpenChat(partner)}
+              onReply={() => onOpenChat(partner, true)}
               onText={(text) => chat.send(key, text)}
-              onHeart={() => {
-                if (last.my_reaction !== LIKE) chat.react(key, last.id, LIKE);
+              onHeart={() => react(LIKE)}
+              onReact={react}
+              onArc={showArc}
+            />
+          </Rise>
+
+          <Rise i={5} style={styles.actions}>
+            <QuickAction
+              turn={0}
+              icon="heart"
+              label={t('nous.penseAToi')}
+              badge={thoughts.theirsToday}
+              onPress={() => onPense(partner)}
+              hold={() => {
+                chat.sendThought(key, true);
+                haptics.success();
               }}
             />
-          )}
-        </Reanimated.View>
+            <QuickAction turn={1.5} icon="phone" label={t('nous.appeler')} onPress={() => chat.startCall(key, false)} onLongPress={(ref) => callFrom(ref, () => chat.startCall(key, false), () => chat.startCall(key, true))} />
+            {spotifyAvailable() ? <QuickAction turn={3} icon="note" label={t('musique.titre')} onPress={onMusic} /> : <QuickAction turn={3} icon="camera" label={t('nous.photo')} onPress={() => onCamera(partner)} />}
+            <QuickAction turn={4.5} icon="drop" label={t('cycle.titre')} onPress={onCycle} />
+          </Rise>
+        </View>
 
-        {/* Quatre gestes, en ronds comme sur une fiche contact. */}
-        <Reanimated.View entering={enterUp(8, 260, 80)} style={styles.actions}>
-          <QuickAction
-            label={t('nous.penseAToi')}
-            badge={thoughts}
-            onPress={() => onPense(partner)}
-            hold={() => {
-              chat.sendThought(key, true);
-              haptics.success();
-            }}
-          >
-            <StaticLily size={22} color={fixed.lilac} />
-          </QuickAction>
-          <QuickAction label={t('nous.appeler')} onPress={() => chat.startCall(key, false)} onLongPress={(ref) => callFrom(ref, () => chat.startCall(key, false), () => chat.startCall(key, true))}>
-            <Phone size={22} color={fixed.lilac} strokeWidth={1.8} />
-          </QuickAction>
-          <GestureDetector gesture={railGesture}>
-            <View collapsable={false} style={styles.flex}>
-              <QuickAction label={t('nous.position')} onPress={openLocation}>
-                <MapPin size={22} color={fixed.lilac} strokeWidth={1.8} />
-              </QuickAction>
-            </View>
-          </GestureDetector>
-          <QuickAction label={t('nous.photo')} onPress={() => onCamera(partner)}>
-            <Camera size={22} color={fixed.lilac} strokeWidth={1.8} />
-          </QuickAction>
-        </Reanimated.View>
-
-        {/* Aujourd'hui : une seule liste, des lignes de même forme (plus de petites cartes éparpillées). */}
-        <View style={styles.mediaHead}>
+        {/* Aujourd'hui : une seule liste, des lignes de même forme. */}
+        <Rise i={6} style={styles.below}>
           <Text style={styles.cap} accessibilityRole="header">
             {t('nous.aujourdhui')}
           </Text>
-        </View>
-        <Reanimated.View entering={enterUp(8, 260, 120)} style={styles.list}>
           <GestureDetector gesture={wheelGesture}>
             <View collapsable={false}>
               <TodayRow
@@ -623,55 +497,52 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
                 label={t('humeur.titre')}
                 detail={`${name} : ${theirMood ? t(`humeur.${theirMood.mood}`) : t('humeur.pasEncore')} · ${t('pense.toi')} : ${myMood ? t(`humeur.${myMood.mood}`) : t('humeur.choisir')}`}
                 onPress={openMoods}
-                icon={theirMood ? <MoodIcon mood={theirMood.mood} size={18} color={fixed.lilac} /> : <Plus size={18} color={fixed.lilac} strokeWidth={1.8} />}
+                icon={theirMood ? <MoodIcon mood={theirMood.mood} size={21} color={fixed.light.soft} /> : 'moon'}
               />
             </View>
           </GestureDetector>
+          <GestureDetector gesture={railGesture}>
+            <View collapsable={false}>
+              <TodayRow label={t('nous.position')} detail={t('lumiere.partagerPosition')} onPress={openLocation} icon="pin" />
+            </View>
+          </GestureDetector>
+          {away !== null && <TodayRow label={t('distance.titre')} detail={t('distance.entreVous')} value={formatDistance(away, t('position.virgule'))} onPress={() => onMap(partner)} icon={<Navigation size={20} color={fixed.light.soft} strokeWidth={1.7} />} />}
           <TodayRow
             label={t('cycle.titre')}
             detail={cycleText ?? (cycleOwner(cycle, acceptedPairingFrom(key)) === 'me' ? t('cycle.carteSuivre') : t('cycle.carteAttente'))}
             value={cycleInfo?.current ? t('cycle.carteJourCourt', { n: cycleInfo.currentDay ?? 1 }) : undefined}
             onPress={onCycle}
-            icon={<Droplet size={18} color={fixed.cycle.period} fill={cycleInfo?.current ? fixed.cycle.period : fixed.transparent} strokeWidth={1.8} />}
+            icon="drop"
           />
-          {away !== null && (
-            <TodayRow
-              label={t('distance.titre')}
-              detail={t('distance.entreVous')}
-              value={formatDistance(away, t('position.virgule'))}
-              onPress={() => onMap(partner)}
-              icon={<Navigation size={18} color={fixed.lilac} strokeWidth={1.8} />}
-            />
-          )}
           {spotifyAvailable() && <MusicRow name={name} onOpen={onMusic} />}
           <TodayRow
             label={t('nous.prochaineFois')}
             detail={nextDate ? new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(nextDate) : t('nous.ajouterDate')}
             value={days !== null ? t('nous.jours', { n: days }) : undefined}
             onPress={onDates}
-            icon={<CalendarGlyph color={fixed.lilac} size={18} />}
+            icon="calendar"
           />
-        </Reanimated.View>
 
-        {media.length > 0 && (
-          <>
-            <View style={styles.mediaHead}>
-              <Text style={styles.cap}>{t('nous.mediasPartages')}</Text>
-              <Pressable onPress={openGallery} hitSlop={10}>
-                <Text style={styles.seeAll}>{t('nous.toutVoir')}</Text>
-              </Pressable>
-            </View>
-            <View style={styles.media}>
-              {media.map((message, index) => (
-                <MediaTile key={message.id} message={message} index={index} blurred={blurRecent && viewing?.message.id !== message.id} onPress={(view) => openRecent(message, view)} />
-              ))}
-            </View>
-          </>
-        )}
-      </ScrollView>
+          {media.length > 0 && (
+            <>
+              <View style={styles.mediaHead}>
+                <Text style={[styles.cap, styles.flex]}>{t('nous.mediasPartages')}</Text>
+                <Pressable onPress={openGallery} hitSlop={10}>
+                  <Text style={styles.seeAll}>{t('nous.toutVoir')}</Text>
+                </Pressable>
+              </View>
+              <View style={styles.media}>
+                {media.map((message, index) => (
+                  <MediaTile key={message.id} message={message} index={index} blurred={blurRecent && viewing?.message.id !== message.id} onPress={(view) => openRecent(message, view)} />
+                ))}
+              </View>
+            </>
+          )}
+        </Rise>
+      </Reanimated.ScrollView>
       {/* Un média de la carte, ouvert seul ; en le fermant, on revient sur Nous. */}
       {viewing && <MediaViewer viewing={viewing} onClose={() => setViewing(null)} />}
-      {arc && <ReactionArc x={arc.x} y={arc.y} emojis={ARC_EMOJIS} selected={arcPick} />}
+      {arc && <ReactionArc x={arc.x} y={arc.y} emojis={ARC_EMOJIS} selected={arc.picked} />}
       {rail && <PositionRail x={rail.x} y={rail.y} labels={RAIL_LABELS} selected={railIndex} />}
       {wheel && <MoodWheel x={wheel.x} y={wheel.y} hovered={hovered} />}
       {moodOpen && <MoodSheet current={myMood?.mood ?? null} onClose={() => setMoodOpen(false)} onPick={pickMood} />}
@@ -708,9 +579,7 @@ function MoodSheet({ current, onClose, onPick }: { current: MoodId | null; onClo
   return (
     <Sheet title={t('humeur.question')} onClose={onClose}>
       {(close) => (
-        // Nébula : l'horizon de la question du matin, derrière les humeurs.
         <View style={styles.moodGrid}>
-          <LiquidFill look="horizon" />
           {MOODS.map((mood) => (
             <Pressable
               key={mood}
@@ -719,8 +588,8 @@ function MoodSheet({ current, onClose, onPick }: { current: MoodId | null; onClo
               accessibilityState={{ checked: current === mood }}
               style={({ pressed }) => [styles.moodChoice, current === mood && styles.moodChoiceOn, pressed && styles.pressed]}
             >
-              <MoodIcon mood={mood} size={24} color={fixed.white} />
-              <Text style={styles.moodChoiceLabel}>{t(`humeur.${mood}`)}</Text>
+              <MoodIcon mood={mood} size={24} color={current === mood ? fixed.light.onInk : fixed.light.ink} />
+              <Text style={[styles.moodChoiceLabel, current === mood && styles.moodChoiceLabelOn]}>{t(`humeur.${mood}`)}</Text>
             </Pressable>
           ))}
         </View>
@@ -729,13 +598,12 @@ function MoodSheet({ current, onClose, onPick }: { current: MoodId | null; onClo
   );
 }
 
-// Un geste rapide : un rond sombre, son icône et son nom dessous ; un compteur éventuel en pastille.
+// Un geste rapide : un rond, son nom dessous ; un compteur éventuel en pastille.
 // onLongPress : un menu sort du rond (Appeler : vocal ou vidéo). hold : un fin anneau lilas se remplit
 // autour du rond pendant le maintien, puis l'action se fait (Pense à toi : une pensée forte).
-function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { label: string; badge?: number; onPress: () => void; onLongPress?: (ref: { current: ViewRef | null }) => void; hold?: () => void; children: ReactNode }) {
+function QuickAction({ icon, label, badge, turn, onPress, onLongPress, hold }: { icon: GlyphName; label: string; badge?: number; turn: number; onPress: () => void; onLongPress?: (ref: { current: ViewRef | null }) => void; hold?: () => void }) {
   const styles = useStyles();
-  const press = usePressScale(0.9, 'souple');
-  const self = useRef<ViewRef>(null);
+  const press = usePress(0.94);
   const circle = useRef<ViewRef>(null);
   const ring = useSharedValue(0);
   const ringIn = () => {
@@ -745,13 +613,19 @@ function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { l
     cancelAnimation(ring);
     ring.set(withTiming(0, { duration: 150 }));
   };
-  const follow = useFollow();
   return (
     <Pressable
-      {...follow.handlers}
-      ref={self}
-      onPress={() => openFrom(self.current, onPress)}
-      onLongPress={hold ? () => { ringOut(); hold(); } : onLongPress ? () => onLongPress(circle) : undefined}
+      onPress={onPress}
+      onLongPress={
+        hold
+          ? () => {
+              ringOut();
+              hold();
+            }
+          : onLongPress
+            ? () => onLongPress(circle)
+            : undefined
+      }
       delayLongPress={hold ? QUICK_HOLD_MS : 380}
       onPressIn={() => {
         press.onPressIn();
@@ -765,16 +639,18 @@ function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { l
       accessibilityLabel={label}
       style={styles.action}
     >
-      <Reanimated.View style={follow.style}>
-      <Reanimated.View ref={circle} collapsable={false} style={[styles.actionCircle, press.style]}>
-        {hold && <HoldRing size={56} progress={ring} />}
-        {children}
-        {!!badge && (
-          <View style={styles.actionBadge}>
-            <Text style={styles.actionBadgeText}>{badge}</Text>
-          </View>
-        )}
-      </Reanimated.View>
+      <Reanimated.View style={press.style}>
+        <View ref={circle} collapsable={false} style={styles.actionCircle}>
+          {hold && <HoldRing size={60} progress={ring} />}
+          <Idle kind="wiggle" delay={1 + turn * 1.6}>
+            <Glyph name={icon} color={fixed.light.ink} />
+          </Idle>
+          {!!badge && (
+            <View style={styles.actionBadge}>
+              <Text style={styles.actionBadgeText}>{badge}</Text>
+            </View>
+          )}
+        </View>
       </Reanimated.View>
       <Text style={styles.actionLabel} numberOfLines={1}>
         {label}
@@ -784,43 +660,23 @@ function QuickAction({ label, badge, onPress, onLongPress, hold, children }: { l
 }
 
 // Une ligne de la liste « Aujourd'hui » : icône, titre, détail, valeur et chevron.
-function TodayRow({ label, detail, value, icon, first, onPress }: { label: string; detail: string; value?: string; icon: ReactNode; first?: boolean; onPress: () => void }) {
+function TodayRow({ label, detail, value, icon, first, onPress }: { label: string; detail: string; value?: string; icon: GlyphName | ReactNode; first?: boolean; onPress: () => void }) {
   const styles = useStyles();
-  const colors = useColors();
-  const press = usePressScale(0.97);
-  const light = usePressLight();
-  const self = useRef<ViewRef>(null);
-  // Appuyée, son contenu rapetisse un peu et son fond s'éveille en lilas. La page qu'elle ouvre
-  // naît d'elle (planche 02).
+  const press = usePress();
   return (
-    <Pressable
-      ref={self}
-      onPress={() => openFrom(self.current, onPress)}
-      onPressIn={() => {
-        press.onPressIn();
-        light.onPressIn();
-      }}
-      onPressOut={() => {
-        press.onPressOut();
-        light.onPressOut();
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={[styles.row, !first && styles.rowBorder]}
-    >
-      <PressWake light={light} />
-      <Reanimated.View style={[styles.rowInner, press.style]}>
-      <View style={styles.rowIcon}>{icon}</View>
-      <View style={styles.flex}>
-        <Text style={styles.rowTitle}>{label}</Text>
-        <Text style={styles.rowDetail} numberOfLines={1}>
-          {detail}
-        </Text>
-      </View>
-      {!!value && <RollingText text={value} style={styles.rowValue} />}
-      <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
-      </Reanimated.View>
-    </Pressable>
+    <Reanimated.View style={[!first && styles.rowBorder, press.style]}>
+      <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={`${label}. ${detail}`} style={styles.row}>
+        <View style={styles.rowIcon}>{typeof icon === 'string' ? <Glyph name={icon as GlyphName} color={fixed.light.soft} /> : icon}</View>
+        <View style={styles.flex}>
+          <Text style={styles.rowTitle}>{label}</Text>
+          <Text style={styles.rowDetail} numberOfLines={1}>
+            {detail}
+          </Text>
+        </View>
+        {!!value && <RollingText text={value} style={styles.rowValue} />}
+        <Glyph name="go" size={17} stroke={2} color={fixed.light.idle} />
+      </Pressable>
+    </Reanimated.View>
   );
 }
 
@@ -828,542 +684,95 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
 // pas encore connecté ici, il propose de connecter son compte.
 function MusicRow({ name, onOpen }: { name: string; onOpen: () => void }) {
   const styles = useStyles();
-  const colors = useColors();
   const { theirs } = useMusic();
   const connected = useSpotifyConnected();
   const [now, setNow] = useState(Date.now);
-  const ref = useRef<ViewRef>(null);
+  const press = usePress();
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
   const live = isListeningNow(theirs, now);
-  const musicPress = usePressScale(0.97);
-  const musicLight = usePressLight();
   const detail = connected ? t('musique.rien', { nom: name }) : t('musique.connecter');
-  // Un appui ouvre « Ce qu'elle écoute » (planche 11), depuis la ligne ; pas encore connecté : la connexion.
+  // Un appui ouvre « Ce qu'elle écoute » (planche 11) ; pas encore connecté : la connexion.
   const onPress = () => {
     if (!connected) connectSpotify().catch((e) => log.warn('spotify', e));
-    else openFrom(ref.current, onOpen);
+    else onOpen();
   };
-  // La carte de lecture : grande pochette, titre en gras blanc, artiste dessous.
   if (theirs) {
     const label = `${live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })} · ${live ? t('musique.maintenant') : relativeTime(theirs.at, now)}`;
     return (
-      <Pressable ref={ref} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={[styles.row, styles.rowBorder, styles.musicRow]}
-        onPressIn={() => {
-          musicPress.onPressIn();
-          musicLight.onPressIn();
-        }}
-        onPressOut={() => {
-          musicPress.onPressOut();
-          musicLight.onPressOut();
-        }}
-      >
-        <PressWake light={musicLight} />
-        <Reanimated.View style={[styles.rowInner, musicPress.style]}>
-          <VinylCover art={theirs.art} size={64} live={live} />
+      <Reanimated.View style={[styles.rowBorder, press.style]}>
+        <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={styles.row}>
+          <VinylCover art={theirs.art} size={56} live={live} />
           <View style={styles.flex}>
-            <Text style={styles.musicLabel} numberOfLines={1}>{label}</Text>
-            <Text style={styles.musicTitle} numberOfLines={1}>{theirs.title}</Text>
-            <Text style={styles.rowDetail} numberOfLines={1}>{theirs.artist}</Text>
+            <Text style={styles.rowDetail} numberOfLines={1}>
+              {label}
+            </Text>
+            <Text style={styles.rowTitle} numberOfLines={1}>
+              {theirs.title}
+            </Text>
+            <Text style={styles.rowDetail} numberOfLines={1}>
+              {theirs.artist}
+            </Text>
           </View>
           {live && <Equalizer size={16} />}
-          <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
-        </Reanimated.View>
-      </Pressable>
+          <Glyph name="go" size={17} stroke={2} color={fixed.light.idle} />
+        </Pressable>
+      </Reanimated.View>
     );
   }
-  return (
-    <TodayRow
-      label={t('musique.titre')}
-      detail={detail}
-      onPress={connected ? onOpen : onPress}
-      icon={<Music size={18} color={fixed.lilac} strokeWidth={1.8} />}
-    />
-  );
-}
-
-function CalendarGlyph({ color, size = 24 }: { color: string; size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
-      <Path d="M16 2v4M8 2v4M3 10h18" />
-    </Svg>
-  );
+  return <TodayRow label={t('musique.titre')} detail={detail} onPress={onPress} icon="note" />;
 }
 
 const useStyles = createStyles((colors) => ({
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  musicRow: {
-    paddingVertical: 12,
-  },
-  musicLabel: {
-    fontSize: 12,
-    color: fixed.mutedLight,
-  },
-  musicTitle: {
-    marginTop: 2,
-    fontSize: 16,
-    fontWeight: '700',
-    color: fixed.white,
-  },
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  appName: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: '600',
-    letterSpacing: -0.2,
-    color: fixed.cardTextSoft,
-  },
-  message: {
-    marginHorizontal: 12,
-    minHeight: 64,
-    paddingVertical: 8,
-    paddingLeft: 18,
-    paddingRight: 8,
-    borderRadius: 32,
-    backgroundColor: fixed.card,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  messageText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  messageMeta: {
-    marginTop: 3,
-    fontSize: 12,
-    color: fixed.mutedLight,
-  },
-  cardReply: {
-    position: 'absolute',
-    left: 24,
-    top: 0,
-    bottom: 0,
-    justifyContent: 'center',
-  },
-  messageButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    overflow: 'hidden',
-    backgroundColor: fixed.grainButton,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actions: {
-    flexDirection: 'row',
-    paddingHorizontal: 8,
-    paddingTop: 20,
-  },
-  action: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 8,
-  },
-  actionCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: fixed.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionBadge: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 5,
-    borderRadius: 10,
-    backgroundColor: fixed.lilac,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: fixed.onGrainButton,
-    fontVariant: ['tabular-nums'],
-  },
-  actionLabel: {
-    fontSize: 12,
-    color: fixed.cardTextSoft,
-  },
-  list: {
-    marginHorizontal: 12,
-    borderRadius: 22,
-    backgroundColor: fixed.card,
-    overflow: 'hidden',
-  },
-  rowInner: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  row: {
-    minHeight: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  rowBorder: {
-    borderTopWidth: 1,
-    borderTopColor: fixed.hairline,
-  },
-  rowIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.signature,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  rowDetail: {
-    marginTop: 2,
-    fontSize: 12,
-    color: fixed.mutedLight,
-  },
-  rowValue: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-    fontVariant: ['tabular-nums'],
-  },
-  who: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 18,
-  },
-  dim: {
-    opacity: 0.55,
-  },
-  whoText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  name: {
-    fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: -0.6,
-    color: colors.text,
-  },
-  status: {
-    marginTop: 4,
-    fontSize: 13,
-  },
-  conversation: {
-    marginHorizontal: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 4,
-  },
-  convTop: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-  },
-  convTitle: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  convWhen: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: fixed.lilac,
-  },
-  convBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  convPreview: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '500',
-    color: fixed.cardText,
-  },
-  badge: {
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-    backgroundColor: fixed.lilac,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.background,
-  },
-  duo: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
-    marginHorizontal: 12,
-  },
-  duoItem: {
-    flex: 1,
-  },
-  small: {
-    height: 92,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    justifyContent: 'space-between',
-  },
-  penseTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  penseCount: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-    fontVariant: ['tabular-nums'],
-  },
-  smallLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  days: {
-    fontSize: 26,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-    lineHeight: 28,
-    color: colors.text,
-  },
-  flex: {
-    flex: 1,
-  },
-  pressed: {
-    opacity: 0.8,
-  },
-  mood: {
-    marginTop: 8,
-    marginHorizontal: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 10,
-  },
-  moodTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  moodRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  moodSide: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  moodTile: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.signature,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  moodTileEmpty: {
-    backgroundColor: fixed.transparent,
-    borderWidth: 1,
-    borderColor: fixed.smokeEdge,
-  },
-  moodWho: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  moodText: {
-    fontSize: 13,
-    color: fixed.cardTextSoft,
-  },
-  moodGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: 10,
-    padding: 12,
-    marginBottom: 8,
-    borderRadius: 26,
-    overflow: 'hidden',
-  },
-  moodChoice: {
-    width: '31%',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 14,
-    borderRadius: 18,
-    backgroundColor: fixed.scrim,
-  },
-  moodChoiceOn: {
-    borderWidth: 2,
-    paddingVertical: 12,
-    borderColor: fixed.white,
-  },
-  moodChoiceLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: fixed.white,
-  },
-  mediaHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    paddingTop: 22,
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-  },
-  cap: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textMuted,
-    letterSpacing: 0.72,
-    textTransform: 'uppercase',
-  },
-  seeAll: {
-    fontSize: 13,
-    color: fixed.lilac,
-  },
-  media: {
-    flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 12,
-  },
-  tileWrap: {
-    flex: 1,
-  },
-  tileVeil: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(10, 7, 22, 0.25)',
-  },
-  tile: {
-    aspectRatio: 1,
-    borderRadius: 14,
-    overflow: 'hidden',
-    backgroundColor: fixed.tile,
-  },
-  invite: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 28,
-    gap: 12,
-    paddingBottom: 120,
-  },
-  requestWrap: {
-    alignSelf: 'stretch',
-    marginBottom: 12,
-  },
-  request: {
-    padding: 16,
-    gap: 8,
-  },
-  requestTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  requestText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: fixed.cardTextSoft,
-    marginBottom: 4,
-  },
-  steps: {
-    alignSelf: 'stretch',
-    gap: 10,
-    marginTop: 8,
-  },
-  step: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderRadius: 16,
-    backgroundColor: fixed.card,
-  },
-  stepNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.signature,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepNumberText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.onSignature,
-  },
-  stepText: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.text,
-  },
-  inviteButtons: {
-    alignSelf: 'stretch',
-    gap: 10,
-    marginTop: 12,
-  },
-  inviteTitle: {
-    marginTop: 12,
-    fontSize: 24,
-    fontWeight: '700',
-    letterSpacing: -0.4,
-    color: colors.text,
-    textAlign: 'center',
-  },
-  inviteText: {
-    fontSize: 15,
-    lineHeight: 21,
-    color: colors.onDarkMuted,
-    textAlign: 'center',
-  },
-  inviteButton: {
-    marginTop: 16,
-    alignSelf: 'stretch',
-  },
+  screen: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: SIDE },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  name: { fontSize: 20, fontWeight: '600', letterSpacing: -0.4, color: fixed.light.ink },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  status: { fontSize: 14, color: fixed.light.soft },
+  bellDot: { position: 'absolute', top: 10, right: 11, width: 9, height: 9, borderRadius: 5, backgroundColor: fixed.light.lilac },
+  space: { flex: 1, minHeight: 14 },
+  message: { paddingHorizontal: SIDE },
+  actions: { flexDirection: 'row', paddingHorizontal: 12, marginTop: 18 },
+  action: { flex: 1, alignItems: 'center', gap: 8 },
+  actionCircle: { width: 60, height: 60, borderRadius: 30, backgroundColor: fixed.light.raised, alignItems: 'center', justifyContent: 'center' },
+  actionBadge: { position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: fixed.light.pale, alignItems: 'center', justifyContent: 'center' },
+  actionBadgeText: { fontSize: 11, fontWeight: '700', color: fixed.light.onPale, fontVariant: ['tabular-nums'] },
+  actionLabel: { fontSize: 13, fontWeight: '500', color: fixed.light.label },
+  below: { paddingHorizontal: SIDE, paddingTop: 22 },
+  cap: { fontSize: 15, fontWeight: '600', color: fixed.light.soft },
+  row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+  rowBorder: { borderTopWidth: 1, borderTopColor: fixed.light.line },
+  rowIcon: { width: 24, alignItems: 'center' },
+  rowTitle: { fontSize: 16, fontWeight: '500', color: fixed.light.ink },
+  rowDetail: { marginTop: 1, fontSize: 14, color: fixed.light.soft },
+  rowValue: { fontSize: 15, fontWeight: '600', color: fixed.light.ink, fontVariant: ['tabular-nums'] },
+  pressed: { opacity: 0.8 },
+  moodGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, paddingVertical: 12, marginBottom: 8 },
+  moodChoice: { width: '31%', alignItems: 'center', gap: 6, paddingVertical: 16, borderRadius: 26, backgroundColor: fixed.light.raised },
+  moodChoiceOn: { backgroundColor: fixed.light.ink },
+  moodChoiceLabel: { fontSize: 13, fontWeight: '600', color: fixed.light.ink },
+  moodChoiceLabelOn: { color: fixed.light.onInk },
+  mediaHead: { flexDirection: 'row', alignItems: 'center', paddingTop: 24, paddingBottom: 12 },
+  seeAll: { fontSize: 14, fontWeight: '500', color: fixed.light.lilac },
+  media: { flexDirection: 'row', gap: 6 },
+  tileWrap: { flex: 1 },
+  tileVeil: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: fixed.scrim },
+  tile: { aspectRatio: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: fixed.tile },
+  invite: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, gap: 12, paddingBottom: 120 },
+  requestWrap: { alignSelf: 'stretch', marginBottom: 12 },
+  request: { padding: 18, gap: 8, borderRadius: 26, backgroundColor: fixed.light.surface },
+  requestTitle: { fontSize: 17, fontWeight: '600', color: colors.text },
+  requestText: { fontSize: 14, lineHeight: 20, color: fixed.light.soft, marginBottom: 6 },
+  steps: { alignSelf: 'stretch', marginTop: 8 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: fixed.light.line },
+  stepNumber: { width: 28, height: 28, borderRadius: 14, backgroundColor: fixed.light.raised, alignItems: 'center', justifyContent: 'center' },
+  stepNumberText: { fontSize: 13, fontWeight: '700', color: fixed.light.pale },
+  stepText: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.text },
+  inviteButtons: { alignSelf: 'stretch', gap: 10, marginTop: 12 },
+  inviteTitle: { marginTop: 12, fontSize: 30, fontWeight: '600', letterSpacing: -0.75, color: colors.text, textAlign: 'center' },
+  inviteText: { fontSize: 15, lineHeight: 21, color: fixed.light.soft, textAlign: 'center' },
 }));
-

@@ -1,7 +1,7 @@
 import { ComponentType, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { PressGlow, usePressLight } from '../components/pressLight';
 import { AppState, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Reanimated, { cancelAnimation, FadeIn, FadeOut, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Reanimated, { cancelAnimation, FadeIn, FadeOut, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { BluetoothConnected, ChevronDown, Headphones, Mic, MicOff, Phone, PhoneOff, Smartphone, SwitchCamera, Video, VideoOff, Volume2, LucideIcon, ScreenShare, ScreenShareOff } from 'lucide-react-native';
 import { RTCView } from 'react-native-webrtc';
 import { StatusBar } from 'expo-status-bar';
@@ -23,16 +23,19 @@ import { SnapDraggable } from './call/SnapDraggable';
 import { AnswerPull } from './call/AnswerPull';
 import { ZoomableShare } from './call/ZoomableShare';
 import { getDisplayName } from '../chat/displayName';
-import { PageBackdrop } from '../components/PageBackdrop';
-import { LiquidFill } from '../components/liquid';
+import { CoverBackdrop } from '../components/PageBackdrop';
+import { usePageBackdrop } from '../couple/backdrop';
+import { CURVE, FORCE, OUTER, pulse, ring, running, withVoice, Y, type Light } from '../light/arcs';
+import { LightView } from '../light/LightView';
+import { useUnits } from '../light/page';
+import { Face, SwapText, ToneFill } from '../light/parts';
 import { useFollow } from '../components/follow';
-import { Morph } from '../components/morph';
 import { GrainButton } from '../components/nebula';
 import { haptics } from '../haptics';
-import { toneMid, toneSolid } from '../tones';
+import { toneSolid } from '../tones';
 
 // L'écran d'un appel (vague 5), par-dessus tout le reste, même l'écran de verrouillage de Pear.
-// Audio : fond blanc, photo du contact au centre avec un anneau qui respire tant que ça sonne.
+// Audio : la photo au centre d'un anneau de lumière qui suit sa voix.
 // Vidéo : l'image du contact en plein écran, la nôtre en vignette. On peut réduire l'appel en une
 // pastille en haut de l'écran pour continuer à utiliser Pear.
 
@@ -178,7 +181,9 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
   const showLocal = call.cameraOn && !!call.localUrl;
   const onVideo = showRemote || showLocal;
   const ended = call.phase === 'ended';
-  const waiting = call.phase === 'calling' || call.phase === 'ringing' || call.phase === 'incoming';
+  const background = usePageBackdrop('appel');
+  const voice = useVoice(call.phase === 'active' && !onVideo && !call.reconnecting);
+  const { tall, k, width } = useUnits();
   const status = statusText(call);
   const textColor = onVideo ? colors.onMedia : colors.text;
   const mutedColor = onVideo ? colors.onDarkMuted : colors.textMuted;
@@ -214,8 +219,7 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
         <VideoStage call={call} showRemote={showRemote} showLocal={showLocal} top={top} bottom={bottom} onTap={toggleChrome} chromeHidden={chromeHidden} />
       ) : (
         <>
-          {/* Nébula : l'appel audio sur le fond Horizon à grain (planche « Appel »). */}
-          <PageBackdrop page="appel" />
+          {background === 'light' ? <CallLight call={call} voice={voice} /> : <CoverBackdrop kind={background} />}
           <Pressable style={StyleSheet.absoluteFill} onPress={toggleChrome} accessibilityLabel={t('appel.commandes')} />
         </>
       )}
@@ -226,11 +230,16 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
             <ChevronDown size={24} color={textColor} strokeWidth={1.75} />
           </Pressable>
         ) : (
-          <View style={styles.minimize} />
+          <View />
         )}
-        {/* Partager l'écran : en haut à droite, pour garder la rangée de quatre boutons de la planche. */}
+        {/* Retourner la caméra et partager l'écran : en haut à droite, pour garder les quatre boutons de la planche. */}
         {call.phase === 'active' && !ended && (
-          <Reanimated.View entering={FadeIn.duration(DURATION.small).easing(EASE)}>
+          <Reanimated.View entering={FadeIn.duration(DURATION.small).easing(EASE)} style={styles.topRight}>
+            {call.cameraOn && !call.sharing && (
+              <Pressable onPress={chat.switchCamera} hitSlop={6} accessibilityRole="button" accessibilityLabel={t('appel.retourner')} style={[styles.minimize, styles.minimizeOnVideo]}>
+                <SwitchCamera size={22} color={textColor} strokeWidth={1.75} />
+              </Pressable>
+            )}
             <Pressable
               onPress={() => (call.sharing ? chat.toggleShare() : askShare())}
               hitSlop={12}
@@ -244,28 +253,21 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
         )}
       </Reanimated.View>
 
-      <Reanimated.View pointerEvents="none" style={[styles.head, onVideo && styles.headOnVideo, chromeStyle]}>
-        {!onVideo && (
-          <View style={styles.avatarWrap}>
-            {waiting && <Breath />}
-            <BreathingAvatar uri={photo} breathing={waiting} />
-          </View>
-        )}
-        <Text style={[styles.name, { color: textColor }]} numberOfLines={1}>
+      <Reanimated.View pointerEvents="none" style={[styles.head, onVideo ? styles.headOnVideo : { top: tall * CENTER * width - AVATAR * k * 0.5 }, chromeStyle]}>
+        {!onVideo && <SpeakingFace uri={photo} name={name} size={AVATAR * k} voice={voice} ended={ended} />}
+        <Text style={[styles.name, !onVideo && { marginTop: 94 * k }, { color: textColor }]} numberOfLines={1}>
           {name}
         </Text>
         {status ? (
-          <Reanimated.Text key={status} entering={FadeIn.duration(DURATION.small).easing(EASE)} style={[styles.status, { color: call.end === 'network' || call.end === 'missed' ? colors.danger : mutedColor }]}>
-            {status}
-          </Reanimated.Text>
+          <SwapText text={status} style={[styles.status, { color: call.end === 'network' || call.end === 'missed' ? colors.danger : mutedColor }]} />
         ) : (
-          // La durée est dans la barre de l'appel, en bas.
-          null
+          call.startedAt && <Chrono call={call} style={[styles.status, { color: mutedColor }]} />
         )}
         {call.phase === 'active' && !call.remoteCamera && call.video && <Text style={[styles.hint, { color: mutedColor }]}>{t('appel.cameraCoupee')}</Text>}
         {call.remoteSharing && <Text style={[styles.hint, { color: mutedColor }]}>{t('appel.ecranDe', { nom: name })}</Text>}
         {call.sharing && <Text style={[styles.hint, { color: colors.danger }]}>{t('appel.partageEnCours')}</Text>}
       </Reanimated.View>
+      <View pointerEvents="none" style={styles.fill} />
 
       {/* Pas de proposition d'allumer sa caméra quand l'autre partage son écran (ce n'est pas sa caméra). */}
       {call.phase === 'active' && call.remoteCamera && !call.remoteSharing && !call.cameraOn && !chromeHidden && (
@@ -288,28 +290,35 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
           </View>
         ) : (
           <View style={[styles.activeControls, ended && styles.disabled]} pointerEvents={ended ? 'none' : 'auto'}>
-            <View style={styles.optionRow}>
-              <RoundButton icon={call.muted ? MicOff : Mic} label={t(call.muted ? 'appel.microCoupe' : 'appel.micro')} active={call.muted} onPress={chat.toggleMute} onVideo={onVideo} delay={0} />
-              <RoundButton
-                icon={OutputIcon}
-                label={activeOutput ? outputLabel(activeOutput) : t(call.speaker ? 'appel.hautParleur' : 'appel.ecouteurTel')}
-                active={call.speaker}
-                onPress={call.outputs.length > 2 ? () => setOutputsOpen(true) : chat.toggleSpeaker}
-                onVideo={onVideo}
-                delay={40}
-              />
-              <RoundButton
-                icon={call.cameraOn ? Video : VideoOff}
-                label={t(call.cameraOn ? 'appel.camera' : 'appel.cameraCoupee')}
-                active={call.cameraOn}
-                disabled={call.phase !== 'active'}
-                onPress={() => chat.toggleCamera()}
-                onVideo={onVideo}
-                delay={80}
-              />
-              <RoundButton icon={SwitchCamera} label={t('appel.retourner')} disabled={!call.cameraOn || call.sharing} onPress={chat.switchCamera} onVideo={onVideo} delay={120} />
-            </View>
-            <HangUp call={call} onVideo={onVideo} />
+            <RoundButton icon={call.muted ? MicOff : Mic} label={t(call.muted ? 'appel.microCoupe' : 'appel.micro')} active={call.muted} onPress={chat.toggleMute} onVideo={onVideo} delay={0} />
+            <RoundButton
+              icon={call.cameraOn ? Video : VideoOff}
+              label={t(call.cameraOn ? 'appel.camera' : 'appel.cameraCoupee')}
+              active={call.cameraOn}
+              disabled={call.phase !== 'active'}
+              onPress={() => chat.toggleCamera()}
+              onVideo={onVideo}
+              delay={40}
+            />
+            <RoundButton
+              icon={OutputIcon}
+              label={activeOutput ? outputLabel(activeOutput) : t(call.speaker ? 'appel.hautParleur' : 'appel.ecouteurTel')}
+              active={call.speaker}
+              onPress={call.outputs.length > 2 ? () => setOutputsOpen(true) : chat.toggleSpeaker}
+              onVideo={onVideo}
+              delay={80}
+            />
+            <RoundButton
+              icon={PhoneOff}
+              label={t('appel.raccrocher')}
+              variant="danger"
+              onPress={() => {
+                haptics.action();
+                chat.hangUp();
+              }}
+              onVideo={onVideo}
+              delay={120}
+            />
           </View>
         )}
       </Reanimated.View>
@@ -430,76 +439,68 @@ function VideoStage({ call, showRemote, showLocal, top, bottom, onTap, chromeHid
   );
 }
 
-// L'anneau qui respire autour de la photo tant que ça sonne : il grandit en s'effaçant, sans rebond.
-function Breath() {
-  const styles = useStyles();
-  const progress = useSharedValue(0);
-  useEffect(() => {
-    progress.set(withRepeat(withTiming(1, { duration: 1600, easing: EASE }), -1, false));
-  }, [progress]);
-  const ring = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - progress.get()), transform: [{ scale: 1 + 0.32 * progress.get() }] }));
-  return <Reanimated.View pointerEvents="none" style={[styles.breath, ring]} />;
-}
+// --- La lumière de l'appel (planche « Une seule lumière ») ---
 
-// Planche 05 : pendant la sonnerie, la photo respire (5 % toutes les 3 s) ; décroché, elle se pose.
-function BreathingAvatar({ uri, breathing }: { uri: string | null | undefined; breathing: boolean }) {
-  const scale = useSharedValue(1);
+// La photo est au centre de l'anneau : à cette part de la hauteur de l'écran.
+const CENTER = 0.387;
+const AVATAR = 124;
+const VOICE_MS = 180;
+
+// Le niveau de sa voix, relu plusieurs fois par seconde. Une voix normale est vers 0,1 : on l'étale.
+function useVoice(on: boolean) {
+  const [level, setLevel] = useState(0);
   useEffect(() => {
-    if (!breathing) {
-      scale.set(timing(1, DURATION.small));
+    if (!on) {
+      setLevel(0);
       return;
     }
-    scale.set(withRepeat(withSequence(withTiming(1.05, { duration: 1500, easing: EASE }), withTiming(1, { duration: 1500, easing: EASE })), -1, false));
-  }, [breathing, scale]);
+    let alive = true;
+    const timer = setInterval(() => {
+      chat
+        .getVoiceLevel()
+        .then((value) => alive && setLevel(Math.min(1, Math.max(0, Math.sqrt(value) - 0.07) * 1.7)))
+        .catch(() => {});
+    }, VOICE_MS);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [on]);
+  return level;
+}
+
+// Un anneau autour de sa photo : il respire pendant la sonnerie, suit sa voix pendant l'appel, puis se referme
+// en s'éteignant quand c'est fini. Un reflet en fait le tour.
+function CallLight({ call, voice }: { call: CallState; voice: number }) {
+  const { tall } = useUnits();
+  const talking = call.phase === 'active' && !call.reconnecting;
+  const ended = call.phase === 'ended';
+  const light = useMemo<Light>(() => {
+    const center = tall * CENTER;
+    if (ended) return { arc: ring(center, 0.12, 3, 0), speed: 0.09 };
+    if (talking) {
+      return {
+        arc: ring(center, 0.33, 3, 0.66),
+        idle: [...withVoice(Y, -0.034), ...withVoice(CURVE, -0.283), ...withVoice(FORCE, 0.5)],
+        glint: running(0.3, 0.55, 0, 0.34),
+        speed: 0.3,
+      };
+    }
+    return { arc: ring(center, 0.34, 3, 0.6), idle: [...pulse(FORCE, 0.4, 3), ...pulse(OUTER, 0.3, 3)], glint: running(0.3, 0.55, 0, 0.34) };
+  }, [ended, talking, tall]);
+  return <LightView light={light} level={voice} />;
+}
+
+function SpeakingFace({ uri, name, size, voice, ended }: { uri: string | null | undefined; name: string; size: number; voice: number; ended: boolean }) {
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    scale.set(withTiming(ended ? 0.94 : 1 + 0.025 * voice, { duration: ended ? 600 : VOICE_MS, easing: EASE }));
+  }, [voice, ended, scale]);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
     <Reanimated.View style={style}>
-      <Avatar uri={uri} size={132} />
+      <Face uri={uri} name={name} size={size} />
     </Reanimated.View>
-  );
-}
-
-// Raccrocher (planche « Boutons vivants ») : un rond rouge tant que ça sonne ; l'appel décroché, il s'ouvre
-// en barre verte avec la durée, et le rond rouge reste au bout.
-const HANG = 72;
-const BAR_WIDTH = 224;
-function HangUp({ call, onVideo }: { call: CallState; onVideo: boolean }) {
-  const styles = useStyles();
-  const colors = useColors();
-  const talking = call.phase === 'active' && !!call.startedAt;
-  return (
-    <View style={styles.hang}>
-      <Morph
-        step={talking ? 'bar' : 'round'}
-        tone={talking ? 'vert' : 'rouge'}
-        width={talking ? BAR_WIDTH : HANG}
-        height={HANG}
-        maxWidth={BAR_WIDTH}
-        onPress={talking ? undefined : () => chat.hangUp()}
-        label={t('appel.raccrocher')}
-      >
-        {talking ? (
-          <View style={styles.hangBar}>
-            <Chrono call={call} style={styles.hangTime} />
-            <Pressable
-              onPress={() => {
-                haptics.action();
-                chat.hangUp();
-              }}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={t('appel.raccrocher')}
-              style={({ pressed }) => [styles.hangRound, pressed && styles.hangPressed]}
-            >
-              <PhoneOff size={26} color={fixed.white} strokeWidth={1.75} />
-            </Pressable>
-          </View>
-        ) : (
-          <PhoneOff size={30} color={fixed.white} strokeWidth={1.75} />
-        )}
-      </Morph>
-      <Text style={[styles.buttonLabel, { color: onVideo ? colors.onMedia : colors.textMuted }]}>{t('appel.raccrocher')}</Text>
-    </View>
   );
 }
 
@@ -540,7 +541,7 @@ function RoundButton({
   const idle = onVideo ? 'rgba(255,255,255,0.18)' : fixed.callButton;
   const lit = onVideo ? fixed.white : colors.text;
   const fill = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(on.get(), [0, 1], [idle, lit]) }));
-  const size = big ? 72 : 60;
+  const size = big ? 72 : 64;
   const tone = variant === 'danger' ? 'rouge' : variant === 'accept' ? 'vert' : null;
   const solid = tone ? toneSolid(tone) : null;
   const iconColor = solid ? fixed.white : active ? (onVideo ? fixed.black : colors.background) : onVideo ? colors.onMedia : colors.text;
@@ -573,14 +574,16 @@ function RoundButton({
       style={[styles.buttonWrap, disabled && styles.disabled]}
     >
       <Reanimated.View style={[{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }, styles.button, solid ? { backgroundColor: solid } : fill, feedback.style]}>
-        {tone && <LiquidFill look="liquide" tone={tone} />}
+        {tone && <ToneFill tone={tone} />}
         {/* Sous le doigt, une lueur douce s'allume au centre du rond (planche « Interactions »). */}
         <PressGlow light={light} size={size * 1.4} color={solid ? fixed.white : fixed.pressGlow} strength={0.45} centered={{ width: size, height: size }} />
         <Icon size={big ? 30 : 24} color={iconColor} strokeWidth={1.75} />
       </Reanimated.View>
-      <Text style={[styles.buttonLabel, { color: onVideo ? colors.onMedia : colors.textMuted }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-        {label}
-      </Text>
+      {big && (
+        <Text style={[styles.buttonLabel, { color: onVideo ? colors.onMedia : colors.textMuted }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+          {label}
+        </Text>
+      )}
     </Pressable>
     </Reanimated.View>
   );
@@ -608,7 +611,7 @@ function CallPill({ call, name, onPress }: { call: CallState; name: string; onPr
     <Reanimated.View entering={FadeIn.duration(DURATION.small).easing(EASE)} exiting={FadeOut.duration(DURATION.small).easing(EASE)} style={[StyleSheet.absoluteFill, styles.pillLayer]} pointerEvents="box-none">
       <SnapDraggable slots={slots} initial={1} onTap={onPress}>
       <View onLayout={(event) => setPillWidth(event.nativeEvent.layout.width)} accessibilityRole="button" accessibilityLabel={t('appel.revenir')} style={[styles.pill, { maxWidth: width - 24 }]}>
-        <LiquidFill look="liquide" tone={call.reconnecting ? 'gris' : 'vert'} />
+        <ToneFill tone={call.reconnecting ? 'gris' : 'vert'} />
         <View style={styles.pillDot} />
         <Text style={[styles.pillText, styles.pillName]} numberOfLines={1}>
           {name}
@@ -634,11 +637,12 @@ const useStyles = createStyles((colors) => ({
     flexDirection: 'row',
   },
   minimize: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: fixed.light.small,
   },
   shareOn: {
     backgroundColor: colors.danger,
@@ -647,43 +651,38 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: 'rgba(0,0,0,0.25)',
   },
   head: {
-    flex: 1,
+    position: 'absolute',
+    left: 0,
+    right: 0,
     alignItems: 'center',
-    justifyContent: 'center',
     paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
+  },
+  fill: {
+    flex: 1,
+  },
+  topRight: {
+    flexDirection: 'row',
+    gap: 8,
   },
   headOnVideo: {
-    justifyContent: 'flex-start',
-    paddingTop: spacing.md,
-  },
-  avatarWrap: {
-    width: 132,
-    height: 132,
-    marginBottom: spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  breath: {
-    position: 'absolute',
-    width: 132,
-    height: 132,
-    borderRadius: radius.full,
-    borderWidth: 3,
-    borderColor: colors.signatureStrong,
+    top: 96,
   },
   name: {
-    fontSize: 28,
+    fontSize: 30,
+    lineHeight: 33,
     fontWeight: '600',
+    letterSpacing: -0.75,
     textAlign: 'center',
   },
   status: {
-    fontSize: 15,
+    marginTop: 6,
+    fontSize: 17,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
   hint: {
-    fontSize: 13,
+    marginTop: 6,
+    fontSize: 14,
   },
   offerWrap: {
     alignSelf: 'center',
@@ -704,14 +703,9 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'space-around',
   },
   activeControls: {
-    alignItems: 'center',
-    gap: 32,
-  },
-  optionRow: {
-    alignSelf: 'stretch',
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.sm,
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
   },
   disabled: {
     opacity: 0.4,
@@ -719,40 +713,10 @@ const useStyles = createStyles((colors) => ({
   buttonWrap: {
     alignItems: 'center',
     gap: 6,
-    width: 72,
   },
   button: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  hang: {
-    alignItems: 'center',
-    gap: 6,
-  },
-  hangBar: {
-    width: BAR_WIDTH,
-    height: HANG,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingLeft: 28,
-    paddingRight: 8,
-  },
-  hangTime: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: fixed.white,
-  },
-  hangRound: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: toneMid('rouge'),
-  },
-  hangPressed: {
-    opacity: 0.8,
   },
   buttonLabel: {
     fontSize: 12,

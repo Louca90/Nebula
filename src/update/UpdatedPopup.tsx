@@ -18,10 +18,10 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Pear } from "../components/Pear";
 import { useNavigationBarHeight } from "../components/ui";
 import { EASE, morph } from "../motion";
-import { createStyles, fixed, spacing } from "../theme";
+import { createStyles, fixed } from "../theme";
 import { Draggable } from "../components/Draggable";
-import { LiquidWindow } from "../components/LiquidWindow";
-import { OnLiquid } from "../components/morph";
+import { LightButton } from "../light/parts";
+import { WindowCard } from "../light/WindowCard";
 import { fetchSummary, UpdatedInfo } from "./updated";
 import { t } from "../i18n";
 
@@ -107,8 +107,12 @@ export function UpdatedPopup({
       >
         <Reanimated.View entering={cardIn} style={styles.card}>
           <Draggable>
-          <LiquidWindow
-            mark={<Pear height={64} color={fixed.white} state="ripening" progress={ripe} />}
+          <WindowCard
+            mark={
+              <View style={styles.mark}>
+                <Pear height={64} color={fixed.white} state="ripening" progress={ripe} />
+              </View>
+            }
             title={t("maj.aJour")}
             message={`${t("commun.version")} ${info.version}`}
           >
@@ -119,15 +123,13 @@ export function UpdatedPopup({
                 </ScrollView>
               </Reanimated.View>
             )}
-            <View style={styles.buttons}>
-              <OnLiquid big solid label="OK" onPress={onClose} />
-              <OnLiquid
-                big
-                label={t("maj.detailGithub")}
-                onPress={() => Linking.openURL(info.pageUrl)}
-              />
-            </View>
-          </LiquidWindow>
+            <LightButton onSheet color="violet" label="OK" onPress={onClose} />
+            <LightButton
+              onSheet
+              label={t("maj.toutLeDetail")}
+              onPress={() => Linking.openURL(info.pageUrl)}
+            />
+          </WindowCard>
           </Draggable>
         </Reanimated.View>
       </GestureHandlerRootView>
@@ -144,12 +146,12 @@ const useStyles = createStyles((colors) => ({
     padding: 20,
   },
   card: { width: "100%", maxWidth: 420 },
-  summaryBox: { marginTop: 12 },
+  mark: { alignItems: "flex-start", marginBottom: 20 },
+  summaryBox: { marginBottom: 8, paddingHorizontal: 4 },
   summary: { maxHeight: 300 },
   summaryText: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: fixed.windowText,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.textMuted,
   },
-  buttons: { gap: spacing.sm, marginTop: 18, marginBottom: 8 },
 }));

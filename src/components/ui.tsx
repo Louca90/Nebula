@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useSyncExternalStore } from 'react';
 import { Image, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
-import { ArrowLeft, LucideIcon, NotebookPen, User } from 'lucide-react-native';
+import { LucideIcon, NotebookPen, User } from 'lucide-react-native';
 
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -8,6 +8,7 @@ import { getInsets, subscribeInsets } from '../../modules/pear-native';
 import { DURATION, EASE, timing } from '../motion';
 import { useMediaUri } from '../chat/media';
 import { createStyles, fixed, motion, radius, spacing, useColors } from '../theme';
+import { Glyph } from '../light/Glyph';
 import { useFollow } from './follow';
 import { GrainButton } from './nebula';
 import { PressWake, usePressLight } from './pressLight';
@@ -24,10 +25,11 @@ export function useNavigationBarHeight() {
   return useInsets().bottom;
 }
 
-export function Screen({ children, edgeToEdgeBottom }: { children: ReactNode; edgeToEdgeBottom?: boolean }) {
+// lit : la page laisse voir la lumière posée derrière toutes les pages (planche « Une seule lumière »).
+export function Screen({ children, edgeToEdgeBottom, lit }: { children: ReactNode; edgeToEdgeBottom?: boolean; lit?: boolean }) {
   const styles = useStyles();
   const { top } = useInsets();
-  return <View style={[styles.screen, { paddingTop: top }, edgeToEdgeBottom && styles.noBottom]}>{children}</View>;
+  return <View style={[styles.screen, { paddingTop: top }, edgeToEdgeBottom && styles.noBottom, lit && styles.lit]}>{children}</View>;
 }
 
 type HeaderProps = {
@@ -143,7 +145,7 @@ export function Header({ title, subtitle, subtitleColor, onBack, action, avatar,
     <View style={styles.header}>
       {onBack && (
         <IconButton onPress={onBack} label={t('commun.retour')} style={styles.back}>
-          <ArrowLeft size={24} color={colors.text} strokeWidth={1.75} />
+          <Glyph name="back" color={colors.text} />
         </IconButton>
       )}
       <Pressable onPress={onTitlePress} disabled={!onTitlePress} style={styles.headerTitleArea}>
@@ -236,18 +238,27 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: colors.background,
     paddingBottom: spacing.lg,
   },
+  lit: {
+    backgroundColor: 'transparent',
+  },
   noBottom: {
     paddingBottom: 0,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
   },
+  // Les boutons ronds de la planche « Une seule lumière ».
   back: {
-    marginLeft: -4,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: fixed.light.small,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   avatarEmpty: {
     backgroundColor: colors.surface,
@@ -264,7 +275,8 @@ const useStyles = createStyles((colors) => ({
     flex: 1,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 20,
+    letterSpacing: -0.3,
     fontWeight: '600',
     color: colors.text,
   },
@@ -277,7 +289,7 @@ const useStyles = createStyles((colors) => ({
     flexShrink: 1,
   },
   headerTitleSmall: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '600',
     color: colors.text,
   },

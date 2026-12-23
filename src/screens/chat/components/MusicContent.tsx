@@ -1,11 +1,11 @@
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, Text, View } from 'react-native';
 import { Heart, Music, Play } from 'lucide-react-native';
 
 import { Message } from '../../../chat/database';
 import { log } from '../../../log';
 import { t } from '../../../i18n';
 import type { MusicShare } from '../../../music/share';
-import { BubblePalette, fixed } from '../../../theme';
+import { BubblePalette, fixed, textSheet } from '../../../theme';
 
 const ART = 64;
 
@@ -58,7 +58,7 @@ export function MusicContent({ message, share, name, palette, onLongPress }: { m
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 230, maxWidth: 280, paddingVertical: 2 },
   art: { width: ART, height: ART, borderRadius: 12 },
   artEmpty: { backgroundColor: fixed.cardSolid, alignItems: 'center', justifyContent: 'center' },

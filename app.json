@@ -86,6 +86,7 @@
       "./plugins/with-pip-alive",
       "./plugins/with-notification-icon",
       "./plugins/with-stamp-fonts",
+      "./plugins/with-app-font",
       "./plugins/with-no-emoji-compat",
       "./plugins/with-prepared-text-layout",
       [

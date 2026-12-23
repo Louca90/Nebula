@@ -130,7 +130,6 @@ function DateSheet({ initial, initialAt, mode, onClose, onSave }: { initial: Cou
           )}
           <GrainButton
             variant={ready ? 'liquid' : 'smoke'}
-            look="marbre"
             label={t('dates.enregistrer')}
             disabled={!ready}
             onPress={() => close(() => onSave({ id: initial?.id ?? to_base64(randombytes_buf(9)), title: title.trim(), at, yearly }))}

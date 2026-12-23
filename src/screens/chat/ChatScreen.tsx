@@ -3,10 +3,12 @@ import { FlatList, Image, Keyboard, Linking, Pressable, StyleSheet, Text, TextIn
 import Reanimated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { EASE, spring } from '../../motion';
 import { BlurTargetView } from 'expo-blur';
-import { Backdrop } from '../../components/nebula';
+import { CoverBackdrop } from '../../components/PageBackdrop';
 import { ComposerShade } from './components/ComposerShade';
 import { EphemeralBanner } from './components/EphemeralBanner';
 import { useChatBackdrop } from '../../couple/backdrop';
+import { FORCE, type Light, OUTER, passing, pulse, sway, Y } from '../../light/arcs';
+import { useLight, useUnits } from '../../light/page';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -280,6 +282,36 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   // Messages éphémères (lot 4.7) : le geste bascule le mode, la pastille de l'en-tête règle la durée.
   const ephemeral = settings.ephemeral;
   const chatBackdrop = useChatBackdrop();
+  // Planche « Une seule lumière » : elle respire sous le champ (au-dessus du clavier s'il est ouvert), et se
+  // lève d'un coup quand un message part. En mode éphémère elle passe au bleu.
+  const lit = !wallpaper && chatBackdrop === 'light';
+  const { width: pageWidth, tall } = useUnits();
+  const [keyboardTop, setKeyboardTop] = useState(0);
+  useEffect(() => {
+    const open = Keyboard.addListener('keyboardDidShow', (event) => setKeyboardTop(event.endCoordinates.height));
+    const close = Keyboard.addListener('keyboardDidHide', () => setKeyboardTop(0));
+    return () => {
+      open.remove();
+      close.remove();
+    };
+  }, []);
+  const [burst, setBurst] = useState(false);
+  useEffect(() => {
+    if (!burst) return;
+    const timer = setTimeout(() => setBurst(false), BURST_MS);
+    return () => clearTimeout(timer);
+  }, [burst]);
+  const lightY = tall - keyboardTop / pageWidth;
+  const light: Light = burst
+    ? { arc: [0.5, lightY - 0.13, -90, 0.5, 0.42, 0.12, 0.8, 1], color: ephemeral ? 'bleu' : 'violet', speed: 0.16 }
+    : {
+        arc: [0.5, lightY + 0.025, -90, 0.5, 0.24, 0.1, 0.6, 0.62],
+        color: ephemeral ? 'bleu' : 'violet',
+        idle: [...sway(Y, 0.025, 6), ...pulse(OUTER, 0.3, 6), ...pulse(FORCE, 0.25, 6)],
+        glint: passing(9, 0.6),
+        speed: 0.06,
+      };
+  useLight(lit ? light : null);
   const canWrite = !pending && !blockedByMe && peerState === null && !isSelf(contactKey);
   const pull = useEphemeralPull(
     () => canWrite && !preview && !keyboardOpen && scroll.isAtEdge() && !selection && !viewing,
@@ -323,6 +355,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const send = (special = false) => {
     const text = draft.trim();
     if (!text) return;
+    if (!editing) setBurst(true);
     if (editing) {
       chat.edit(contactKey, editing.id, text);
       setEditing(null);
@@ -707,14 +740,20 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   ];
 
   return (
-    <Screen edgeToEdgeBottom>
+    <Screen edgeToEdgeBottom lit>
       <View ref={root} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} />
       <BlurTargetView ref={blurTarget} style={styles.flex}>
-        {/* Nébula : sans photo de fond, le fond à grain choisi dans le Profil ; Soie en mode éphémère. */}
-        {wallpaper ? <Image source={{ uri: wallpaper }} style={styles.wallpaper} resizeMode="cover" /> : <Backdrop kind={ephemeral ? 'soie' : chatBackdrop} />}
+        {/* Sans photo de fond : la lumière de l'app, ou le fond à grain choisi dans le Profil. */}
+        {wallpaper ? (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
+            <Image source={{ uri: wallpaper }} style={styles.wallpaper} resizeMode="cover" />
+          </View>
+        ) : (
+          chatBackdrop !== 'light' && <CoverBackdrop kind={ephemeral ? 'soie' : chatBackdrop} />
+        )}
         <ChatHeader contactKey={contactKey} name={name} onBack={onBack} onInfo={setProfileFrom} onCall={setCallRect} callOpen={!!callRect} onMenu={() => setMenuOpen(true)} ephemeral={ephemeral} onEphemeral={chooseEphemeral} dimmed={attachOpen} onUndim={() => setAttachOpen(false)} />
         <Reanimated.View style={[styles.flex, keyboardPad]}>
-          {composerTop !== null && <ComposerShade top={composerTop} />}
+          {composerTop !== null && !lit && <ComposerShade top={composerTop} />}
           <View ref={listArea} collapsable={false} style={styles.flex} onLayout={(event) => setComposerTop(event.nativeEvent.layout.y + event.nativeEvent.layout.height)}>
           {palettes.hasWallpaper && <ComposerFade />}
           {!!ephemeral && <EphemeralBanner seconds={ephemeral} />}
@@ -780,7 +819,6 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
                   typing={!preview && (chat.isTyping(contactKey) || chat.isRecordingVoice(contactKey))}
                   recording={!preview && chat.isRecordingVoice(contactKey)}
                   palette={palettes.theirs}
-                  avatar={contactPhoto}
                 />
               }
               onViewableItemsChanged={onViewableItemsChanged}
@@ -981,6 +1019,8 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
 }
 
 const STICKY_HIDE_MS = 1300;
+// Le temps que la lumière reste levée quand un message part.
+const BURST_MS = 420;
 // En deçà (points), la liste est considérée revenue en bas : la date s'efface.
 const STICKY_BOTTOM = 60;
 // Saut vers un message : au-delà de cette place, pas d'animation (trop de bulles à traverser).
@@ -998,9 +1038,7 @@ const useLocalStyles = createStyles((colors) => ({
     paddingHorizontal: spacing.md,
     paddingVertical: 4,
     borderRadius: radius.full,
-    backgroundColor: colors.background,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    backgroundColor: fixed.light.bar,
   },
   stickyText: {
     fontSize: 13,
@@ -1012,7 +1050,6 @@ const useLocalStyles = createStyles((colors) => ({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
-    backgroundColor: colors.background,
   },
   pendingTitle: {
     fontSize: 15,

@@ -24,7 +24,7 @@ import { enterUp, timing } from '../../motion';
 import { checkPermission, checkPermissions, ONBOARDING_PERMISSIONS, PermissionId, PERMISSIONS, PermissionState, requestPermission } from '../../onboarding/permissions';
 import { PermissionCard } from '../../onboarding/PermissionCard';
 import { setPermissionsMissing } from '../../onboarding/permissionStatus';
-import { LiquidFill } from '../../components/liquid';
+import { ToneFill } from '../../light/parts';
 import { GrainButton } from '../../components/nebula';
 import { toneSolid } from '../../tones';
 import { createStyles, fixed, setTextScaleIndex, spacing, TEXT_SCALES, useColors, useTextScaleIndex } from '../../theme';
@@ -87,7 +87,7 @@ function TextSizeSlider({ value, onChange }: { value: number; onChange: (value: 
         <View style={styles.track} />
         {/* Le dégradé a la longueur de la piste : le remplissage le découvre. */}
         <Reanimated.View style={[styles.trackFill, fill]}>
-          <View style={{ width, height: '100%' }}>{width > 0 && <LiquidFill look="liquide" unit={52} />}</View>
+          <View style={{ width, height: '100%' }}>{width > 0 && <ToneFill />}</View>
         </Reanimated.View>
         {TEXT_SCALES.map((_, index) => (
           <Pressable

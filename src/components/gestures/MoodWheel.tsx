@@ -6,7 +6,7 @@ import { MOODS, MoodId } from '../../couple/mood';
 import { wheelOffset } from '../../couple/moodWheel';
 import { t } from '../../i18n';
 import { spring, timing } from '../../motion';
-import { fixed } from '../../theme';
+import { fixed, textSheet } from '../../theme';
 import { MoodIcon } from '../MoodIcon';
 
 const ITEM = 52;
@@ -61,7 +61,7 @@ export function MoodWheel({ x, y, hovered }: { x: number; y: number; hovered: Mo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   veil: {
     backgroundColor: fixed.scrim,
   },

@@ -1,15 +1,14 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Reanimated, { Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { haptics } from '../haptics';
 import { DURATION, EASE, morph, timing } from '../motion';
-import { fixed } from '../theme';
+import { fixed, textSheet } from '../theme';
 import { toneSolid, type Tone } from '../tones';
 import { useFollow } from './follow';
-import { LiquidFill, type Look } from './liquid';
-import { GrainOverlay } from './nebula';
+import { ToneFill } from '../light/parts';
 import { useSize } from './pressLight';
 
 // Le bouton qui change de forme (planche « Boutons vivants ») : sa taille et ses coins glissent d'un état à
@@ -20,6 +19,7 @@ const TEXT_OUT = 160;
 const TEXT_DELAY = 90;
 const BLUR = 8;
 const PAD = 22;
+const BUTTON = 56;
 const PAIR_GAP = 8;
 
 // L'ancien texte s'efface en se resserrant un peu.
@@ -52,7 +52,6 @@ type MorphProps = {
   step: string;
   children: ReactNode;
   tone?: Tone;
-  look?: Look;
   // Fumé : le bouton discret, sans dégradé (il peut passer au dégradé d'un état à l'autre).
   surface?: 'liquid' | 'smoke';
   // Sans largeur, le bouton prend celle de son contenu.
@@ -72,7 +71,7 @@ type MorphProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-export function Morph({ step, children, tone = 'violet', look = 'liquide', surface = 'liquid', width, height = 52, radius, maxWidth, maxHeight, seed = 0, onPress, onPressIn, onPressOut, onLongPress, disabled, label, style }: MorphProps) {
+export function Morph({ step, children, tone = 'violet', surface = 'liquid', width, height = BUTTON, radius, maxWidth, maxHeight, seed = 0, onPress, onPressIn, onPressOut, onLongPress, disabled, label, style }: MorphProps) {
   const screen = useWindowDimensions();
   const canvasWidth = maxWidth ?? screen.width - 40;
   const canvasHeight = Math.max(height, maxHeight ?? height);
@@ -103,7 +102,7 @@ export function Morph({ step, children, tone = 'violet', look = 'liquide', surfa
   const body = (
     <Reanimated.View style={[styles.box, surface === 'liquid' ? { backgroundColor: toneSolid(tone) } : styles.smoke, box]}>
       <View pointerEvents="box-none" style={[styles.canvas, { width: canvasWidth, height: canvasHeight, marginLeft: -canvasWidth / 2, marginTop: -canvasHeight / 2 }]}>
-        {surface === 'liquid' ? <LiquidFill look={look} tone={tone} unit={52} seed={seed} /> : <GrainOverlay opacity={0.25} />}
+        {surface === 'liquid' && <ToneFill tone={tone} seed={seed} />}
         <Layer key={step} first={!changed.current} onWidth={setContent}>
           {children}
         </Layer>
@@ -123,7 +122,7 @@ export function Morph({ step, children, tone = 'violet', look = 'liquide', surfa
       }}
       onLongPress={onLongPress}
       onPressIn={() => {
-        press.set(timing(0.97, DURATION.press));
+        press.set(timing(0.98, DURATION.press));
         onPressIn?.();
       }}
       onPressOut={() => {
@@ -206,8 +205,8 @@ export function AskButton({ label, question, keep, confirm, icon, tone = 'rouge'
       tone={tone}
       surface={asking ? 'liquid' : surface}
       width={asking ? maxWidth : undefined}
-      height={asking ? ASK_HEIGHT : 52}
-      radius={asking ? 34 : 26}
+      height={asking ? ASK_HEIGHT : BUTTON}
+      radius={asking ? 34 : BUTTON / 2}
       maxWidth={maxWidth}
       maxHeight={ASK_HEIGHT}
       onPress={asking ? undefined : () => setAsking(true)}
@@ -279,7 +278,7 @@ export function SendButton({ label, done, icon, tone = 'violet', disabled, onPre
       step={step === 'rest' ? label : step}
       tone={step === 'done' ? 'vert' : tone}
       surface={disabled ? 'smoke' : 'liquid'}
-      width={step === 'ring' ? 52 : undefined}
+      width={step === 'ring' ? BUTTON : undefined}
       disabled={disabled}
       onPress={
         step === 'rest'
@@ -300,7 +299,7 @@ const RING_MS = 420;
 const SENT_MS = 620;
 
 // Accepter ou refuser : le choix fait, un bouton avale l'autre, dit le résultat, puis l'action se fait.
-export function ChoicePair({ yes, no, yesDone, noDone, yesIcon, noIcon, yesTone = 'vert', height = 48, onYes, onNo }: { yesTone?: Tone; yes: string; no: string; yesDone: string; noDone: string; yesIcon?: ReactNode; noIcon?: ReactNode; height?: number; onYes: () => void; onNo: () => void }) {
+export function ChoicePair({ yes, no, yesDone, noDone, yesIcon, noIcon, yesTone = 'vert', height = BUTTON, onYes, onNo }: { yesTone?: Tone; yes: string; no: string; yesDone: string; noDone: string; yesIcon?: ReactNode; noIcon?: ReactNode; height?: number; onYes: () => void; onNo: () => void }) {
   const [chosen, setChosen] = useState<'yes' | 'no' | null>(null);
   const done = useRef(false);
   const latest = useRef({ onYes, onNo });
@@ -365,9 +364,9 @@ export function DownloadButton({ label, progress, icon, tone = 'bleu', onPress }
           tone={tone}
           surface={loading ? 'smoke' : 'liquid'}
           width={loading ? size.width : undefined}
-          height={loading ? BAR : 52}
+          height={loading ? BAR : BUTTON}
           maxWidth={size.width}
-          maxHeight={52}
+          maxHeight={BUTTON}
           onPress={loading ? undefined : onPress}
           label={label}
         >
@@ -389,7 +388,7 @@ function Bar({ progress, width, tone }: { progress: number; width: number; tone:
     <View style={{ width, height: BAR }}>
       <Reanimated.View style={[styles.bar, clip]}>
         <View style={{ width, height: BAR }}>
-          <LiquidFill look="liquide" tone={tone} unit={52} />
+          <ToneFill tone={tone} />
         </View>
       </Reanimated.View>
     </View>
@@ -428,39 +427,39 @@ export function HoldButton({ label, onDone, height = 34 }: { label: string; onDo
       onAccessibilityAction={onDone}
     >
       <Reanimated.View onLayout={onLayout} style={[styles.hold, { height, borderRadius: height / 2 }, box]}>
-        <Reanimated.View pointerEvents="none" style={[styles.holdFill, clip]}>{held && <View style={{ width: size.width, height }}><LiquidFill look="liquide" tone="rouge" unit={52} /></View>}</Reanimated.View>
+        <Reanimated.View pointerEvents="none" style={[styles.holdFill, clip]}>{held && <View style={{ width: size.width, height }}><ToneFill tone="rouge" /></View>}</Reanimated.View>
         <Text style={styles.holdLabel}>{label}</Text>
       </Reanimated.View>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   wrap: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
   box: { overflow: 'hidden' },
-  smoke: { backgroundColor: fixed.smokeButton, borderWidth: 1, borderColor: fixed.smokeEdge },
+  smoke: { backgroundColor: fixed.smokeButton },
   canvas: { position: 'absolute', left: '50%', top: '50%', alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  label: { fontSize: 15, fontWeight: '700', color: fixed.white, textShadowColor: fixed.liquidText, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
+  label: { fontSize: 16, fontWeight: '600', color: fixed.white },
   labelSmall: { fontSize: 14 },
   turn: { transform: [{ rotate: '-90deg' }] },
   mini: { height: 42, paddingHorizontal: 16, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: fixed.onLiquidSoft },
-  miniBig: { height: 52, borderRadius: 26 },
+  miniBig: { height: BUTTON, borderRadius: BUTTON / 2 },
   miniSolid: { backgroundColor: fixed.white },
   miniPressed: { backgroundColor: fixed.onLiquidPressed },
   pressed: { opacity: 0.85 },
-  miniLabel: { fontSize: 14, fontWeight: '700', color: fixed.white },
+  miniLabel: { fontSize: 14, fontWeight: '600', color: fixed.white },
   miniWide: { width: '100%', textAlign: 'center' },
   miniLabelSolid: { color: fixed.onGrainButton },
   ask: { paddingHorizontal: 18, gap: 16 },
-  question: { fontSize: 15, fontWeight: '700', textAlign: 'center', color: fixed.white },
+  question: { fontSize: 15, fontWeight: '600', textAlign: 'center', color: fixed.white },
   pair: { flexDirection: 'row', gap: 8 },
   flex: { flex: 1 },
   disabled: { opacity: 0.5 },
-  download: { alignSelf: 'stretch', height: 52, justifyContent: 'center' },
+  download: { alignSelf: 'stretch', height: BUTTON, justifyContent: 'center' },
   bar: { position: 'absolute', left: 0, top: 0, height: BAR, borderRadius: BAR / 2, overflow: 'hidden' },
   hold: { overflow: 'hidden', justifyContent: 'center', backgroundColor: fixed.onLiquidSoft },
   holdFill: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
-  holdLabel: { fontSize: 13, fontWeight: '700', color: fixed.white },
+  holdLabel: { fontSize: 13, fontWeight: '600', color: fixed.white },
   choice: { flexDirection: 'row', gap: PAIR_GAP },
 });

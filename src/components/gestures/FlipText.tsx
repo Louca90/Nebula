@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextStyle, View } from 'react-native';
 import Reanimated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { textSheet } from '../../theme';
 
 const FLIP_MS = 260;
 
@@ -50,7 +51,7 @@ export function FlipText({ text, style }: { text: string; style: TextStyle }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   row: { flexDirection: 'row' },
   sizer: { opacity: 0 },
   layer: { position: 'absolute', left: 0, right: 0, top: 0, textAlign: 'center' },

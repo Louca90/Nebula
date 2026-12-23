@@ -4,18 +4,21 @@ import { readJson, useCoupleVersion, writeJson } from './store';
 // Le fond à grain des conversations, choisi dans le Profil (planche « Réglages » : Fond des
 // conversations). Soie est réservé au mode éphémère (planche « Fonds »).
 export const CHAT_BACKDROPS: BackdropKind[] = ['aube', 'spot', 'horizon', 'amethyste', 'nuit', 'rose', 'lagune', 'braise', 'brume', 'eclipse'];
-const KEY = 'couple.chatBackdrop';
+// « light » : pas d'image, la lumière de l'app (planche « Une seule lumière »). C'est le fond de départ, dans la
+// conversation comme sur les pages. Les clés ont changé avec elle : un ancien choix ne la cache pas.
+const KEY = 'couple.chatBackdrop2';
+export type ChatBackdropKind = BackdropKind | 'light';
 
-export function getChatBackdrop(): BackdropKind {
-  const saved = readJson<string>(KEY, 'aube');
-  return (CHAT_BACKDROPS as string[]).includes(saved) ? (saved as BackdropKind) : 'aube';
+export function getChatBackdrop(): ChatBackdropKind {
+  const saved = readJson<string>(KEY, 'light');
+  return (CHAT_BACKDROPS as string[]).includes(saved) ? (saved as BackdropKind) : 'light';
 }
 
-export function setChatBackdrop(kind: BackdropKind) {
+export function setChatBackdrop(kind: ChatBackdropKind) {
   writeJson(KEY, kind);
 }
 
-export function useChatBackdrop(): BackdropKind {
+export function useChatBackdrop(): ChatBackdropKind {
   useCoupleVersion();
   return getChatBackdrop();
 }
@@ -27,19 +30,20 @@ export function useChatBackdrop(): BackdropKind {
 export const PAGES = ['nous', 'accueil', 'pense', 'dates', 'cycle', 'medias', 'contact', 'appel', 'verrouillage', 'demandes', 'profil', 'reglages'] as const;
 export type PageId = (typeof PAGES)[number];
 
-// Le fond d'origine de chaque page (null : le fond uni du thème).
-const PAGE_DEFAULTS: Record<PageId, BackdropKind | null> = {
-  nous: 'horizon',
+// Le fond d'origine de chaque page (« light » : la lumière de l'app ; null : le fond uni du thème).
+export type PageBackground = BackdropKind | 'light' | null;
+const PAGE_DEFAULTS: Record<PageId, PageBackground> = {
+  nous: 'light',
   accueil: null,
-  pense: null,
-  dates: null,
-  cycle: null,
+  pense: 'light',
+  dates: 'light',
+  cycle: 'light',
   medias: null,
-  contact: 'horizon',
-  appel: 'horizon',
-  verrouillage: 'horizon',
-  demandes: 'amethyste',
-  profil: null,
+  contact: 'light',
+  appel: 'light',
+  verrouillage: 'light',
+  demandes: null,
+  profil: 'light',
   reglages: null,
 };
 
@@ -48,7 +52,7 @@ const PAGE_DEFAULTS: Record<PageId, BackdropKind | null> = {
 export type PageChoice = BackdropKind | 'default' | 'none';
 export const PAGE_BACKDROPS: BackdropKind[] = [...CHAT_BACKDROPS, 'soie'];
 type PageSettings = { all: PageChoice; pages: Partial<Record<PageId, PageChoice>> };
-const PAGES_KEY = 'app.pageBackdrops';
+const PAGES_KEY = 'app.pageBackdrops2';
 
 const valid = (choice: unknown): choice is PageChoice =>
   choice === 'default' || choice === 'none' || (PAGE_BACKDROPS as unknown[]).includes(choice);
@@ -73,7 +77,7 @@ export function setPageBackdrop(page: PageId, choice: PageChoice) {
 }
 
 // Le fond à afficher sur cette page : son propre réglage, sinon celui de toutes les pages, sinon le sien.
-export function resolvePageBackdrop(page: PageId, settings: PageSettings = getPageSettings()): BackdropKind | null {
+export function resolvePageBackdrop(page: PageId, settings: PageSettings = getPageSettings()): PageBackground {
   const own = settings.pages[page] ?? 'default';
   const choice = own !== 'default' ? own : settings.all;
   if (choice === 'none') return null;
@@ -85,6 +89,6 @@ export function usePageSettings(): PageSettings {
   return getPageSettings();
 }
 
-export function usePageBackdrop(page: PageId): BackdropKind | null {
+export function usePageBackdrop(page: PageId): PageBackground {
   return resolvePageBackdrop(page, usePageSettings());
 }

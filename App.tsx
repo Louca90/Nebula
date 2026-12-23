@@ -6,7 +6,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
-import { NebulaBlurTarget } from './modules/pear-native/blur';
 import * as Linking from 'expo-linking';
 import notifee, { type InitialNotification } from '@notifee/react-native';
 
@@ -59,6 +58,9 @@ import { MapScreen } from './src/screens/MapScreen';
 import { onOpenMap } from './src/map/openMap';
 import { AppearancePage, BackupPage, NotificationsPage, PermissionsPage, PrivacyPage, SettingsPage, UpdatesPage } from './src/screens/settings/SettingsPages';
 import { Contact, hasIdentity, loadContacts, loadOrCreateIdentity, saveContacts } from './src/storage';
+import { RootLight } from './src/light/LightView';
+import { captureGlides, CLOCK_MS, glideBack, LightPage, showGlides, startClock } from './src/light/page';
+import { setLightPage } from './src/light/store';
 import { createStyles, fixed, loadTheme, motion, Palette, spacing, useColors } from './src/theme';
 import { markUpdateSeen, pendingUpdatedInfo, UpdatedInfo } from './src/update/updated';
 import { UpdatedPopup } from './src/update/UpdatedPopup';
@@ -123,7 +125,17 @@ const NOT_KEPT_UNDER = ['camera', 'scan'];
 // Délai avant de monter un parent qui ne l'était pas : la page qui vient d'arriver passe d'abord.
 const PARENT_MOUNT_DELAY_MS = 600;
 
-type PageMotion = { g: SharedValue<number>; enter: SharedValue<number> };
+// clock : l'arrivée d'une page éclairée, élément par élément (voir src/light/page.tsx).
+// drag : 1 pendant un retour suivi au doigt.
+type PageMotion = { g: SharedValue<number>; enter: SharedValue<number>; clock: SharedValue<number>; drag: SharedValue<number> };
+
+// Les pages éclairées par la lumière du fond (planche « Une seule lumière ») : leur fond est transparent. Elles
+// ne glissent pas l'une sur l'autre ; l'ancienne s'efface, la lumière change de place, et les éléments de la
+// nouvelle montent un par un.
+const LIT_ROUTES = new Set(['home', 'map', 'profile', 'pense', 'contact', 'chat', 'camera', 'dates', 'music', 'cycle']);
+const LIT_MS = 200;
+const litTiming = () => ({ duration: motion.reduced ? 0 : LIT_MS, easing: Easing.linear });
+const LIT_DRAG_SHIFT = 40;
 
 // La courbe des écrans (douce, sans dépassement), sur le fil de l'interface.
 const SCREEN_EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
@@ -142,18 +154,38 @@ const NO_BACK_DRAG = ['chat', 'camera', 'map', 'scan'];
 
 type LayerKind = 'top' | 'parent' | 'hidden';
 
+// L'onglet qu'on vient de quitter en touchant la barre : il s'efface sous le nouveau.
+function LeavingLayer({ children }: { children: ReactNode }) {
+  const gone = useSharedValue(0);
+  useEffect(() => {
+    gone.set(withTiming(1, litTiming()));
+  }, [gone]);
+  const style = useAnimatedStyle(() => ({ opacity: 1 - gone.get() }));
+  return (
+    <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, pageStyles.clip, style]}>
+      {children}
+    </Reanimated.View>
+  );
+}
+
 // L'enveloppe de chaque page montée. Toujours le même composant, quelle que soit sa place : une page qui
 // passe du dessus au-dessous (ou l'inverse) n'est jamais remontée.
 // top : arrive de la droite en fondu ; au retour, repart vers la droite en s'effaçant.
 // parent : se décale un peu à gauche quand la page arrive, revient quand elle repart.
 // origin : la ligne d'où la page du dessus est née (planche 02). Elle en sort en grandissant et s'y
 // replie au retour ; la page d'en dessous recule alors au lieu de se décaler.
-function PageLayer({ kind, top, tabDrag, origin = null, children }: { kind: LayerKind; top: PageMotion; tabDrag: SharedValue<number>; origin?: PageOrigin | null; children: ReactNode }) {
+// lit : la page du dessus est éclairée (voir LIT_ROUTES) : fondu, sans décalage.
+function PageLayer({ kind, top, tabDrag, lit = false, origin = null, children }: { kind: LayerKind; top: PageMotion; tabDrag: SharedValue<number>; lit?: boolean; origin?: PageOrigin | null; children: ReactNode }) {
   const screen = useWindowDimensions();
   const style = useAnimatedStyle(() => {
     if (kind === 'hidden') return { opacity: 0, borderRadius: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
     const enter = top.enter.get();
     const g = top.g.get();
+    if (lit) {
+      const still = [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }];
+      if (kind === 'parent') return { opacity: g > 0 ? (top.drag.get() ? g : 1) : 1 - enter, borderRadius: 0, transform: still };
+      return { opacity: 1 - g, borderRadius: 0, transform: [{ translateX: tabDrag.get() + (top.drag.get() ? LIT_DRAG_SHIFT * g : 0) }, { translateY: 0 }, { scale: 1 }] };
+    }
     if (kind === 'parent') {
       if (origin) return { opacity: 1, borderRadius: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 - RECEDE_SCALE * enter * (1 - g) }] };
       return { opacity: 1, borderRadius: 0, transform: [{ translateX: enter * (-UNDER_SHIFT + UNDER_SHIFT * g) }, { translateY: 0 }, { scale: 1 }] };
@@ -191,6 +223,8 @@ function NeighborLayer({ tabDrag, offset, children }: { tabDrag: SharedValue<num
 function sameDeps(a: unknown[], b: unknown[]) {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
+
+const tabRoute = (name: string): Route => (name === 'map' ? { name: 'map', focus: null } : ({ name } as Route));
 
 function routeKey(route: Route) {
   return route.name + ('publicKey' in route ? `:${route.publicKey}` : '');
@@ -240,7 +274,7 @@ function App() {
   const motionFor = (key: string, entering = false) => {
     let motion = motions.get(key);
     if (!motion) {
-      motion = { g: makeMutable(0), enter: makeMutable(entering ? 0 : 1) };
+      motion = { g: makeMutable(0), enter: makeMutable(entering ? 0 : 1), clock: makeMutable(entering ? 0 : CLOCK_MS), drag: makeMutable(0) };
       motions.set(key, motion);
     }
     return motion;
@@ -250,11 +284,11 @@ function App() {
   const [parentReady, setParentReady] = useState(false);
   const exiting = useRef(false);
   const [leavingKey, setLeavingKey] = useState<string | null>(null);
+  const [leavingTab, setLeavingTab] = useState<Route | null>(null);
+  const leavingTabTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Les valeurs à jour pour les fonctions créées une seule fois (écouteurs, navigation).
   const nav = useRef<{ route: Route; parent: Route | null }>({ route, parent: null });
   const tabDrag = useSharedValue(0);
-  // Tout ce qui passe sous la barre des onglets, flouté en direct par elle.
-  const pagesRef = useRef<unknown>(null);
   const { width: screenWidth } = useWindowDimensions();
   const url = Linking.useURL();
   const update = useUpdateState();
@@ -413,6 +447,10 @@ function App() {
 
   // Nébula : les rappels du cycle sont reprogrammés à chaque ouverture (les dates prévues avancent).
   const partnerName = contacts.find((contact) => !contact.pending)?.name ?? null;
+  const partnerKey = contacts.find((contact) => !contact.pending)?.publicKey ?? null;
+  // L'onglet d'où l'on vient : la barre qui se range le garde allumé.
+  const lastTab = useRef<string>('home');
+  if (TAB_ROUTES.includes(route.name)) lastTab.current = route.name;
   useEffect(() => {
     if (!identity || !active || partnerName === null) return;
     rescheduleCycleNotifications(partnerName).catch((e) => log.warn('rappels du cycle', e));
@@ -574,7 +612,7 @@ function App() {
           // centre le temps que la nouvelle se dessine (un éclair de l'onglet quitté).
           settleTab(-next.side * screenWidth, () => {
             swipeArrival.current = next.name;
-            setRoute({ name: next.name } as Route);
+            setRoute(tabRoute(next.name));
           });
         } else settleTab(0, () => setNeighbor(null));
       },
@@ -613,9 +651,17 @@ function App() {
     const parent = nav.current.parent;
     if (!parent || exiting.current) return;
     exiting.current = true;
-    const { g } = motionFor(routeKey(nav.current.route));
+    const { g, drag } = motionFor(routeKey(nav.current.route));
     const leaving = routeKey(nav.current.route);
     const folding = origins.has(leaving);
+    const lit = LIT_ROUTES.has(nav.current.route.name);
+    // Page éclairée : la photo et le grand nombre rentrent à leur place, et la page retrouvée remonte
+    // élément par élément (sauf si le doigt l'a déjà fait revenir).
+    if (lit) {
+      glideBack(leaving, routeKey(parent));
+      if (!drag.get()) startClock(motionFor(routeKey(parent)).clock);
+      setLightPage(routeKey(parent));
+    }
     // La page partie est d'abord cachée par un style fixe, puis démontée à l'image suivante : elle ne
     // réapparaît pas le temps d'une image (Réglages au retour vers Profil).
     const done = () => {
@@ -626,7 +672,7 @@ function App() {
       });
     };
     g.set(
-      withTiming(1, folding ? originTiming() : screenTiming(), (finished) => {
+      withTiming(1, lit ? litTiming() : folding ? originTiming() : screenTiming(), (finished) => {
         if (finished) scheduleOnRN(done);
       }),
     );
@@ -647,7 +693,10 @@ function App() {
     onActivate: () => {
       const parent = nav.current.parent;
       backDragging.current = !!parent && mountedKeys.current.has(routeKey(parent)) && !exiting.current;
-      if (backDragging.current) Keyboard.dismiss();
+      if (backDragging.current) {
+        Keyboard.dismiss();
+        motionFor(routeKey(nav.current.route)).drag.set(1);
+      }
     },
     onUpdate: (event) => {
       if (!backDragging.current) return;
@@ -682,7 +731,9 @@ function App() {
     Keyboard.dismiss();
     const betweenTabs = TAB_ROUTES.includes(current.name) && TAB_ROUTES.includes(next.name);
     const parent = nav.current.parent;
-    const origin = takePageOrigin();
+    const lit = LIT_ROUTES.has(next.name);
+    // Une page éclairée ne naît pas de la ligne touchée : ce sont la photo et le nombre qui voyagent.
+    const origin = lit ? (takePageOrigin(), null) : takePageOrigin();
     if (!betweenTabs && parent && routeKey(parent) === nextKey && mountedKeys.current.has(nextKey)) {
       animateBack();
       return;
@@ -692,16 +743,38 @@ function App() {
       motionFor(nextKey, true);
       if (origin) origins.set(nextKey, origin);
       else origins.delete(nextKey);
+      if (lit) captureGlides(routeKey(current));
+    }
+    if (betweenTabs) {
+      motions.delete(nextKey);
+      const arriving = motionFor(nextKey);
+      // Touché dans la barre : l'ancien onglet s'efface pendant que le nouveau monte. Glissé : déjà en place.
+      if (swipeArrival.current !== next.name) {
+        captureGlides(routeKey(current));
+        arriving.clock.set(0);
+        startClock(arriving.clock);
+        setLeavingTab(current);
+        clearTimeout(leavingTabTimer.current);
+        leavingTabTimer.current = setTimeout(() => setLeavingTab(null), LIT_MS + 40);
+      }
     }
     setRouteState(next);
   }).current;
+
+  // La lumière du fond prend la place demandée par la page ouverte.
+  useLayoutEffect(() => {
+    setLightPage(currentKey);
+  }, [currentKey]);
 
   // Nouvel écran : l'écran qui arrive fait son entrée, les mouvements des pages parties sont oubliés,
   // et le parent sera monté dessous (prêt pour le retour) après un court délai.
   useEffect(() => {
     setLeavingKey(null);
-    const { enter } = motionFor(currentKey);
-    enter.set(withTiming(1, origins.has(currentKey) ? originTiming() : screenTiming()));
+    const { enter, clock } = motionFor(currentKey);
+    const lit = LIT_ROUTES.has(route.name);
+    if (lit && enter.get() < 1) startClock(clock);
+    if (lit) showGlides(currentKey);
+    enter.set(withTiming(1, lit ? litTiming() : origins.has(currentKey) ? originTiming() : screenTiming()));
     for (const key of [...motions.keys()]) if (!mountedKeys.current.has(key)) motions.delete(key);
     for (const key of [...origins.keys()]) if (!mountedKeys.current.has(key)) origins.delete(key);
     setParentReady(false);
@@ -1005,7 +1078,11 @@ function App() {
     const cached = pageCache.get(key);
     if (!isTop && cached && sameDeps(cached.deps, renderDeps)) return cached.element;
     const preview = isTop ? false : (cached?.preview ?? true);
-    const element = <ErrorBoundary name={layer.name}>{render(layer, preview)}</ErrorBoundary>;
+    const element = (
+      <LightPage pageKey={key} clock={motionFor(key).clock}>
+        <ErrorBoundary name={layer.name}>{render(layer, preview)}</ErrorBoundary>
+      </LightPage>
+    );
     pageCache.set(key, { deps: renderDeps, preview, element });
     return element;
   };
@@ -1059,7 +1136,16 @@ function App() {
       <View collapsable={false} style={StyleSheet.absoluteFill}>
       <GestureDetector gesture={pageSwipe}>
       <View collapsable={false} style={StyleSheet.absoluteFill}>
-      <NebulaBlurTarget ref={pagesRef} style={StyleSheet.absoluteFill}>
+      <View style={[StyleSheet.absoluteFill, styles.pages]}>
+      {identity && !error && <RootLight />}
+      {/* L'onglet quitté garde sa clé : React garde la page telle quelle le temps du fondu. */}
+      {leavingTab && routeKey(leavingTab) !== currentKey && (
+        <LeavingLayer key={routeKey(leavingTab)}>
+          <LayoutAnimationConfig skipEntering>
+            <View style={StyleSheet.absoluteFill}>{renderPage(leavingTab, false)}</View>
+          </LayoutAnimationConfig>
+        </LeavingLayer>
+      )}
       {[...(warmCamera ? [CAMERA_ROUTE] : []), ...layers].map((layer, position) => {
         const key = routeKey(layer);
         if (warmCamera && position === 0) {
@@ -1074,18 +1160,17 @@ function App() {
         if (!isTop) {
           const isParent = index === layers.length - 2;
           return (
-            <PageLayer key={key} kind={isParent ? 'parent' : 'hidden'} top={top} tabDrag={tabDrag} origin={origins.get(currentKey) ?? null}>
+            <PageLayer key={key} kind={isParent ? 'parent' : 'hidden'} top={top} tabDrag={tabDrag} lit={LIT_ROUTES.has(route.name)} origin={origins.get(currentKey) ?? null}>
               {/* Même enveloppe que la page du dessus : en devenant la page du dessus, elle n'est pas remontée
                   (ni ne rejoue ses animations d'entrée au retour d'une conversation ou des réglages). */}
               <LayoutAnimationConfig skipEntering>
                 <View style={StyleSheet.absoluteFill}>{renderPage(layer, false)}</View>
               </LayoutAnimationConfig>
-              {!TAB_ROUTES.includes(route.name) && TAB_ROUTES.includes(layer.name) && <BottomBar active={layer.name as Tab} onChange={() => {}} />}
             </PageLayer>
           );
         }
         return (
-          <PageLayer key={key} kind="top" top={top} tabDrag={tabDrag} origin={origins.get(key) ?? null}>
+          <PageLayer key={key} kind="top" top={top} tabDrag={tabDrag} lit={LIT_ROUTES.has(route.name)} origin={origins.get(key) ?? null}>
             {/* Les animations d'entrée ne jouent qu'en touchant un onglet de la barre du bas : pas au glissé,
                 ni au retour d'une page, ni au lancement. */}
             <LayoutAnimationConfig skipEntering={barArrival.current !== layer.name}>
@@ -1096,15 +1181,10 @@ function App() {
       })}
       {neighbor && (
         <NeighborLayer tabDrag={tabDrag} offset={neighbor.side * screenWidth}>
-          {/* La caméra n'est pas allumée pour un simple glissement : un fond noir la représente. */}
-          {neighbor.name === 'camera' || neighbor.name === 'map' ? (
-            <View style={styles.cameraPlaceholder} />
-          ) : (
-            <LayoutAnimationConfig skipEntering>{render({ name: neighbor.name } as Route, true)}</LayoutAnimationConfig>
-          )}
+          <LayoutAnimationConfig skipEntering>{render(tabRoute(neighbor.name), true)}</LayoutAnimationConfig>
         </NeighborLayer>
       )}
-      </NebulaBlurTarget>
+      </View>
       </View>
       </GestureDetector>
       </View>
@@ -1121,11 +1201,17 @@ function App() {
           }}
         />
       )}
-      {identity && !error && !filming && TAB_ROUTES.includes(route.name) && (
-        <BottomBar blurTarget={pagesRef} drag={tabDrag} active={route.name as Tab} onChange={(tab) => {
+      {identity && !error && !filming && (
+        <BottomBar
+          shown={TAB_ROUTES.includes(route.name)}
+          drag={tabDrag}
+          active={(TAB_ROUTES.includes(route.name) ? route.name : lastTab.current) as Tab}
+          onChange={(tab) => {
             barArrival.current = tab;
-            setRoute(tab === 'map' ? { name: 'map', focus: null } : ({ name: tab } as Route));
+            setRoute(tabRoute(tab));
           }}
+          onChat={partnerKey ? () => setRoute({ name: 'chat', publicKey: partnerKey }) : null}
+          onCamera={partnerKey ? () => setRoute({ name: 'camera', to: partnerKey, from: 'home' }) : null}
         />
       )}
       {updatedInfo && identity && route.name === 'home' && (
@@ -1177,9 +1263,9 @@ const useStyles = createStyles((colors) => ({
   flex: {
     flex: 1,
   },
-  cameraPlaceholder: {
-    flex: 1,
-    backgroundColor: fixed.black,
+  // Sous la lumière, tant qu'elle n'a pas dessiné sa première image.
+  pages: {
+    backgroundColor: colors.background,
   },
   hidden: {
     opacity: 0,

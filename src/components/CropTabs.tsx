@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Reanimated, { interpolateColor, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { morph } from '../motion';
-import { fixed, useColors } from '../theme';
+import { fixed, useColors, textSheet } from '../theme';
 import type { Tone } from '../tones';
-import { LiquidFill } from './liquid';
+import { ToneFill } from '../light/parts';
 
 // Des onglets découpés dans un seul dégradé (planche « Boutons vivants ») : le dégradé fait toute la barre et
 // ne bouge pas ; la pilule n'en est que la découpe. Quand on glisse, seule la découpe se déplace, en ligne
@@ -46,7 +46,7 @@ export function CropTabs<T extends string>({ options, value, onChange, position,
       {slot > 0 && (
         <Reanimated.View pointerEvents="none" style={[styles.clip, { width: slot, borderRadius: height / 2 - EDGE }, clip]}>
           <Reanimated.View style={[styles.fill, { width: width - EDGE * 2, height: height - EDGE * 2 }, counter]}>
-            <LiquidFill look="liquide" tone={tone} unit={44} />
+            <ToneFill tone={tone} />
           </Reanimated.View>
         </Reanimated.View>
       )}
@@ -75,7 +75,7 @@ function Label({ text, index, at }: { text: string; index: number; at: SharedVal
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   track: { flexDirection: 'row', padding: EDGE },
   clip: { position: 'absolute', top: EDGE, bottom: EDGE, left: EDGE, overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0 },

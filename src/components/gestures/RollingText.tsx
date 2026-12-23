@@ -3,6 +3,7 @@ import { StyleSheet, Text, TextStyle, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { spring } from '../../motion';
+import { textSheet } from '../../theme';
 
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
@@ -59,7 +60,7 @@ export function RollingText({ text, style }: { text: string; style: TextStyle })
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',

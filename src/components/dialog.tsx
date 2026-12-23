@@ -1,50 +1,33 @@
-import {
-  ComponentType,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import {
-  LayoutChangeEvent,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import Reanimated, {
-  ReduceMotion,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withTiming,
-  type EntryExitAnimationFunction,
-} from "react-native-reanimated";
-import { CircleAlert, CircleHelp, Info } from "lucide-react-native";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Reanimated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { haptics } from "../haptics";
-import { EASE, morph } from "../motion";
-import { createStyles, fixed, spacing } from "../theme";
-import { toneSolid, type Tone } from "../tones";
-import { Draggable } from "./Draggable";
-import { LiquidWindow } from "./LiquidWindow";
-import { recentTouch } from "./touchPoint";
-import { useNavigationBarHeight } from "./ui";
+import { haptics } from '../haptics';
+import { FORCE, type Light, OUTER, pulse } from '../light/arcs';
+import type { GlyphName } from '../light/Glyph';
+import { LIGHT_EASE, useUnits } from '../light/page';
+import { Idle, LightButton } from '../light/parts';
+import { borrowLight } from '../light/store';
+import { WindowCard } from '../light/WindowCard';
+import { createStyles } from '../theme';
+import type { Tone } from '../tones';
+import { Draggable } from './Draggable';
+import { useNavigationBarHeight } from './ui';
 
 export type DialogButton = {
   label: string;
   onPress?: () => void;
-  style?: "default" | "danger" | "cancel";
+  style?: 'default' | 'danger' | 'cancel';
 };
 
-// icon : l'icône du haut (sinon une alerte si un bouton est destructeur, une information s'il n'y a qu'un
-// bouton, une question pour un choix). tone : la couleur de l'action (sinon rouge si un bouton est destructeur,
-// violet partout ailleurs).
+// icon : l'icône du premier bouton (sinon une corbeille s'il est destructeur). tone : sa couleur (sinon rouge
+// s'il est destructeur, violet partout ailleurs). above : ce qui flotte au-dessus de la fenêtre (le message
+// à supprimer).
 export type DialogOptions = {
-  icon?: ComponentType<{ size: number; color: string; strokeWidth: number }>;
+  icon?: GlyphName;
   tone?: Tone;
+  above?: ReactNode;
 };
 
 type Dialog = {
@@ -66,12 +49,7 @@ function update(next: Dialog | null) {
 }
 
 // Remplace la boîte de dialogue d'Android, partout dans l'app.
-export function showDialog(
-  title: string,
-  message?: string,
-  buttons: DialogButton[] = [{ label: "OK" }],
-  options: DialogOptions = {},
-) {
+export function showDialog(title: string, message?: string, buttons: DialogButton[] = [{ label: 'OK' }], options: DialogOptions = {}) {
   counter += 1;
   update({ title, message, buttons, options, id: counter });
 }
@@ -83,174 +61,100 @@ function subscribe(listener: () => void) {
   };
 }
 
-function config(duration: number) {
-  "worklet";
-  return { duration, easing: EASE, reduceMotion: ReduceMotion.System };
-}
-
-function rowIn(index: number): EntryExitAnimationFunction {
-  return () => {
-    "worklet";
-    const run = (value: number) =>
-      withDelay(60 + index * 30, withTiming(value, config(240)));
-    return {
-      initialValues: { opacity: 0, transform: [{ translateY: 6 }] },
-      animations: { opacity: run(1), transform: [{ translateY: run(0) }] },
-    };
-  };
-}
+const IN_MS = 550;
+const OUT_MS = 260;
+// Supprimer : ce qui part se brouille en même temps que la fenêtre descend.
+const DELETE_MS = 380;
 
 function DialogBox({ dialog }: { dialog: Dialog }) {
   const styles = useStyles();
   const bottom = useNavigationBarHeight();
-  const shown = useSharedValue(1);
+  const { tall } = useUnits();
+  const scrim = useSharedValue(0);
+  const enter = useSharedValue(0);
+  const leave = useSharedValue(0);
+  const erase = useSharedValue(0);
   const [closing, setClosing] = useState(false);
 
-  const cancel = dialog.buttons.find((button) => button.style === "cancel");
-  const actions = dialog.buttons.filter((button) => button.style !== "cancel");
-  const danger = actions.some((button) => button.style === "danger");
-  // Plus de deux actions : une liste de choix, alignée à gauche.
+  const cancel = dialog.buttons.find((button) => button.style === 'cancel');
+  const actions = dialog.buttons.filter((button) => button.style !== 'cancel');
+  const danger = actions[0]?.style === 'danger';
+  // Plus de deux actions : une liste de choix, aucune ne domine.
   const choices = actions.length > 2;
-  const Icon =
-    dialog.options.icon ??
-    (danger ? CircleAlert : actions.length <= 1 ? Info : CircleHelp);
-  const tone = dialog.options.tone ?? (danger ? "rouge" : "violet");
+  const tone = dialog.options.tone ?? (danger ? 'rouge' : 'violet');
 
   useEffect(() => {
     if (danger) haptics.action();
-  }, [danger]);
+    scrim.set(withTiming(1, { duration: 260, reduceMotion: ReduceMotion.System }));
+    enter.set(withTiming(1, { duration: IN_MS, easing: LIGHT_EASE, reduceMotion: ReduceMotion.System }));
+  }, [danger, enter, scrim]);
 
-  // Fermer : la carte et le voile s'effacent (150 ms), puis l'action choisie.
-  const close = (after?: () => void) => {
+  // La lumière de la page descend derrière la fenêtre et passe au rouge.
+  useEffect(() => (danger ? borrowLight(redLight(tall)) : undefined), [danger, tall]);
+
+  // Fermer : la fenêtre descend en s'effaçant, puis l'action choisie.
+  const close = (after?: () => void, deleting = false) => {
     if (closing) return;
     setClosing(true);
-    shown.set(withTiming(0, config(150)));
+    const duration = deleting ? DELETE_MS : OUT_MS;
+    const config = { duration, easing: Easing.in(Easing.quad), reduceMotion: ReduceMotion.System };
+    leave.set(withTiming(1, config));
+    scrim.set(withTiming(0, config));
+    if (deleting) erase.set(withTiming(1, config));
     setTimeout(() => {
       if (current?.id === dialog.id) update(null);
       after?.();
-    }, 150);
+    }, duration);
   };
-  const fade = useAnimatedStyle(() => ({ opacity: shown.get() }));
-
-  // La boîte sort du point touché (le bouton qui l'a ouverte) : petite et décalée vers lui, elle
-  // grandit jusqu'à sa place, sans rebond. Tant qu'elle n'est pas mesurée, elle reste invisible.
-  const still = useReducedMotion();
-  const [origin] = useState(recentTouch);
-  const fromX = useSharedValue(0);
-  const fromY = useSharedValue(0);
-  const grow = useSharedValue(0);
-  const placed = useSharedValue(0);
-  const place = (event: LayoutChangeEvent) => {
-    if (placed.get()) return;
-    const { x, y, width, height } = event.nativeEvent.layout;
-    fromX.set(origin.x - (x + width / 2));
-    fromY.set(origin.y - (y + height / 2));
-    placed.set(1);
-    grow.set(still ? 1 : morph(1));
-  };
-  const pop = useAnimatedStyle(() => {
-    const g = grow.get();
-    return {
-      opacity: placed.get() * Math.min(1, g * 2.5),
-      transform: [
-        { translateX: fromX.get() * (1 - g) },
-        { translateY: fromY.get() * (1 - g) },
-        { scale: 0.2 + 0.8 * g },
-      ],
-    };
-  });
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: scrim.get() }));
+  const sheet = useAnimatedStyle(() => ({ opacity: enter.get() * (1 - leave.get()), transform: [{ translateY: 40 * (1 - enter.get()) + 60 * leave.get() }] }));
+  const above = useAnimatedStyle(() => ({ opacity: enter.get() * (1 - leave.get()), filter: [{ blur: 10 * erase.get() }] }));
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType="none"
-      onRequestClose={() => close(cancel?.onPress)}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
+    <Modal visible transparent animationType="none" onRequestClose={() => close(cancel?.onPress)} statusBarTranslucent navigationBarTranslucent>
       <GestureHandlerRootView style={StyleSheet.absoluteFill}>
-        <Reanimated.View style={[StyleSheet.absoluteFill, fade]}>
-          <Reanimated.View
-            entering={scrimIn}
-            style={[StyleSheet.absoluteFill, styles.overlay]}
-          >
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => cancel && close(cancel.onPress)}
-              accessibilityLabel={cancel?.label}
-            />
-          </Reanimated.View>
-          <Reanimated.View
-            onLayout={place}
-            style={[styles.place, { bottom: bottom + 34 }, pop]}
-          >
+        <Reanimated.View style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => cancel && close(cancel.onPress)} accessibilityLabel={cancel?.label} />
+        </Reanimated.View>
+        <View pointerEvents="box-none" style={[styles.place, { paddingBottom: bottom + 10 }]}>
+          {dialog.options.above && (
+            <Reanimated.View pointerEvents="none" style={[styles.above, above]}>
+              <Idle kind="float">{dialog.options.above}</Idle>
+            </Reanimated.View>
+          )}
+          <Reanimated.View style={sheet}>
             <Draggable>
-            <LiquidWindow
-              tone={tone}
-              icon={Icon}
-              title={dialog.title}
-              message={dialog.message}
-            >
-              <View style={styles.buttons}>
-                {/* Une seule action en blanc plein : la première. Dans une liste de choix, aucune ne domine. */}
+              <WindowCard title={dialog.title} message={dialog.message}>
                 {actions.map((button, index) => {
-                  const solid = !choices && index === 0;
+                  const main = !choices && index === 0;
+                  const deletes = button.style === 'danger';
                   return (
-                    <Reanimated.View key={button.label} entering={rowIn(index)}>
-                      <Pressable
-                        onPress={() => {
-                          haptics.select();
-                          close(button.onPress);
-                        }}
-                        accessibilityRole="button"
-                        style={({ pressed }) => [
-                          styles.button,
-                          solid ? styles.solid : styles.soft,
-                          pressed && (solid ? styles.pressed : styles.softOn),
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.label,
-                            solid && { color: toneSolid(tone) },
-                          ]}
-                        >
-                          {button.label}
-                        </Text>
-                      </Pressable>
-                    </Reanimated.View>
+                    <LightButton
+                      key={button.label}
+                      onSheet
+                      label={button.label}
+                      color={main ? tone : choices && deletes ? 'rouge' : undefined}
+                      icon={main ? (dialog.options.icon ?? (deletes ? 'trash' : undefined)) : undefined}
+                      onPress={() => close(button.onPress, deletes)}
+                    />
                   );
                 })}
-              </View>
-              {cancel && (
-                <Pressable
-                  onPress={() => close(cancel.onPress)}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.cancel,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.label}>{cancel.label}</Text>
-                </Pressable>
-              )}
-            </LiquidWindow>
+                {cancel && <LightButton onSheet label={cancel.label} onPress={() => close(cancel.onPress)} />}
+              </WindowCard>
             </Draggable>
           </Reanimated.View>
-        </Reanimated.View>
+        </View>
       </GestureHandlerRootView>
     </Modal>
   );
 }
 
-const scrimIn: EntryExitAnimationFunction = () => {
-  "worklet";
-  return {
-    initialValues: { opacity: 0 },
-    animations: { opacity: withTiming(1, config(220)) },
-  };
-};
+// Elle est vue à travers le voile : sa force est montée d'autant.
+const redLight = (tall: number): Light => ({
+  arc: [0.5, tall + 0.05, -90, 0.5, 0.26, 0.12, 0.7, 0.9],
+  color: 'rouge',
+  idle: [...pulse(OUTER, 0.33, 5), ...pulse(FORCE, 0.36, 5)],
+});
 
 export function DialogHost() {
   const dialog = useSyncExternalStore(subscribe, () => current);
@@ -259,49 +163,16 @@ export function DialogHost() {
 }
 
 const useStyles = createStyles((colors) => ({
-  overlay: {
+  scrim: {
     backgroundColor: colors.overlay,
   },
   place: {
-    position: "absolute",
-    left: 20,
-    right: 20,
+    flex: 1,
+    justifyContent: 'flex-end',
+    paddingHorizontal: 10,
   },
-  buttons: {
-    gap: spacing.sm,
-    marginTop: 20,
-  },
-  button: {
-    minHeight: 52,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 26,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  solid: {
-    backgroundColor: fixed.white,
-  },
-  soft: {
-    backgroundColor: fixed.onLiquidSoft,
-  },
-  softOn: {
-    backgroundColor: fixed.onLiquidPressed,
-  },
-  label: {
-    fontSize: 15,
-    fontWeight: "700",
-    textAlign: "center",
-    color: fixed.white,
-  },
-  cancel: {
-    height: 48,
-    marginTop: 2,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pressed: {
-    opacity: 0.75,
+  above: {
+    paddingHorizontal: 10,
+    marginBottom: 24,
   },
 }));

@@ -155,7 +155,6 @@ const useStyles = createMediaStyles((colors) => ({
     width: CORE,
     height: CORE,
     overflow: 'hidden',
-    boxShadow: `inset 0px 1px 0px ${fixed.grainHighlight}`,
     alignItems: 'center',
     justifyContent: 'center',
   },

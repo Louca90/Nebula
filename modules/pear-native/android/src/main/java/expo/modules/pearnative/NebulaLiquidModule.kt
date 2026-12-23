@@ -12,6 +12,7 @@ class NebulaLiquidModule : Module() {
       Prop("progress") { view: NebulaLiquidView, value: Double -> view.setProgress(value) }
       Prop("mode") { view: NebulaLiquidView, value: Int -> view.setMode(value) }
       Prop("radius") { view: NebulaLiquidView, value: Double -> view.setRadius(value) }
+      Prop("inner") { view: NebulaLiquidView, value: Double -> view.setInner(value) }
       Prop("seed") { view: NebulaLiquidView, value: Double -> view.setSeed(value) }
       Prop("still") { view: NebulaLiquidView, value: Boolean -> view.setStill(value) }
       Prop("palette") { view: NebulaLiquidView, value: List<Double> -> view.setPalette(value) }

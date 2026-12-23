@@ -280,7 +280,6 @@ export function MusicScreen({ partner, onBack }: Props) {
             <View style={styles.actions}>
               <GrainButton
                 variant="liquid"
-                look="encre"
                 label={connected ? t('musique.ecouterSpotify') : t('musique.connecterCourt')}
                 icon={<Play size={18} color={fixed.white} fill={fixed.white} strokeWidth={1.5} />}
                 onPress={() => listen(shown)}
@@ -303,7 +302,7 @@ export function MusicScreen({ partner, onBack }: Props) {
         ) : (
           <Reanimated.View entering={enterUp(12, 300)} style={styles.empty}>
             <Text style={styles.emptyText}>{connected ? t('musique.rien', { nom: name }) : t('musique.connecter')}</Text>
-            {!connected && <GrainButton variant="liquid" look="encre" label={t('musique.connecterCourt')} onPress={() => listen(null)} />}
+            {!connected && <GrainButton variant="liquid" label={t('musique.connecterCourt')} onPress={() => listen(null)} />}
           </Reanimated.View>
         )}
       </ScrollView>

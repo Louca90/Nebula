@@ -4,10 +4,11 @@ import Reanimated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'r
 import { Ban, Check, ImageIcon, Layers } from 'lucide-react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 
-import { CHAT_BACKDROPS, PAGE_BACKDROPS, type PageChoice, type PageId, PAGES, resolvePageBackdrop, setAllPagesBackdrop, setChatBackdrop, setPageBackdrop, useChatBackdrop, usePageSettings } from '../couple/backdrop';
+import { CHAT_BACKDROPS, PAGE_BACKDROPS, type PageBackground, type PageChoice, type PageId, PAGES, resolvePageBackdrop, setAllPagesBackdrop, setChatBackdrop, setPageBackdrop, useChatBackdrop, usePageSettings } from '../couple/backdrop';
 import { haptics } from '../haptics';
 import { t } from '../i18n';
 import { DURATION, timing } from '../motion';
+import { CoverGlow } from '../light/parts';
 import { createStyles, fixed } from '../theme';
 import { Backdrop, type BackdropKind } from './nebula';
 import { SettingRow, SettingsGroup } from './SettingsGroup';
@@ -15,7 +16,7 @@ import { Sheet } from './Sheet';
 
 // Planche « Réglages » : des aperçus des fonds à grain ; celui choisi grandit et prend un anneau lilas.
 // Deux choix sans image : « Par défaut » (le fond d'origine, ou celui de toutes les pages) et « Aucun ».
-function Swatch({ kind, selected, onPress, width }: { kind: PageChoice; selected: boolean; onPress: () => void; width?: number }) {
+function Swatch({ kind, selected, onPress, width }: { kind: PageChoice | 'light'; selected: boolean; onPress: () => void; width?: number }) {
   const styles = useStyles();
   const on = useSharedValue(selected ? 1 : 0);
   useEffect(() => {
@@ -34,7 +35,7 @@ function Swatch({ kind, selected, onPress, width }: { kind: PageChoice; selected
           ) : kind === 'none' ? (
             <Ban size={20} color={fixed.mutedLight} strokeWidth={1.8} />
           ) : (
-            <Backdrop kind={kind} />
+            <Fill kind={kind} />
           )}
         </View>
       </Reanimated.View>
@@ -45,7 +46,11 @@ function Swatch({ kind, selected, onPress, width }: { kind: PageChoice; selected
   );
 }
 
-const choiceLabel = (kind: PageChoice) => (kind === 'default' ? t('fondsPages.parDefaut') : kind === 'none' ? t('fondsPages.aucun') : t(`fonds.${kind}`));
+const choiceLabel = (kind: PageChoice | 'light') =>
+  kind === 'default' ? t('fondsPages.parDefaut') : kind === 'none' ? t('fondsPages.aucun') : kind === 'light' ? t('lumiere.fond') : t(`fonds.${kind}`);
+
+// L'aperçu d'un fond : son image, ou la lumière de l'app.
+const Fill = ({ kind }: { kind: BackdropKind | 'light' }) => (kind === 'light' ? <CoverGlow /> : <Backdrop kind={kind} />);
 
 // Profil → Fond des conversations : les fonds défilent sur une ligne. Défilement de gesture-handler : il
 // prend le glissé horizontal avant le geste qui change d'onglet (voir tabSwipeLock).
@@ -54,7 +59,7 @@ export function BackdropPicker() {
   const current = useChatBackdrop();
   return (
     <GestureScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-      {CHAT_BACKDROPS.map((kind) => (
+      {(['light', ...CHAT_BACKDROPS] as const).map((kind) => (
         <Swatch
           key={kind}
           kind={kind}
@@ -81,18 +86,18 @@ const CARD_W = 64;
 const CARD_H = 100;
 const CARD_GAP = 12;
 
-function shownBy(editing: Editing, choice: PageChoice, settings: ReturnType<typeof usePageSettings>): BackdropKind | null | 'origin' {
+function shownBy(editing: Editing, choice: PageChoice, settings: ReturnType<typeof usePageSettings>): PageBackground | 'origin' {
   if (editing === 'all') return choice === 'default' ? 'origin' : choice === 'none' ? null : choice;
   return resolvePageBackdrop(editing, { ...settings, pages: { ...settings.pages, [editing]: choice } });
 }
 
 // L'aperçu : un petit téléphone avec le fond choisi, le titre de la page et quelques bulles.
-function PhonePreview({ kind, title }: { kind: BackdropKind | null | 'origin'; title: string }) {
+function PhonePreview({ kind, title }: { kind: PageBackground | 'origin'; title: string }) {
   const styles = useStyles();
   return (
     <View style={styles.phone}>
       <Reanimated.View key={String(kind)} entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)} style={styles.phoneFill}>
-        {kind && kind !== 'origin' ? <Backdrop kind={kind} /> : <View style={styles.phoneBlack} />}
+        {kind && kind !== 'origin' ? <Fill kind={kind} /> : <View style={styles.phoneBlack} />}
       </Reanimated.View>
       <Text style={styles.phoneTitle} numberOfLines={1}>
         {title}
@@ -114,7 +119,7 @@ function PhonePreview({ kind, title }: { kind: BackdropKind | null | 'origin'; t
 
 // Une vignette du carrousel : en portrait comme l'écran ; « Par défaut » montre le fond hérité avec un
 // badge, « Aucun » un écran noir.
-function Card({ choice, shown, selected, onPress }: { choice: PageChoice; shown: BackdropKind | null | 'origin'; selected: boolean; onPress: () => void }) {
+function Card({ choice, shown, selected, onPress }: { choice: PageChoice; shown: PageBackground | 'origin'; selected: boolean; onPress: () => void }) {
   const styles = useStyles();
   const on = useSharedValue(selected ? 1 : 0);
   useEffect(() => {
@@ -126,7 +131,7 @@ function Card({ choice, shown, selected, onPress }: { choice: PageChoice; shown:
     <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: selected }} accessibilityLabel={label} style={styles.card}>
       <View style={styles.cardFrame}>
         <View style={styles.cardTile}>
-          {shown && shown !== 'origin' ? <Backdrop kind={shown} /> : <View style={styles.phoneBlack} />}
+          {shown && shown !== 'origin' ? <Fill kind={shown} /> : <View style={styles.phoneBlack} />}
           {choice === 'default' && (
             <View style={styles.cardBadge}>
               <Layers size={14} color={fixed.white} strokeWidth={2} />
@@ -195,7 +200,7 @@ export function PageBackdropSettings() {
   const settings = usePageSettings();
   const [editing, setEditing] = useState<Editing | null>(null);
   const { height } = useWindowDimensions();
-  const shownLabel = (kind: BackdropKind | null) => (kind ? t(`fonds.${kind}`) : t('fondsPages.aucun'));
+  const shownLabel = (kind: PageBackground) => (kind ? choiceLabel(kind) : t('fondsPages.aucun'));
   return (
     <>
       <SettingsGroup title={t('fondsPages.titre')}>

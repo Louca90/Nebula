@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 
-import { LiquidFill } from '../../../components/liquid';
+import { EdgeGlow } from '../../../light/parts';
 
-// Le dégradé rose d'un message spécial. Chaque dégradé vivant a son propre moteur de dessin : au-delà de
-// quelques bulles en même temps à l'écran, les suivantes gardent le rose uni de la bulle.
+// La lueur rose d'un message spécial (planche « Une seule lumière »). Chaque lueur a son propre moteur de
+// dessin : au-delà de quelques bulles en même temps à l'écran, les suivantes gardent la couleur unie.
 const MAX_LIVE = 4;
 let live = 0;
 
@@ -17,5 +17,5 @@ export function SpecialFill({ seed }: { seed: number }) {
       live--;
     };
   }, []);
-  return shown ? <LiquidFill look="liquide" tone="rose" seed={seed} unit={120} /> : null;
+  return shown ? <EdgeGlow color="rose" width={34} corner={26} seed={seed} /> : null;
 }

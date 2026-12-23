@@ -1,23 +1,24 @@
-// Une couleur par type d'action (planche « Boutons vivants ») : violet l'action principale, rouge supprimer
-// ou bloquer, vert accepter, appeler ou réussi, bleu partager ou télécharger, rose l'amour, gris le neutre.
-// Chaque ton est une palette de cinq couleurs, du plus sombre au plus clair, pour le dégradé qui coule.
+// Une couleur par type d'action : violet l'action principale, rouge supprimer ou bloquer, vert accepter,
+// appeler ou réussi, bleu partager ou télécharger, rose l'amour, gris le neutre.
+// Ce sont aussi les couleurs de la lumière unique (planche « Une seule lumière pour toute l'app ») : sombre,
+// moyenne, claire, et la couleur du bout de la lumière.
 export type Tone = 'violet' | 'rouge' | 'vert' | 'bleu' | 'rose' | 'gris';
+export type LightColor = Tone;
 
-const PALETTES: Record<Tone, readonly string[]> = {
-  violet: ['#1C0D45', '#5B2AD6', '#9C72FF', '#E07BF0', '#FFC2A0'],
-  rouge: ['#2A0408', '#8E0F1F', '#D91F2A', '#F5433A', '#FF7D63'],
-  vert: ['#04231C', '#0A6B4C', '#14A86C', '#4FCF8C', '#9DEAB0'],
-  bleu: ['#06143A', '#1747B8', '#2F7FF0', '#5FB0FF', '#9AD4FF'],
-  rose: ['#350A2C', '#A31C66', '#EE4F8E', '#FF86A2', '#FFAE9C'],
-  gris: ['#121116', '#34313C', '#56515F', '#77717F', '#9A94A4'],
+const COLORS: Record<Tone, readonly string[]> = {
+  violet: ['#1B1038', '#5B34C9', '#A98BF5', '#C04FD0'],
+  rose: ['#2C0D1F', '#B03A6E', '#F09AB5', '#A54FD6'],
+  bleu: ['#0B1836', '#2A62CC', '#86B4F7', '#5B4BE0'],
+  rouge: ['#2C0A0C', '#B3262E', '#EE7A72', '#B3262E'],
+  vert: ['#06231A', '#157A50', '#74D6A4', '#2C9DA8'],
+  gris: ['#17161A', '#3B3841', '#A6A3AD', '#5A5663'],
 };
 
 const toRgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
 
-// Pour la vue native : quinze nombres de 0 à 1.
-export const toneRgb = Object.fromEntries(Object.entries(PALETTES).map(([tone, colors]) => [tone, colors.flatMap(toRgb)])) as Record<Tone, number[]>;
+// Pour les vues natives : douze nombres de 0 à 1.
+export const LIGHTS = Object.fromEntries(Object.entries(COLORS).map(([name, colors]) => [name, colors.flatMap(toRgb)])) as Record<Tone, number[]>;
 
-// La couleur pleine d'un ton (le fond avant que le dégradé soit prêt, un petit point) et sa version claire (texte).
-export const toneSolid = (tone: Tone) => PALETTES[tone][1];
-export const toneMid = (tone: Tone) => PALETTES[tone][2];
-export const toneLight = (tone: Tone) => PALETTES[tone][3];
+// La couleur pleine d'un ton (un bouton, un petit point) et sa version claire (texte, icône).
+export const toneSolid = (tone: Tone) => COLORS[tone][1];
+export const toneLight = (tone: Tone) => COLORS[tone][2];

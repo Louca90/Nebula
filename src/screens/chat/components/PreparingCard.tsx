@@ -5,7 +5,7 @@ import { Film } from 'lucide-react-native';
 import { enterUp } from '../../../motion';
 import { t } from '../../../i18n';
 import { createStyles, fixed, motion, radius, spacing, useColors } from '../../../theme';
-import { LiquidFill } from '../../../components/liquid';
+import { ToneFill } from '../../../light/parts';
 import { ProgressRing } from '../../../components/gestures/ProgressRing';
 
 // Nébula : au-dessus de la saisie, pendant qu'une vidéo est compressée avant l'envoi (quelques
@@ -20,7 +20,7 @@ export function PreparingCard({ progress }: { progress: number }) {
       <View style={styles.icon}>
         {/* Planche « Dégradés vivants », coin irisé : le liquide tourne dans la pastille pendant l'attente. */}
         <View style={styles.orb}>
-          <LiquidFill />
+          <ToneFill />
           <Film size={16} color={fixed.white} strokeWidth={1.9} />
         </View>
         <ProgressRing size={40} progress={progress} color={fixed.lilac} track={colors.surface} />

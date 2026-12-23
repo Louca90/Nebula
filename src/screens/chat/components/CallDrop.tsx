@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { PhoneIcon, VideoIcon } from '../../../components/AnimatedIcons';
-import { LiquidFill } from '../../../components/liquid';
+import { ToneFill } from '../../../light/parts';
 import { haptics } from '../../../haptics';
 import { t } from '../../../i18n';
 import { spring, timing } from '../../../motion';
@@ -74,7 +74,7 @@ export function CallDrop({ rect, onVoice, onVideo, onClose, above = false }: { r
               {short}
             </Text>
             <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
-              <LiquidFill look="liquide" tone="vert" seed={index} />
+              <ToneFill tone="vert" seed={index} />
               <Icon size={22} color={fixed.white} autoPlay delay={120 + index * 60} />
             </Pressable>
           </Reanimated.View>

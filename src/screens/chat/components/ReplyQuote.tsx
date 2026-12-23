@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { describeMessage, getMessage, Message } from '../../../chat/database';
 import { chat } from '../../../chat/manager';
-import { BubblePalette, radius, spacing } from '../../../theme';
+import { BubblePalette, radius, spacing, textSheet } from '../../../theme';
 import { t } from '../../../i18n';
 import { Thumbnail } from './ComposerModeCard';
 
@@ -41,7 +41,7 @@ export function ReplyQuote({ message, name, palette, onJump }: { message: Messag
   );
 }
 
-const styles = StyleSheet.create({
+const styles = textSheet({
   quote: {
     flexDirection: 'row',
     alignItems: 'center',
