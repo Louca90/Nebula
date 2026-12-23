@@ -215,6 +215,7 @@ export const fixed = {
     glass: 'rgba(18, 14, 28, 0.6)',
     thumb: 'rgba(27, 25, 31, 0.95)',
     face: '#3A3150',
+    ring: '#A98BF5',
     onFace: '#E9E0FB',
     recording: '#D8363F',
     hangUp: '#C22F36',

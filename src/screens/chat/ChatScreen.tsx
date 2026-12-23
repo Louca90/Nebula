@@ -22,6 +22,7 @@ import { exportCopy, openMedia, retainOpenedMedia, saveToGallery, useMediaUri, v
 import { ALBUM_MAX, albumAt, GroupPosition, groupPosition } from '../../chat/grouping';
 import { chat, PickedFile } from '../../chat/manager';
 import { MESSAGE_PAGE_SIZE } from '../../config';
+import { shareLocation as sendLocation } from '../../couple/shareLocation';
 import { showDialog } from '../../components/dialog';
 import { MediaPicker } from '../../components/MediaPicker';
 import { LilyMark } from '../../components/Lily';
@@ -62,7 +63,7 @@ import { addStickerFrom, hasStickerFrom } from '../../chat/stickers';
 import { JUMP_PULSE_DELAY_MS, LIKE } from './constants';
 import { useChatScroll } from './hooks/useChatScroll';
 import { requestLocation } from '../../locationPermission';
-import { freshLocation, measureLocation } from '../../../modules/pear-native';
+
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { useChatStyles } from './styles';
 import { Action, Palettes, Rect, ViewRef } from './types';
@@ -611,24 +612,9 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
     setAttachOpen(false);
     setLocationOpen(true);
   };
-  const startSharing = async ({ seconds, open, once }: ShareChoice) => {
+  const startSharing = async (choice: ShareChoice) => {
     setLocationOpen(false);
-    try {
-      const granted = (await requestLocation()) === 'granted';
-      if (!granted) {
-        showDialog(t('position.refusee'), t('position.refuseeAide'), [
-          { label: t('commun.ouvrirReglages'), onPress: () => Linking.openSettings() },
-          { label: t('commun.annuler'), style: 'cancel' },
-        ]);
-        return;
-      }
-      // Une mesure fraîche avant de partager (elle devient la dernière position connue), sinon la dernière connue.
-      if (!(await measureLocation(6000))) await freshLocation();
-      if (once ? chat.sendCurrentLocation(contactKey) : chat.startLocation(contactKey, seconds, open)) scroll.followSent();
-      else showDialog(t('position.indisponible'), t('position.indisponibleAide'));
-    } catch (e) {
-      showDialog(t('position.indisponible'), String(e));
-    }
+    if (await sendLocation(contactKey, choice)) scroll.followSent();
   };
   // L'image et sa taille sont préparées dès le toucher, pendant la fenêtre du double appui : la
   // visionneuse s'ouvre sans attendre une fois l'appui simple confirmé.

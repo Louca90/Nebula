@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { AppState, Image, PermissionsAndroid, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
 import Reanimated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
-import { Download, Eye, EyeOff, Hand, Lock, MessageCircle } from 'lucide-react-native';
+import { Lock } from 'lucide-react-native';
 
 import { freshLocation, lastKnownLocation, measureLocation } from '../../modules/pear-native';
 import { getContactProfile, getConversationSettings, getLocationMessages, getMutedKinds } from '../chat/database';
@@ -18,7 +18,7 @@ import { chat } from '../chat/manager';
 import { useMediaUri } from '../chat/media';
 import { showDialog } from '../components/dialog';
 import { useBottomBarSpace } from '../components/BottomBar';
-import { useInsets, useNavigationBarHeight, usePressFeedback } from '../components/ui';
+import { useInsets, useNavigationBarHeight } from '../components/ui';
 import { haptics } from '../haptics';
 import { t } from '../i18n';
 import { log } from '../log';
@@ -28,8 +28,7 @@ import { FRANCE_BOUNDS, getMapDownloads, hasDetailAt, keepMapOffline, MapPack, M
 import { MapColors, mapColorsOf, mapStyleOf } from '../map/pearStyle';
 import { EASE, enterUp, timing } from '../motion';
 import { Contact } from '../storage';
-import { DownloadButton } from '../components/morph';
-import { GrainButton, GrainRound } from '../components/nebula';
+import { LightButton, Round } from '../light/parts';
 import { createStyles, fixed, Palette, radius, spacing, useIsDark } from '../theme';
 import { useTabSwipeGesture } from '../components/tabSwipeLock';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -171,24 +170,6 @@ function MeDot({ hidden, pinged }: { hidden: boolean; pinged: number }) {
   );
 }
 
-function RoundButton({ onPress, label, active, children }: { onPress: () => void; label: string; active?: boolean; children: React.ReactNode }) {
-  const styles = useStyles();
-  const feedback = usePressFeedback();
-  const lit = useSharedValue(active ? 1 : 0);
-  useEffect(() => {
-    lit.set(timing(active ? 1 : 0, 220));
-  }, [active, lit]);
-  const light = useAnimatedStyle(() => ({ opacity: lit.get() }));
-  return (
-    <Pressable onPress={onPress} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}>
-      <Reanimated.View style={[styles.round, feedback.style]}>
-        <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.roundLit, light]} />
-        {children}
-      </Reanimated.View>
-    </Pressable>
-  );
-}
-
 // L'avatar de la fiche se pose en tournant à peine (0,6 et -12° vers sa place), à chaque contact choisi.
 const avatarIn: EntryExitAnimationFunction = () => {
   'worklet';
@@ -217,7 +198,7 @@ type Props = {
   onProfile: (publicKey: string) => void;
   onMedia: (publicKey: string) => void;
 };
-// La carte est un onglet : plus de flèche retour, et la fiche se pose au-dessus de la barre du bas.
+// La carte s'ouvre depuis la page Position (DistanceScreen) : la fiche se pose au-dessus de la barre du bas.
 
 // La carte des contacts qui me partagent leur position (planche « Carte ») : hors ligne, la zone gardée
 // sur le téléphone ; la fiche du bas rejoue son entrée quand on choisit un autre contact.
@@ -385,7 +366,7 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
       showDialog(t('carte.discret'), t('carte.discretRien'));
       return;
     }
-    showDialog(t('carte.discret'), t('carte.discretAide', { n: sharingWith.length }), [
+    showDialog(t('carte.discret'), t('carte.discretAide'), [
       {
         label: t('carte.discretOk'),
         onPress: () => {
@@ -475,12 +456,9 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
       )}
 
       <Reanimated.View entering={enterUp(-10, 300)} style={[styles.header, { top: top + spacing.sm }]}>
-        <View style={styles.titlePill}>
-          <Text style={styles.title}>{t('carte.titre')}</Text>
-        </View>
-        <RoundButton onPress={goDiscreet} label={hidden ? t('carte.discret') : t('carte.discret')} active={hidden}>
-          {hidden ? <EyeOff size={20} color={ink.map.background} strokeWidth={1.9} /> : <Eye size={20} color={ink.ink} strokeWidth={1.9} />}
-        </RoundButton>
+        <Round icon="back" label={t('commun.retour')} size={44} background={ink.chrome} onPress={onBack} />
+        <View style={styles.flex} />
+        <Round icon={hidden ? 'eyeOff' : 'eye'} label={t('carte.discret')} size={44} background={ink.chrome} active={hidden} role="switch" onPress={goDiscreet} />
       </Reanimated.View>
 
       {/* Planche 06 : mon partage en direct, en pastille sous le titre ; un revers l'arrête. */}
@@ -501,7 +479,14 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
           <View style={styles.download}>
             <Text style={styles.cardTitle}>{t('carte.telechargerTitre')}</Text>
             <Text style={styles.cardText}>{t('carte.telechargerAideFrance', { km: REGION_RADIUS_KM })}</Text>
-            <DownloadButton label={t('carte.telecharger')} progress={progress} icon={<Download size={18} color={fixed.white} strokeWidth={2} />} onPress={download} />
+            <LightButton
+              label={progress === null ? t('carte.telecharger') : `${Math.round(progress * 100)} %`}
+              icon="down"
+              color="bleu"
+              onSheet
+              progress={progress ?? 1}
+              onPress={() => progress === null && download()}
+            />
           </View>
         ) : chosen ? (
           <Reanimated.View key={chosen.contact.publicKey} entering={cardIn} style={styles.card}>
@@ -519,7 +504,7 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
                 {detail(chosen)}
               </Text>
             </View>
-            <GrainRound label={t('contact.ecrire')} icon={<MessageCircle size={19} color={fixed.white} strokeWidth={1.9} />} onPress={() => onOpenChat(chosen.contact.publicKey)} />
+            <Round icon="chat" label={t('contact.ecrire')} size={44} background={fixed.light.sheetButton} onPress={() => onOpenChat(chosen.contact.publicKey)} />
           </Reanimated.View>
         ) : (
           <Text style={styles.cardText}>{t('carte.personne')}</Text>
@@ -531,11 +516,11 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
               <RollingText text={between.km} style={styles.threadKm} />
               <Text style={styles.cardText}>{t('carte.entreVous')}</Text>
             </View>
-            <GrainButton
-              mini
-              variant="liquid"
+            <LightButton
+              color="violet"
+              onSheet
               style={styles.signe}
-              icon={<Hand size={17} color={fixed.white} strokeWidth={1.9} />}
+              icon={pingState === 'sent' ? 'check' : 'hand'}
               label={pingState === 'sent' ? t('carte.signeEnvoye') : pingState === 'away' ? t('carte.signeLoin') : t('carte.faireSigne')}
               onPress={ping}
             />
@@ -554,14 +539,14 @@ export function MapScreen({ contacts, focus, onBack, onOpenChat, onProfile, onMe
               )}
             </View>
             {franceProgress === null && (
-              <GrainRound variant="liquid" tone="bleu" label={t('carte.franceTitre')} icon={<Download size={18} color={fixed.white} strokeWidth={1.9} />} onPress={getFrance} />
+              <Round icon="down" label={t('carte.franceTitre')} size={44} background={fixed.light.sheetButton} onPress={getFrance} />
             )}
           </View>
         )}
         {zoneFor !== null && <Text style={styles.cardText}>{t('carte.detailAutour', { nom: zoneFor })}</Text>}
         <View style={styles.footer}>
           <Lock size={14} color={ink.signature} strokeWidth={2} />
-          <Text style={styles.footerText}>{hidden ? t('carte.footerDiscret') : t('carte.footer', { n: sharingWith.length })}</Text>
+          <Text style={styles.footerText}>{hidden ? t('carte.footerDiscret') : t('carte.footer')}</Text>
         </View>
       </Reanimated.View>
       </GestureDetector>
@@ -577,17 +562,13 @@ const useStyles = createStyles((colors) => {
   thread: { marginTop: 10 },
   threadHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   threadKm: { fontSize: 26, fontWeight: '700', color: p.ink, fontVariant: ['tabular-nums'], lineHeight: 30 },
-  signe: { marginTop: 10, alignSelf: 'flex-start' },
+  signe: { marginTop: 14 },
   kmPill: { paddingHorizontal: 12, height: 30, borderRadius: 15, justifyContent: 'center', backgroundColor: p.signature, boxShadow: '0px 4px 12px rgba(0,0,0,0.25)' },
   kmText: { fontSize: 14, fontWeight: '800', color: p.map.background, fontVariant: ['tabular-nums'] },
   screen: { flex: 1, backgroundColor: p.map.background },
   blank: { backgroundColor: p.map.background },
   header: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  round: { width: 44, height: 44, borderRadius: radius.full, overflow: 'hidden', backgroundColor: p.chrome, alignItems: 'center', justifyContent: 'center' },
-  roundLit: { backgroundColor: p.ink },
-  titlePill: { flex: 1, height: 44, borderRadius: 22, paddingHorizontal: spacing.md, justifyContent: 'center', backgroundColor: p.chrome },
-  title: { fontSize: 15, fontWeight: '600', color: p.ink },
-  sheet: { position: 'absolute', left: 10, right: 10, padding: spacing.md, gap: 12, borderRadius: 26, backgroundColor: p.sheet },
+  sheet: { position: 'absolute', left: 10, right: 10, padding: spacing.md, gap: 12, borderRadius: 32, backgroundColor: fixed.light.surface },
   card: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardAvatar: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: p.face, alignItems: 'center', justifyContent: 'center' },
   download: { gap: 10 },

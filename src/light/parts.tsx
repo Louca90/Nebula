@@ -155,7 +155,7 @@ function RollDigit({ char, size, color }: { char: string; size: number; color: s
   );
 }
 
-export function RollNumber({ value, size, color = L.ink }: { value: number; size: number; color?: string }) {
+export function RollNumber({ value, size, color = L.ink }: { value: number | string; size: number; color?: string }) {
   const chars = [...String(value)];
   return (
     <View style={styles.row} accessible accessibilityLabel={String(value)}>

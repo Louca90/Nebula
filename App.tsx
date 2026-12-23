@@ -54,7 +54,7 @@ import { ServersScreen } from './src/screens/ServersScreen';
 import { runAutoCleanup, StorageScreen } from './src/screens/StorageScreen';
 import type { ChatIntent } from './src/screens/chat/ChatScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
-import { MapScreen } from './src/screens/MapScreen';
+import { DistanceScreen } from './src/screens/DistanceScreen';
 import { onOpenMap } from './src/map/openMap';
 import { AppearancePage, BackupPage, NotificationsPage, PermissionsPage, PrivacyPage, SettingsPage, UpdatesPage } from './src/screens/settings/SettingsPages';
 import { Contact, hasIdentity, loadContacts, loadOrCreateIdentity, saveContacts } from './src/storage';
@@ -89,7 +89,8 @@ type Route =
   | { name: 'servers' }
   | { name: 'settings' }
   // La carte des contacts ; focus : le contact à montrer d'abord.
-  | { name: 'map'; focus: string | null }
+  // view : la carte s'ouvre tout de suite sur la page Position.
+  | { name: 'map'; focus: string | null; view?: boolean }
   // Une catégorie des réglages, ouverte depuis le Profil.
   | { name: 'settingsPage'; page: SettingsPage }
   | { name: 'requests' }
@@ -544,7 +545,7 @@ function App() {
   }, [route]);
 
   // Une bulle de position (ou autre) demande la carte.
-  useEffect(() => onOpenMap((focus) => setRoute({ name: 'map', focus })), []);
+  useEffect(() => onOpenMap((focus) => setRoute({ name: 'map', focus, view: true })), []);
 
   // Le bouton retour d'Android revient à l'écran précédent au lieu de quitter l'app.
   useEffect(() => {
@@ -876,7 +877,7 @@ function App() {
       );
     }
     if (current.name === 'map') {
-      return <MapScreen contacts={contacts} focus={current.focus} onBack={() => setRoute(parentOf(current) ?? { name: 'home' })} onOpenChat={(publicKey, intent) => setRoute({ name: 'chat', publicKey, intent })} onProfile={(publicKey) => setRoute({ name: 'contact', publicKey })} onMedia={(publicKey) => setRoute({ name: 'media', publicKey })} />;
+      return <DistanceScreen contacts={contacts} focus={current.focus} onMap={current.view} onOpenChat={(publicKey, intent) => setRoute({ name: 'chat', publicKey, intent })} onProfile={(publicKey) => setRoute({ name: 'contact', publicKey })} onMedia={(publicKey) => setRoute({ name: 'media', publicKey })} />;
     }
     if (current.name === 'settingsPage') {
       const back = () => setRoute({ name: 'profile' });
