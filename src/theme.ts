@@ -216,6 +216,8 @@ export const fixed = {
     thumb: 'rgba(27, 25, 31, 0.95)',
     face: '#3A3150',
     ring: '#A98BF5',
+    duo: '#6A45CF',
+    dayDot: 'rgba(255, 255, 255, 0.4)',
     onFace: '#E9E0FB',
     recording: '#D8363F',
     hangUp: '#C22F36',

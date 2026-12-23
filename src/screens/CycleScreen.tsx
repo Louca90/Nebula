@@ -1,16 +1,16 @@
-import { ComponentRef, memo, useRef, useState } from 'react';
+import { ComponentRef, memo, useEffect, useRef, useState } from 'react';
 import { fingerRect, showPopMenu } from '../components/popMenu';
 import type { Rect } from './chat/types';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { ArrowLeft, CalendarDays, Check, ChevronLeft, ChevronRight, Droplet, Minus, Pill, Plus, Trash2 } from 'lucide-react-native';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Droplet, Minus, Pill, Plus, Trash2 } from 'lucide-react-native';
 
 import { chat } from '../chat/manager';
 import { acceptedPairingFrom } from '../chat/database';
 import { addMedDose, cycleOwner, cycleStats, CycleData, cycleSummary, deleteMedDose, deletePeriod, endPeriod, PainLevel, setCycleOwner, setCycleSettings, setPain, startPeriod, useCycle } from '../couple/cycle';
-import { DAY_MS, dayInfo, dayKey, dayStart, MAX_CYCLE, MIN_CYCLE, Phase, sortedPeriods } from '../couple/cycleMath';
+import { addDays, DAY_MS, dayInfo, dayKey, daysBetween, dayStart, MAX_CYCLE, MIN_CYCLE, Phase, sortedPeriods } from '../couple/cycleMath';
 import { painLabel } from '../couple/cycleNotifications';
 import { MEDS, recentDoses } from '../couple/meds';
 import { MoodId, useMoods } from '../couple/mood';
@@ -18,24 +18,29 @@ import { MoodIcon } from '../components/MoodIcon';
 import { haptics } from '../haptics';
 import { Sheet } from '../components/Sheet';
 import { EmptyState } from '../components/EmptyState';
-import { IconButton, useInsets } from '../components/ui';
-import { GrainButton } from '../components/nebula';
+import { IconButton, useInsets, useNavigationBarHeight } from '../components/ui';
 import { dateLocale, t } from '../i18n';
-import { enterUp } from '../motion';
+import { FORCE, LENGTH, pulse, ring, type Light } from '../light/arcs';
+import { Rise, useLightScroll, useUnits } from '../light/page';
+import { LightButton, LightHeader, Round, SwapText } from '../light/parts';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { MonthPicker } from './DatesScreen';
 import { getDisplayName } from '../chat/displayName';
 import { PageBackdrop } from '../components/PageBackdrop';
-import { CycleRing } from './cycle/CycleRing';
+import { cycleComet, CycleRing, dayAngle, RING_BOX, RING_RADIUS } from './cycle/CycleRing';
 
-// Nébula : le suivi du cycle (carte « Cycle » de l'onglet Nous), sur le modèle de la planche « Nos dates » :
-// un anneau en haut (le jour du cycle), puis des listes sur fond de surface. Elle note ses règles (même
-// en cours, en choisissant le jour où elles ont commencé), leur fin et sa douleur ; le calendrier montre
-// chaque phase, notée ou prévue, aussi loin qu'on veut. Lui voit la même chose, sans rien modifier.
+// Nébula : le suivi du cycle (planche « Une seule lumière ») : l'anneau des jours en haut, le nombre de jours avant
+// les prochaines règles au milieu, puis, plus bas, le reste. Elle note ses règles (même en cours, en choisissant
+// le jour où elles ont commencé), leur fin et sa douleur ; le calendrier montre chaque phase, notée ou prévue,
+// aussi loin qu'on veut. Lui voit la même chose, sans rien modifier.
 type Props = { partner: Contact | null; onBack: () => void };
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+const SIDE = 20;
+const NOTED_MS = 1800;
+// Ce qui dépasse de la suite, sous les boutons : on voit que la page continue.
+const PEEK = 58;
 const PAIN_LEVELS: PainLevel[] = [0, 1, 2, 3];
 
 function format(at: number, options: Intl.DateTimeFormatOptions) {
@@ -391,7 +396,7 @@ function DaySheet({ title, initial, onClose, onSave }: { title: string; initial:
         <View style={styles.sheetBody}>
           <MonthPicker value={day} onChange={setDay} />
           {future && <Text style={styles.hint}>{t('cycle.pasDansLeFutur')}</Text>}
-          <GrainButton label={t('dates.enregistrer')} disabled={future} onPress={() => close(() => onSave(day))} />
+          <LightButton label={t('dates.enregistrer')} icon="check" color="violet" onSheet disabled={future} onPress={() => close(() => onSave(day))} />
         </View>
       )}
     </Sheet>
@@ -415,10 +420,21 @@ function Stepper({ label, value, min, max, first, onChange }: { label: string; v
   );
 }
 
+// Ce qui se passe ce jour-là, en mots simples.
+const phaseText: Record<Phase, () => string> = {
+  regles: () => t('lumiere.pendantRegles'),
+  folliculaire: () => t('lumiere.apresRegles'),
+  fertile: () => t('lumiere.periodeFertile'),
+  ovulation: () => t('cycle.phase_ovulation'),
+  luteale: () => t('lumiere.avantRegles'),
+};
+
 export function CycleScreen({ partner, onBack }: Props) {
   const styles = useStyles();
-  const colors = useColors();
   const { top } = useInsets();
+  const bottom = useNavigationBarHeight();
+  const { height, k, u } = useUnits();
+  const onScroll = useLightScroll();
   const data = useCycle();
   const [now] = useState(() => Date.now());
   const [sheet, setSheet] = useState<'start' | 'end' | null>(null);
@@ -431,21 +447,86 @@ export function CycleScreen({ partner, onBack }: Props) {
   const today = dayStart(now);
   const info = dayInfo(today, data.periods, summary.cycleLength, summary.periodLength, now);
 
-  // Planche 09 : le grand anneau de crans (voir cycle/CycleRing.tsx) ; pincer ou toucher la légende
-  // « Pincer : calendrier » descend au calendrier du mois.
-  const { width: screenWidth } = useWindowDimensions();
-  const ringSize = Math.min(screenWidth - 48, 300);
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // L'anneau : les jours du cycle d'aujourd'hui, et celui qu'on y a choisi (null : aujourd'hui).
+  const days = Math.max(summary.cycleLength, info?.cycleDay ?? 1);
+  const todayDay = info?.cycleDay ?? null;
+  const [picked, setPicked] = useState<number | null>(null);
+  const day = todayDay === null ? null : Math.min(picked ?? todayDay, days);
+  const dateOf = (cycleDay: number) => addDays(today, cycleDay - (todayDay ?? 1));
+  const phases = Array.from({ length: days }, (_, index) => (todayDay === null ? null : (dayInfo(dateOf(index + 1), data.periods, summary.cycleLength, summary.periodLength, now)?.phase ?? null)));
+  const away = day === null || todayDay === null ? 0 : day - todayDay;
+  const chosenDate = day === null ? today : dateOf(day);
+  const phase = day === null ? null : phases[day - 1];
+  const lastStart = sortedPeriods(data.periods).at(-1)?.start;
+  const lateBy = summary.late && away === 0 && lastStart !== undefined ? daysBetween(addDays(lastStart, summary.cycleLength), today) : 0;
+
+  const center =
+    day === null
+      ? { above: t('cycle.rienNote'), number: null, below: '' }
+      : lateBy > 0
+        ? { above: t('lumiere.enRetardDe'), number: lateBy, below: lateBy > 1 ? t('lumiere.jours') : t('lumiere.jour') }
+        : phase === 'regles'
+          ? { above: t('lumiere.reglesJour'), number: day, below: t('lumiere.surJours', { n: Math.max(day, summary.periodLength) }) }
+          : { above: t('lumiere.reglesDans'), number: days + 1 - day, below: days + 1 - day > 1 ? t('lumiere.jours') : t('lumiere.jour') };
+  const headline =
+    day === null
+      ? canEdit
+        ? t('cycle.commencer')
+        : t('cycle.sousTitreLui', { nom: name })
+      : away === 0
+        ? t('lumiere.aujourdhuiJour', { n: day })
+        : away > 0
+          ? t(away > 1 ? 'lumiere.dansJours' : 'lumiere.dansJour', { n: away, jour: day })
+          : t(away < -1 ? 'lumiere.ilYaJours' : 'lumiere.ilYaJour', { n: -away, jour: day });
+  const subline =
+    day === null
+      ? canEdit
+        ? t('cycle.introElle')
+        : t('cycle.introLui', { nom: name })
+      : away !== 0
+        ? `${phase ? `${phaseText[phase]()}, ` : ''}${format(chosenDate, { weekday: 'long', day: 'numeric', month: 'long' })}`
+        : summary.current
+          ? t('cycle.finPrevue', { n: Math.max(1, summary.periodLength - (summary.currentDay ?? 1) + 1) })
+          : lateBy > 0
+            ? t('lumiere.prevuesLe', { jour: format(addDays(today, -lateBy), { day: 'numeric', month: 'long' }) })
+            : `${phase ? `${phaseText[phase]()}, ` : ''}${lowerFirst(t('lumiere.prevuesLe', { jour: format(summary.next ?? today, { day: 'numeric', month: 'long' }) }))}`;
+
+  // L'arc de lumière est posé sur le jour choisi ; un reflet en part jusqu'aux prochaines règles.
+  const box = RING_BOX * k;
+  const radius = u(RING_RADIUS * k);
+  const light: Light = {
+    arc: ring(u(top + 10 + 44 + 12 + box / 2), radius, 0.42, 1.05, dayAngle(day ?? 1, days)),
+    color: 'rose',
+    idle: [...pulse(LENGTH, 0.14, 6), ...pulse(FORCE, 0.12, 6)],
+    glint: day === null ? undefined : cycleComet(day, days, radius),
+    speed: picked === null ? undefined : 0.2,
+  };
+
+  // Pincer l'anneau, ou le rond du haut, descend au calendrier du mois.
+  const scrollRef = useRef<ComponentRef<typeof Reanimated.ScrollView>>(null);
   const calendarY = useRef(0);
   const toCalendar = () => {
     haptics.select();
-    scrollRef.current?.scrollTo({ y: Math.max(0, calendarY.current - 12), animated: true });
+    scrollRef.current?.scrollTo({ y: Math.max(0, calendarY.current - top - 12), animated: true });
   };
 
   const change = (action: () => void) => {
     action();
     if (partner) chat.shareCycle(partner.publicKey);
     haptics.success();
+  };
+  // « C'est noté », un moment, sur le bouton.
+  const [noted, setNoted] = useState(false);
+  useEffect(() => {
+    if (!noted) return;
+    const timer = setTimeout(() => setNoted(false), NOTED_MS);
+    return () => clearTimeout(timer);
+  }, [noted]);
+  const note = () => {
+    if (noted) return;
+    change(() => (summary.current ? endPeriod(chosenDate) : startPeriod(away === 0 ? now : chosenDate, 'me')));
+    setPicked(null);
+    setNoted(true);
   };
 
   // Nébula : un jour touché ouvre sa fiche (phase, douleur, médicaments, humeur).
@@ -460,95 +541,48 @@ export function CycleScreen({ partner, onBack }: Props) {
       { icon: CalendarDays, label: t('cycle.menuVoir'), onPress: () => setOpenDay(day) },
     ]);
 
-  const headline = summary.current
-    ? t('cycle.phase_regles')
-    : summary.late
-      ? t('cycle.enRetard')
-      : summary.daysToNext === null
-        ? t('cycle.commencer')
-        : summary.daysToNext === 0
-          ? t('cycle.prevuesAujourdhui')
-          : t('cycle.reglesDans', { n: summary.daysToNext });
-  const subline = summary.current
-    ? t('cycle.finPrevue', { n: Math.max(1, summary.periodLength - (summary.currentDay ?? 1) + 1) })
-    : summary.next !== null
-      ? `${info ? `${phaseLabel(info.phase)} · ` : ''}${t('cycle.prevuesLe', { jour: format(summary.next, { day: 'numeric', month: 'long' }) })}`
-      : canEdit
-        ? t('cycle.introElle')
-        : t('cycle.introLui', { nom: name });
-
   const history = sortedPeriods(data.periods).reverse().slice(0, 8);
+  const hasCalendar = canEdit || data.periods.length > 0;
 
   return (
-    <View style={[styles.screen, { paddingTop: top }]}>
-      <PageBackdrop page="cycle" />
-      <View style={styles.header}>
-        <IconButton onPress={onBack} label={t('commun.retour')}>
-          <ArrowLeft size={22} color={colors.text} strokeWidth={1.8} />
-        </IconButton>
-        <View style={styles.headerText}>
-          <Text style={styles.title}>{t('cycle.titre')}</Text>
-          {owner === 'partner' && <Text style={styles.subtitle}>{t('cycle.sousTitreLui', { nom: name })}</Text>}
-        </View>
-      </View>
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Reanimated.View entering={enterUp(10, 300)} style={styles.hero}>
-          <View style={styles.ringBox}>
-            <CycleRing
-              size={ringSize}
-              data={data}
-              cycleLength={summary.cycleLength}
-              periodLength={summary.periodLength}
-              todayDay={info ? info.cycleDay : null}
-              now={now}
-              todayLine={info ? `${t('cycle.aujourdhuiMin')} · ${lowerFirst(headline)}` : subline}
-              onCalendar={toCalendar}
-            />
-          </View>
-          {info && <Text style={styles.ringSub}>{subline}</Text>}
+    <View style={styles.screen}>
+      <PageBackdrop page="cycle" light={light} />
+      <Reanimated.ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 40 }} showsVerticalScrollIndicator={false}>
+        <View style={{ minHeight: height - top - 10 - bottom - PEEK }}>
+          <Rise style={styles.side}>
+            <LightHeader title={owner === 'partner' && name ? t('cycle.sousTitreLui', { nom: name }) : t('cycle.titre')} onBack={onBack} backLabel={t('commun.retour')}>
+              {hasCalendar && <Round icon="calendar" size={44} label={t('cycle.calendrier')} onPress={toCalendar} />}
+            </LightHeader>
+          </Rise>
+          <Rise i={1} style={styles.ringBox}>
+            <CycleRing k={k} radius={radius} phases={phases} day={day} {...center} onDay={setPicked} onCenter={() => setPicked(null)} onCalendar={toCalendar} />
+          </Rise>
+          <Rise i={2} style={styles.today}>
+            <SwapText text={headline} style={styles.headline} numberOfLines={1} />
+            <SwapText text={subline} style={styles.subline} />
+          </Rise>
+          <View style={styles.space} />
           {canEdit && (
-            <View style={styles.actions}>
-              <GrainButton
-                label={summary.current ? t('cycle.terminees') : t('cycle.ontCommence')}
-                icon={summary.current ? undefined : <Droplet size={18} color={fixed.white} strokeWidth={1.9} />}
-                onPress={() => change(() => (summary.current ? endPeriod(now) : startPeriod(now, 'me')))}
+            <Rise i={3} style={styles.actions}>
+              <LightButton
+                label={noted ? t('lumiere.cestNote') : summary.current ? t('cycle.terminees') : t('lumiere.ontCommence')}
+                icon={noted ? 'check' : 'drop'}
+                color="rose"
+                disabled={away > 0}
+                onPress={note}
               />
-              <GrainButton variant="smoke" label={t('cycle.autreJour')} onPress={() => setSheet(summary.current ? 'end' : 'start')} />
-            </View>
-          )}
-        </Reanimated.View>
-
-        {/* Les deux chiffres de la planche, puis la légende de l'anneau. */}
-        <Reanimated.View entering={enterUp(8, 260, 30)} style={styles.topStats}>
-          <View style={styles.topStat}>
-            <Text style={styles.topStatLabel}>{t('cycle.cycleMoyen')}</Text>
-            <Text style={styles.topStatValue}>{t('cycle.nJoursCourt', { n: summary.cycleLength })}</Text>
-          </View>
-          <View style={styles.topStat}>
-            <Text style={styles.topStatLabel}>{t('cycle.legendeRegles')}</Text>
-            <Text style={styles.topStatValue}>{t('cycle.nJoursCourt', { n: summary.periodLength })}</Text>
-          </View>
-        </Reanimated.View>
-        <View style={styles.ringLegend}>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: fixed.cycle.period }]} />
-            <Text style={styles.legendText}>{t('cycle.legendeRegles')}</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: fixed.cycle.ovulation }]} />
-            <Text style={styles.legendText}>{t('cycle.fenetreFertile')}</Text>
-          </View>
-          {(canEdit || data.periods.length > 0) && (
-            <Pressable onPress={toCalendar} accessibilityRole="button" style={styles.pinchChip}>
-              <Text style={styles.legendText}>{t('cycle.pincerCalendrier')}</Text>
-            </Pressable>
+              <LightButton label={t('lumiere.noterDouleur')} icon="heart" disabled={away > 0} onPress={() => setOpenDay(chosenDate)} />
+              <Pressable onPress={() => (away !== 0 ? setPicked(null) : setSheet(summary.current ? 'end' : 'start'))} accessibilityRole="button" hitSlop={8} style={styles.link}>
+                <SwapText text={away !== 0 ? t('lumiere.revenirAujourdhui') : t('cycle.autreJour')} style={styles.linkText} />
+              </Pressable>
+            </Rise>
           )}
         </View>
 
         {(summary.current || summary.painToday !== null) && (
           <>
             <Text style={styles.section}>{canEdit ? t('cycle.douleurQuestion') : t('cycle.douleurLui', { nom: name })}</Text>
-            <Reanimated.View entering={enterUp(8, 260, 40)} style={styles.list}>
+            <View style={styles.list}>
               {canEdit ? (
                 <View style={styles.pains}>
                   {PAIN_LEVELS.map((level) => {
@@ -574,20 +608,20 @@ export function CycleScreen({ partner, onBack }: Props) {
                   <Text style={styles.rowTitleFlex}>{summary.painToday !== null ? painLabel(summary.painToday) : t('cycle.douleurInconnue')}</Text>
                 </View>
               )}
-            </Reanimated.View>
+            </View>
           </>
         )}
 
         {(canEdit || (data.meds ?? []).length > 0) && <MedsSection data={data} canEdit={canEdit} now={now} onChange={change} />}
 
-        {(canEdit || data.periods.length > 0) && (
+        {hasCalendar && (
           <>
             <Text style={styles.section} onLayout={(event) => (calendarY.current = event.nativeEvent.layout.y)}>
               {t('cycle.calendrier')}
             </Text>
-            <Reanimated.View entering={enterUp(8, 260, 80)} style={[styles.list, styles.calendarBox]}>
+            <View style={styles.list}>
               <CycleCalendar data={data} now={now} onDay={onDay} onDayHold={canEdit ? onDayHold : undefined} />
-            </Reanimated.View>
+            </View>
           </>
         )}
 
@@ -617,18 +651,20 @@ export function CycleScreen({ partner, onBack }: Props) {
               })}
             </View>
             {canEdit && <Text style={styles.note}>{t('cycle.supprimerIndice')}</Text>}
-            <View style={[styles.list, styles.stats]}>
-              <View style={styles.stat}>
-                <Text style={styles.statNumber}>{summary.cycleLength}</Text>
-                <Text style={styles.statLabel}>{t('cycle.statCycle')}</Text>
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.stat}>
-                <Text style={styles.statNumber}>{summary.periodLength}</Text>
-                <Text style={styles.statLabel}>{t('cycle.statRegles')}</Text>
-              </View>
-            </View>
           </>
+        )}
+
+        {data.periods.length > 0 && (
+          <View style={styles.stats}>
+            <View style={styles.stat}>
+              <Text style={styles.statNumber}>{summary.cycleLength}</Text>
+              <Text style={styles.statLabel}>{t('cycle.statCycle')}</Text>
+            </View>
+            <View style={styles.stat}>
+              <Text style={styles.statNumber}>{summary.periodLength}</Text>
+              <Text style={styles.statLabel}>{t('cycle.statRegles')}</Text>
+            </View>
+          </View>
         )}
 
         {canEdit && (
@@ -648,7 +684,7 @@ export function CycleScreen({ partner, onBack }: Props) {
             <Text style={styles.ownerLinkText}>{t('cycle.cEstMoi')}</Text>
           </Pressable>
         )}
-      </ScrollView>
+      </Reanimated.ScrollView>
 
       {openDay !== null && <DayDetail day={openDay} data={data} canEdit={canEdit} now={now} name={name} onClose={() => setOpenDay(null)} onChange={change} />}
       {sheet === 'start' && <DaySheet title={t('cycle.debutTitre')} initial={now} onClose={() => setSheet(null)} onSave={(day) => change(() => startPeriod(day, 'me'))} />}
@@ -658,48 +694,38 @@ export function CycleScreen({ partner, onBack }: Props) {
 }
 
 const useStyles = createStyles((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
-  headerText: { flex: 1, minWidth: 0 },
-  title: { fontSize: 17, fontWeight: '600', color: colors.text },
-  subtitle: { fontSize: 12, color: fixed.lilac },
-  scroll: { paddingBottom: 40 },
-  hero: { marginTop: 6, marginHorizontal: 12, paddingVertical: 22, paddingHorizontal: 20, borderRadius: 28, backgroundColor: colors.surface, gap: 18 },
-  ringBox: { alignItems: 'center' },
-  ringSub: { textAlign: 'center', fontSize: 13, color: colors.textMuted, marginTop: -6 },
-  topStats: { flexDirection: 'row', gap: 10, marginHorizontal: 12, marginTop: 12 },
-  topStat: { flex: 1, padding: 16, borderRadius: 20, backgroundColor: colors.surface },
-  topStatLabel: { fontSize: 12, color: colors.textMuted },
-  topStatValue: { marginTop: 2, fontSize: 22, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
-  ringLegend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16, marginHorizontal: 20, marginTop: 14 },
-  legendDot: { width: 10, height: 10, borderRadius: 5 },
-  pinchChip: { marginLeft: 'auto', paddingHorizontal: 12, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: colors.surface },
-  cap: { fontSize: 12, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.72, textTransform: 'uppercase' },
-  headline: { fontSize: 20, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
-  subline: { fontSize: 13, lineHeight: 18, color: fixed.mutedLight },
-  actions: { gap: 10 },
+  // Transparent : la lumière de l'app passe derrière.
+  screen: { flex: 1 },
+  side: { paddingHorizontal: SIDE },
+  ringBox: { marginTop: 12, alignItems: 'center' },
+  today: { marginTop: 26, paddingHorizontal: SIDE, alignItems: 'center' },
+  headline: { fontSize: 20, lineHeight: 26, fontWeight: '600', letterSpacing: -0.3, color: fixed.light.ink, textAlign: 'center' },
+  subline: { marginTop: 2, fontSize: 15, lineHeight: 21, color: fixed.light.soft, textAlign: 'center' },
+  space: { flex: 1, minHeight: 24 },
+  actions: { gap: 10, paddingHorizontal: SIDE },
+  link: { alignSelf: 'center', paddingVertical: 8 },
+  linkText: { fontSize: 15, fontWeight: '500', color: fixed.light.label },
   ownerLink: { alignSelf: 'center', paddingVertical: 10 },
   ownerLinkText: { fontSize: 13, color: colors.textMuted, textDecorationLine: 'underline' },
-  section: { paddingTop: 22, paddingHorizontal: 28, paddingBottom: 8, fontSize: 12, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.72, textTransform: 'uppercase' },
-  list: { marginHorizontal: 12, borderRadius: 22, backgroundColor: colors.surface, overflow: 'hidden' },
-  calendarBox: { paddingHorizontal: 8, paddingTop: 6, paddingBottom: 14 },
+  cap: { fontSize: 14, fontWeight: '600', color: fixed.light.soft },
+  section: { paddingTop: 28, paddingHorizontal: SIDE, paddingBottom: 8, fontSize: 15, fontWeight: '600', color: fixed.light.soft },
+  list: { marginHorizontal: SIDE },
   dayBody: { gap: 10, paddingTop: 8, paddingBottom: 8 },
   dayPhase: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   dayNeutral: { backgroundColor: fixed.ringTrack },
   dayLine: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
-  medChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginHorizontal: 12, marginBottom: 10 },
-  medChip: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.surface, minHeight: 52 },
+  medChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginHorizontal: SIDE, marginBottom: 10 },
+  medChip: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 26, backgroundColor: fixed.light.raised, minHeight: 52 },
   medChipLabel: { fontSize: 14, fontWeight: '600', color: colors.text },
   medChipSub: { fontSize: 12, color: colors.textMuted },
   medList: {},
-  empty: { padding: 16, fontSize: 14, lineHeight: 20, color: colors.textMuted },
-  note: { paddingTop: 8, paddingHorizontal: 28, fontSize: 12, lineHeight: 17, color: colors.textMuted },
+  note: { paddingTop: 8, paddingHorizontal: SIDE, fontSize: 12, lineHeight: 17, color: colors.textMuted },
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
-  pains: { flexDirection: 'row', gap: 6, padding: 8 },
-  pain: { flex: 1, alignItems: 'center', gap: 8, paddingTop: 14, paddingBottom: 12, borderRadius: 16 },
-  painSelected: { backgroundColor: colors.signature },
+  pains: { flexDirection: 'row', gap: 8, paddingVertical: 4 },
+  pain: { flex: 1, alignItems: 'center', gap: 8, paddingTop: 14, paddingBottom: 12, borderRadius: 22, backgroundColor: fixed.light.raised },
+  painSelected: { backgroundColor: fixed.light.ink },
   painLabel: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
-  painLabelSelected: { color: colors.onSignature },
+  painLabelSelected: { color: fixed.light.onInk },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 21 },
   bar: { width: 5, borderRadius: 2.5, backgroundColor: fixed.ringTrack },
   barOn: { backgroundColor: fixed.cycle.period },
@@ -725,23 +751,22 @@ const useStyles = createStyles((colors) => ({
   dayTextPast: { color: colors.textMuted },
   todayMark: { position: 'absolute', bottom: 2, width: 12, height: 2, borderRadius: 1, backgroundColor: colors.text },
   painMark: { position: 'absolute', bottom: 2, width: 4, height: 4, borderRadius: 2, backgroundColor: fixed.cycle.period },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 8, paddingTop: 8, paddingHorizontal: 8 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 8, paddingTop: 8 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendSwatch: { width: 14, height: 14, borderRadius: 7 },
   legendText: { fontSize: 12, color: fixed.mutedLight },
-  rowBorder: { borderTopWidth: 1, borderTopColor: colors.border },
-  row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16 },
-  rowIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: fixed.thumbFace, alignItems: 'center', justifyContent: 'center' },
+  rowBorder: { borderTopWidth: 1, borderTopColor: fixed.light.line },
+  row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  rowIcon: { width: 24, alignItems: 'center' },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
   rowTitleFlex: { flex: 1, fontSize: 15, color: colors.text },
   rowDate: { fontSize: 13, color: colors.textMuted },
   stepperValue: { minWidth: 56, textAlign: 'center', fontSize: 15, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] },
-  stats: { marginTop: 10, flexDirection: 'row', alignItems: 'center', paddingVertical: 16 },
-  stat: { flex: 1, alignItems: 'center', gap: 2 },
-  statNumber: { fontSize: 26, fontWeight: '700', letterSpacing: -0.5, color: colors.text, fontVariant: ['tabular-nums'] },
-  statLabel: { fontSize: 12, color: colors.textMuted },
-  statDivider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.border },
+  stats: { flexDirection: 'row', gap: 24, marginTop: 28, marginHorizontal: SIDE },
+  stat: { flex: 1 },
+  statNumber: { fontSize: 42, lineHeight: 46, fontWeight: '500', letterSpacing: -2, color: fixed.light.ink },
+  statLabel: { fontSize: 13, lineHeight: 18, color: fixed.light.soft },
   hint: { fontSize: 12, lineHeight: 17, color: colors.textMuted },
   footer: { fontSize: 12, lineHeight: 17, color: colors.textMuted, textAlign: 'center', paddingHorizontal: 28, paddingTop: 24 },
   sheetBody: { gap: 16, paddingTop: 12 },

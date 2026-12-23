@@ -1,5 +1,5 @@
 import { ComponentRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { FlatList, Image, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Reanimated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { EASE, spring } from '../../motion';
 import { BlurTargetView } from 'expo-blur';
@@ -38,6 +38,7 @@ import { ProfilePeek } from './components/ProfilePeek';
 
 import { BellIcon, CopyIcon, PinIcon, SearchIcon, TrashIcon, SendIcon, ReplyIcon, PencilIcon, DownloadIcon, PinOffIcon, UserRoundIcon, TimerIcon, ImagesIcon, StickerIcon } from '../../components/AnimatedIcons';
 import { LocationSheet, ShareChoice } from './components/LocationSheet';
+import { DeletePreview } from './components/DeletePreview';
 import { DraftPreviewCard } from './components/LinkPreview';
 import { PreparingCard } from './components/PreparingCard';
 import { StickerSheet } from './components/StickerSheet';
@@ -62,7 +63,6 @@ import { dayLabel, ephemeralLabel, isMediaDeleted, isSticker, nextVoice } from '
 import { addStickerFrom, hasStickerFrom } from '../../chat/stickers';
 import { JUMP_PULSE_DELAY_MS, LIKE } from './constants';
 import { useChatScroll } from './hooks/useChatScroll';
-import { requestLocation } from '../../locationPermission';
 
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { useChatStyles } from './styles';
@@ -372,14 +372,15 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   const confirmDelete = (message: Message) => {
     const forMe = { label: t('chat.pourMoi'), style: 'danger' as const, onPress: () => chat.deleteForMe(contactKey, message.id) };
     const cancel = { label: t('commun.annuler'), style: 'cancel' as const };
+    const options = { above: <DeletePreview message={message} palettes={palettes} /> };
     if (message.mine === 1) {
       showDialog(t('chat.supprimerQuestion'), undefined, [
         { label: t('chat.pourToutLeMonde'), style: 'danger', onPress: () => chat.deleteForEveryone(contactKey, message.id) },
         forMe,
         cancel,
-      ]);
+      ], options);
     } else {
-      showDialog(t('chat.supprimerPourVous'), undefined, [{ ...forMe, label: t('commun.supprimer') }, cancel]);
+      showDialog(t('chat.supprimerPourVous'), undefined, [{ ...forMe, label: t('commun.supprimer') }, cancel], options);
     }
   };
 

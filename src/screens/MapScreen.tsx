@@ -29,7 +29,7 @@ import { MapColors, mapColorsOf, mapStyleOf } from '../map/pearStyle';
 import { EASE, enterUp, timing } from '../motion';
 import { Contact } from '../storage';
 import { LightButton, Round } from '../light/parts';
-import { createStyles, fixed, Palette, radius, spacing, useIsDark } from '../theme';
+import { createStyles, fixed, Palette, spacing, useIsDark } from '../theme';
 import { useTabSwipeGesture } from '../components/tabSwipeLock';
 import { GestureDetector } from 'react-native-gesture-handler';
 

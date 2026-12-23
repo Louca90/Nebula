@@ -1,5 +1,5 @@
 import { expect, jest, test } from '@jest/globals';
-import { base64url, pushHistory, type Track } from './spotify';
+import { base64url, pushHistory, trackPosition, type Track } from './spotify';
 
 jest.mock('expo-secure-store', () => ({}));
 jest.mock('react-native-libsodium', () => ({ randombytes_buf: () => new Uint8Array(0) }));
@@ -23,4 +23,15 @@ test('pile de pochettes : le dernier en haut, sans doublon, cinq au plus', () =>
   expect(pile.map((x) => x.title)).toEqual(['c', 'e', 'd', 'b', 'a']);
   expect(pile[0].at).toBe(9);
   expect(pushHistory(pile, track('f')).map((x) => x.title)).toEqual(['f', 'c', 'e', 'd', 'b']);
+});
+
+test('où en est le morceau : il avance s’il joue, sans dépasser sa durée', () => {
+  const song: Track = { ...track('a', 1000), playing: true, position: 5000, length: 9000 };
+  expect(trackPosition(song, 3000)).toBe(7000);
+  expect(trackPosition(song, 60_000)).toBe(9000);
+  expect(trackPosition({ ...song, playing: false }, 3000)).toBe(5000);
+  // L'heure de l'autre téléphone un peu en avance : on ne recule pas.
+  expect(trackPosition(song, 0)).toBe(5000);
+  // Un téléphone pas encore à jour n'envoie pas l'avancée.
+  expect(trackPosition(track('a'), 3000)).toBeNull();
 });

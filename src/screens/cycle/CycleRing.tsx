@@ -1,107 +1,150 @@
-import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Reanimated, { useAnimatedStyle, useSharedValue, withTiming, Easing, ReduceMotion } from 'react-native-reanimated';
-import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
+import { useEffect, useMemo, useRef } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture, usePinchGesture } from 'react-native-gesture-handler';
+import Reanimated, { useAnimatedStyle, useFrameCallback, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import Svg, { Line } from 'react-native-svg';
 
-import { CycleData } from '../../couple/cycle';
-import { DAY_MS, dayInfo, dayStart, Phase } from '../../couple/cycleMath';
+import type { Phase } from '../../couple/cycleMath';
 import { haptics } from '../../haptics';
-import { dateLocale, t } from '../../i18n';
-import { spring } from '../../motion';
-import { fixed, textSheet } from '../../theme';
+import { t } from '../../i18n';
+import { comet } from '../../light/arcs';
+import { LIGHT_EASE, useInFront } from '../../light/page';
+import { RollNumber, SwapText } from '../../light/parts';
+import { fixed, motion, textSheet } from '../../theme';
+import { toneLight } from '../../tones';
 
-const BEAD = 24;
-const TICK = 9;
-const BACK_MS = 600;
-// Écarter deux doigts au-delà de 1,3 : le calendrier prend le relais.
+// Le cycle en anneau (planche « Une seule lumière ») : un point par jour, roses pour les règles, lilas pour la
+// période fertile. Un reflet part du jour choisi et parcourt les jours jusqu'aux prochaines règles ; les points
+// s'allument sur son passage. Le doigt sur l'anneau choisit un jour ; écarter deux doigts ouvre le calendrier.
+const L = fixed.light;
+export const RING_BOX = 268;
+export const RING_RADIUS = 112;
+const MARK = 26;
 const PINCH_OPEN = 1.3;
+const PAUSE = 1.6;
 
-const phaseColor = (phase: Phase | null | undefined) => (phase === 'regles' ? fixed.cycle.period : phase === 'fertile' || phase === 'ovulation' ? fixed.cycle.ovulation : fixed.ringTrack);
+const isPeriod = (phase: Phase | null) => phase === 'regles';
+const isFertile = (phase: Phase | null) => phase === 'fertile' || phase === 'ovulation';
+export const dayAngle = (day: number, days: number) => -90 + ((day - 1) / days) * 360;
 
-// Planche 09 : le cycle en anneau de crans, un par jour (rose : règles, lilas : fenêtre fertile). La bille
-// est sur aujourd'hui ; le doigt la fait tourner (l'angle donne le jour, aimanté au cran), le centre montre
-// ce jour-là et sa phase ; un tic par cran, un clic en changeant de phase. Lâchée, elle revient à
-// aujourd'hui en 600 ms sans vibrer. Écarter deux doigts ouvre le calendrier.
+// Le voyage du reflet : ce qu'il reste à parcourir (en largeurs d'écran) et le temps qu'il y met.
+function trip(day: number, days: number, radius: number) {
+  const length = ((days + 1 - day) / days) * 2 * Math.PI * radius;
+  return { length, seconds: 2.4 + length * 2.2 };
+}
+export const cycleComet = (day: number, days: number, radius: number) => {
+  const { length, seconds } = trip(day, days, radius);
+  return comet(seconds, 0.075, 1, length, PAUSE);
+};
+
+function Dot({ index, days, phase, k, head }: { index: number; days: number; phase: Phase | null; k: number; head: SharedValue<number> }) {
+  const angle = (dayAngle(index + 1, days) * Math.PI) / 180;
+  const marked = isPeriod(phase) || isFertile(phase);
+  const size = (isPeriod(phase) ? 12 : isFertile(phase) ? 9 : 6) * k;
+  const lit = useAnimatedStyle(() => {
+    const at = head.get();
+    const away = at ? Math.abs(index + 1 - (at > days + 0.5 ? 1 : at)) : 9;
+    return away < 1.6 ? { opacity: 1, transform: [{ scale: 1 + 0.5 * (1 - away / 1.6) }] } : { opacity: marked ? 0.82 : 0.6, transform: [{ scale: 1 }] };
+  });
+  return (
+    <Reanimated.View
+      pointerEvents="none"
+      style={[
+        styles.dot,
+        {
+          left: (RING_BOX / 2 + RING_RADIUS * Math.cos(angle)) * k - size / 2,
+          top: (RING_BOX / 2 + RING_RADIUS * Math.sin(angle)) * k - size / 2,
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: isPeriod(phase) ? toneLight('rose') : isFertile(phase) ? L.lilac : L.dayDot,
+        },
+        lit,
+      ]}
+    />
+  );
+}
+
 export function CycleRing({
-  size,
-  data,
-  cycleLength,
-  periodLength,
-  todayDay,
-  now,
-  todayLine,
+  k,
+  radius,
+  phases,
+  day,
+  above,
+  number,
+  below,
+  onDay,
+  onCenter,
   onCalendar,
 }: {
-  size: number;
-  data: CycleData;
-  cycleLength: number;
-  periodLength: number;
-  // Le jour du cycle aujourd'hui (null : rien de noté, l'anneau reste gris et immobile).
-  todayDay: number | null;
-  now: number;
-  todayLine: string;
+  k: number;
+  // Le rayon de l'anneau en largeurs d'écran (celui de la lumière).
+  radius: number;
+  // La phase de chaque jour du cycle affiché.
+  phases: (Phase | null)[];
+  // Le jour choisi (null : rien de noté, l'anneau reste gris et immobile).
+  day: number | null;
+  above: string;
+  number: number | null;
+  below: string;
+  onDay: (day: number) => void;
+  onCenter: () => void;
   onCalendar: () => void;
 }) {
-  const r = size / 2 - BEAD / 2 - 4;
-  const today = dayStart(now);
-  const step = (2 * Math.PI) / cycleLength;
-  const angleOf = (cycleDay: number) => (cycleDay - 1) * step;
-  const dayAt = (cycleDay: number) => dayStart(today + (cycleDay - (todayDay ?? 1)) * DAY_MS + DAY_MS / 2);
-  const phases = Array.from({ length: cycleLength }, (_, i) => (todayDay === null ? null : (dayInfo(dayAt(i + 1), data.periods, cycleLength, periodLength, now)?.phase ?? null)));
+  const days = phases.length;
+  const size = RING_BOX * k;
+  const inFront = useInFront();
 
-  const bead = useSharedValue(angleOf(todayDay ?? 1));
-  const lift = useSharedValue(1);
-  const pinch = useSharedValue(1);
+  // Le reflet de la lumière, suivi au jour près pour allumer les points : même départ, même durée.
+  const head = useSharedValue(0);
+  const from = useSharedValue(-1);
+  const travel = useMemo(() => (day === null ? null : { day, ...trip(day, days, radius) }), [day, days, radius]);
+  const frame = useFrameCallback(({ timestamp }) => {
+    if (!travel) return;
+    if (from.get() < 0) from.set(timestamp);
+    const v = (((timestamp - from.get()) / 1000) % (travel.seconds + PAUSE)) / travel.seconds;
+    head.set(v < 1 ? travel.day + (days + 1 - travel.day) * v : 0);
+  }, false);
+  const alive = inFront && travel !== null && !motion.reduced;
   useEffect(() => {
-    bead.set(angleOf(todayDay ?? 1));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [todayDay, cycleLength]);
+    from.set(-1);
+    head.set(0);
+    frame.setActive(alive);
+    return () => frame.setActive(false);
+  }, [alive, travel, frame, from, head]);
 
-  const [shown, setShown] = useState<number | null>(null);
-  const last = useRef<{ day: number; phase: Phase | null } | null>(null);
-  const scrubTo = (x: number, y: number) => {
-    if (todayDay === null) return;
-    const angle = (Math.atan2(y - size / 2, x - size / 2) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
-    const cycleDay = (Math.round(angle / step) % cycleLength) + 1;
-    bead.set(angleOf(cycleDay));
-    const phase = phases[cycleDay - 1];
-    const previous = last.current;
-    if (!previous || previous.day !== cycleDay) {
-      if (previous && previous.phase !== phase) haptics.action();
-      else haptics.tick();
-    }
-    last.current = { day: cycleDay, phase };
-    setShown(cycleDay);
-  };
-  const release = () => {
-    last.current = null;
-    setShown(null);
-    lift.set(spring(1, 'doux'));
-    // Retour à aujourd'hui par le plus court chemin, en repassant les crans, sans vibrer.
-    const from = bead.get();
-    let to = angleOf(todayDay ?? 1);
-    if (to - from > Math.PI) to -= 2 * Math.PI;
-    if (from - to > Math.PI) to += 2 * Math.PI;
-    bead.set(withTiming(to, { duration: BACK_MS, easing: Easing.bezier(0.2, 0.8, 0.2, 1), reduceMotion: ReduceMotion.System }));
-  };
-  const pan = usePanGesture({
-    enabled: todayDay !== null,
-    minDistance: 0,
-    maxPointers: 1,
-    runOnJS: true,
-    onActivate: (event) => {
-      lift.set(spring(1.25, 'vif'));
-      scrubTo(event.x, event.y);
-    },
-    onUpdate: (event) => scrubTo(event.x, event.y),
-    onFinalize: release,
+  // La bille glisse d'un jour à l'autre par le plus court chemin.
+  const goal = day === null ? -90 : dayAngle(day, days);
+  const angle = useSharedValue(goal);
+  const last = useRef(goal);
+  useEffect(() => {
+    let next = goal;
+    while (next - last.current > 180) next -= 360;
+    while (next - last.current < -180) next += 360;
+    last.current = next;
+    angle.set(withTiming(next, { duration: motion.reduced ? 0 : 160, easing: LIGHT_EASE }));
+  }, [goal, angle]);
+  const mark = useAnimatedStyle(() => {
+    const a = (angle.get() * Math.PI) / 180;
+    return { transform: [{ translateX: RING_RADIUS * k * Math.cos(a) }, { translateY: RING_RADIUS * k * Math.sin(a) }] };
   });
+
+  const touched = useRef<number | null>(null);
+  const scrub = (x: number, y: number) => {
+    const turn = (Math.atan2(y - size / 2, x - size / 2) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
+    const next = (Math.round((turn / (2 * Math.PI)) * days) % days) + 1;
+    const before = touched.current;
+    if (next === before) return;
+    if (before !== null && phases[before - 1] !== phases[next - 1]) haptics.action();
+    else haptics.tick();
+    touched.current = next;
+    onDay(next);
+  };
+  const pinch = useSharedValue(1);
   const pinchGesture = usePinchGesture({
     onUpdate: (event) => {
       'worklet';
-      pinch.set(Math.max(0.9, Math.min(1.4, event.scale)));
+      pinch.set(Math.max(0.94, Math.min(1.4, event.scale)));
     },
     onDeactivate: (event) => {
       'worklet';
@@ -109,58 +152,65 @@ export function CycleRing({
     },
     onFinalize: () => {
       'worklet';
-      pinch.set(spring(1, 'doux'));
+      pinch.set(withTiming(1, { duration: 320, easing: LIGHT_EASE }));
     },
   });
-  const gestures = useSimultaneousGestures(pan, pinchGesture);
-
-  const beadStyle = useAnimatedStyle(() => {
-    const a = bead.get();
-    return { left: size / 2 + Math.sin(a) * r - BEAD / 2, top: size / 2 - Math.cos(a) * r - BEAD / 2, transform: [{ scale: lift.get() }] };
+  const pan = usePanGesture({
+    enabled: day !== null,
+    minDistance: 0,
+    maxPointers: 1,
+    runOnJS: true,
+    simultaneousWith: pinchGesture,
+    onActivate: (event) => {
+      touched.current = day;
+      scrub(event.x, event.y);
+    },
+    onUpdate: (event) => scrub(event.x, event.y),
   });
-  const ringStyle = useAnimatedStyle(() => ({ opacity: 1 - Math.max(0, pinch.get() - 1) * 1.5, transform: [{ scale: pinch.get() }] }));
+  const opened = useAnimatedStyle(() => ({ opacity: 1 - Math.max(0, pinch.get() - 1) * 1.5, transform: [{ scale: pinch.get() }] }));
 
-  const centerDay = shown ?? todayDay;
-  const shownPhase = shown ? phases[shown - 1] : null;
-  const date = shown ? new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', day: 'numeric' }).format(dayAt(shown)) : null;
+  const inner = (RING_RADIUS - 30) * 2 * k;
+  const label = `${above} ${number ?? ''} ${below}`;
   return (
-    <GestureDetector gesture={gestures}>
-      <Reanimated.View collapsable={false} style={[{ width: size, height: size }, ringStyle]}>
-        <Svg width={size} height={size}>
-          {phases.map((phase, i) => {
-            const a = angleOf(i + 1);
-            const isToday = todayDay === i + 1;
-            const inner = r - TICK - (isToday ? 3 : 0);
-            const outer = r + TICK + (isToday ? 3 : 0);
-            return (
-              <Line
-                key={i}
-                x1={size / 2 + Math.sin(a) * inner}
-                y1={size / 2 - Math.cos(a) * inner}
-                x2={size / 2 + Math.sin(a) * outer}
-                y2={size / 2 - Math.cos(a) * outer}
-                stroke={isToday ? fixed.white : phaseColor(phase)}
-                strokeWidth={isToday ? 4 : 3.2}
-                strokeLinecap="round"
-              />
-            );
-          })}
-        </Svg>
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center]}>
-          <Text style={[styles.day, shownPhase && { color: phaseColor(shownPhase) === fixed.ringTrack ? fixed.white : phaseColor(shownPhase) }]}>{centerDay ? `J${centerDay}` : '–'}</Text>
-          <Text style={styles.line} numberOfLines={2}>
-            {shown ? `${date} · ${shownPhase ? t(`cycle.phase_${shownPhase}`) : ''}` : todayLine}
-          </Text>
-        </View>
-        {todayDay !== null && <Reanimated.View pointerEvents="none" style={[styles.bead, beadStyle]} />}
+    <GestureDetector gesture={pinchGesture}>
+      <Reanimated.View collapsable={false} style={[{ width: size, height: size }, opened]}>
+        <GestureDetector gesture={pan}>
+          <View
+            collapsable={false}
+            style={StyleSheet.absoluteFill}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel={t('lumiere.jourDuCycle')}
+            accessibilityValue={day === null ? undefined : { min: 1, max: days, now: day, text: label }}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={({ nativeEvent }) => {
+              if (day !== null) onDay(nativeEvent.actionName === 'increment' ? (day % days) + 1 : ((day - 2 + days) % days) + 1);
+            }}
+          >
+            {phases.map((phase, index) => (
+              <Dot key={index} index={index} days={days} phase={phase} k={k} head={head} />
+            ))}
+            {day !== null && <Reanimated.View pointerEvents="none" style={[styles.mark, { left: size / 2 - (MARK * k) / 2, top: size / 2 - (MARK * k) / 2, width: MARK * k, height: MARK * k, borderRadius: (MARK * k) / 2 }, mark]} />}
+          </View>
+        </GestureDetector>
+        {/* Le milieu n'est pas l'anneau : on peut y faire défiler la page, et un appui revient à aujourd'hui. */}
+        <Pressable onPress={onCenter} accessibilityRole="button" accessibilityLabel={label} style={[styles.center, { left: (size - inner) / 2, top: (size - inner) / 2, width: inner, height: inner }]}>
+          <SwapText text={above} style={styles.line} numberOfLines={2} />
+          {number !== null && (
+            <View style={{ marginTop: 12 * k, marginBottom: 14 * k }}>
+              <RollNumber value={number} size={104 * k} />
+            </View>
+          )}
+          {!!below && <SwapText text={below} style={styles.line} numberOfLines={1} />}
+        </Pressable>
       </Reanimated.View>
     </GestureDetector>
   );
 }
 
 const styles = textSheet({
-  center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 48 },
-  day: { fontSize: 46, fontWeight: '800', color: fixed.white, letterSpacing: -1, fontVariant: ['tabular-nums'] },
-  line: { marginTop: 2, fontSize: 14, color: fixed.mutedLight, textAlign: 'center' },
-  bead: { position: 'absolute', width: BEAD, height: BEAD, borderRadius: BEAD / 2, backgroundColor: fixed.white, borderWidth: 4, borderColor: fixed.lilac, boxShadow: `0px 4px 12px ${fixed.scrim}` },
+  dot: { position: 'absolute' },
+  mark: { position: 'absolute', backgroundColor: L.ink },
+  center: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  line: { fontSize: 15, lineHeight: 20, color: L.soft, textAlign: 'center' },
 });

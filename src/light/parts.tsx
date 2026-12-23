@@ -14,7 +14,7 @@ import { LIGHT_EASE } from './page';
 
 // Les pièces de la planche « Une seule lumière » : mêmes tailles, mêmes courbes, mêmes durées.
 const L = fixed.light;
-const EASE_CSS = cubicBezier(0.3, 0.75, 0.15, 1);
+export const EASE_CSS = cubicBezier(0.3, 0.75, 0.15, 1);
 
 const palettes = Object.fromEntries(Object.entries(LIGHTS).map(([name, rgb]) => [name, [...rgb, 0, 0, 0]])) as Record<LightColor, number[]>;
 
@@ -56,12 +56,12 @@ const LOOPS = {
 // Un mouvement qui tourne en boucle, joué par Reanimated sur le fil de l'interface.
 export function Idle({ kind, delay = 0, on = true, style, children }: { kind: keyof typeof LOOPS; delay?: number; on?: boolean; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const loop: Loop = LOOPS[kind];
-  if (motion.reduced || !on) return <View style={style}>{children}</View>;
+  // Arrêté, c'est la même vue sans son mouvement : ce qu'elle contient n'est pas recréé.
   return (
     <Reanimated.View
       style={[
         style,
-        {
+        on && !motion.reduced && {
           animationName: loop.frames,
           animationDuration: `${loop.seconds}s`,
           animationDelay: `${delay}s`,
