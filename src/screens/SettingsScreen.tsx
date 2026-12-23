@@ -18,7 +18,8 @@ import { LanguageSheet, languageMenu } from '../components/LanguageSheet';
 import { createStyles, setTextScaleIndex, spacing, TEXT_SCALES, useTextScaleIndex } from '../theme';
 import { haptics } from '../haptics';
 import { checkForUpdate, getInstallPermission, previewUpdateScreen, requestInstallPermission, useUpdateState } from '../update/updates';
-import { PageBackdrop } from '../components/PageBackdrop';
+import { QUIET } from '../light/arcs';
+import { PageLight } from '../light/page';
 
 
 type Props = { onBack: () => void; onDiagnostic: () => void; onStorage: () => void; onServers: () => void; onReplayOnboarding: () => void };
@@ -68,7 +69,7 @@ export function SettingsScreen({ onBack, onDiagnostic, onStorage, onServers, onR
 
   return (
     <Screen>
-      <PageBackdrop page="reglages" />
+      <PageLight light={QUIET.reglages} />
       <Header title={t('profil.parametres')} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content}>
         {/* Nébula n'a qu'un thème, sombre : plus de choix Automatique / Clair / Sombre. */}

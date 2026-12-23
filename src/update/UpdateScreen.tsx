@@ -67,7 +67,7 @@ export function UpdateScreen({ release }: { release: Release }) {
     : t('lumiere.majVersion', { version: release.version, taille: total });
 
   return (
-    <Screen>
+    <Screen solid>
       <LightView light={light} />
       <LightPage pageKey={null} clock={clock}>
         <View style={[styles.content, { paddingBottom: bottom + 24 }]}>

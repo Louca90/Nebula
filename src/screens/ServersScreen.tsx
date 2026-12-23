@@ -3,6 +3,8 @@ import { ScrollView, Text, View } from 'react-native';
 import { Header, Screen } from '../components/ui';
 import { t } from '../i18n';
 import { createStyles, radius, spacing } from '../theme';
+import { QUIET } from '../light/arcs';
+import { PageLight } from '../light/page';
 
 // « Ce que les serveurs voient » : trois serveurs, ce que chacun voit et ne voit jamais. Dit honnêtement,
 // y compris que Google voit les métadonnées des réveils.
@@ -12,6 +14,7 @@ export function ServersScreen({ onBack }: { onBack: () => void }) {
   const styles = useStyles();
   return (
     <Screen>
+      <PageLight light={QUIET.serveurs} />
       <Header title={t('voient.titre')} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.intro}>{t('voient.intro')}</Text>

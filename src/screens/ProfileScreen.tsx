@@ -21,13 +21,11 @@ import { useInsets } from '../components/ui';
 import { useDates } from '../couple/dates';
 import { haptics } from '../haptics';
 import { ANGLE, sway, X, Y, type Light } from '../light/arcs';
-import { Rise, useLightScroll, useUnits } from '../light/page';
+import { PageLight, Rise, useLightScroll, useUnits } from '../light/page';
 import { EdgeGlow, Face, LightButton, Round, SwapText } from '../light/parts';
 import { useScrollTopOnReselect } from '../navigation/tabReselect';
 import { fixed, textSheet } from '../theme';
-import { BackdropPicker } from '../components/BackdropPicker';
 import { t } from '../i18n';
-import { PageBackdrop } from '../components/PageBackdrop';
 
 const L = fixed.light;
 const SIDE = 20;
@@ -115,7 +113,7 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
 
   return (
     <View style={styles.screen}>
-      <PageBackdrop page="profil" light={LIGHT} />
+      <PageLight light={LIGHT} />
       <Reanimated.ScrollView
         ref={scrollRef}
         onScroll={onScroll}
@@ -181,10 +179,6 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
         </Rise>
 
         <Rise i={3} style={styles.groups}>
-          <SettingsGroup title={t('fonds.titre')} before={<BackdropPicker />} />
-        </Rise>
-
-        <Rise i={4} style={styles.groups}>
           <SettingsGroup title={t('profil.groupeGeneral')}>
             <SettingRow icon={Moon} label={t('profil.apparence')} onPress={() => onPage('appearance')} />
             <SettingRow icon={Eye} label={t('reglages.confidentialite')} detail={t('profil.confidentialiteAide')} onPress={() => onPage('privacy')} />
@@ -197,7 +191,7 @@ export function ProfileScreen({ onSettings, onStorage, onPage, onDates, partnerN
 
         {/* Délier ce téléphone, tout en bas, en rouge, toujours confirmé. */}
         {onUnlink && (
-          <Rise i={5} style={styles.groups}>
+          <Rise i={4} style={styles.groups}>
             <LightButton label={t('profil.delier')} icon="out" color="rouge" onPress={onUnlink} />
           </Rise>
         )}

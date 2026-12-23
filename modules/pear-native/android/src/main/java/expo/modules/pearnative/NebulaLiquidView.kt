@@ -241,6 +241,7 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
       var shown = target
       var last = System.nanoTime()
       var drewStill = false
+      var drawn = 0L
       while (running) {
         val now = System.nanoTime()
         val dt = min(0.05f, (now - last) / 1_000_000_000f)
@@ -255,7 +256,8 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
           stale = false
           drewStill = false
         }
-        if (frozen && drewStill) {
+        // Une image de temps en temps : la seule dessinée se perdait au retour dans l'app.
+        if (frozen && drewStill && now - drawn < BEAT_NS) {
           Thread.sleep(120)
           if (!still) drewStill = false
           continue
@@ -301,6 +303,7 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
           GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
           EGL14.eglSwapBuffers(display, eglSurface)
           if (frozen) drewStill = true
+          drawn = now
         }
         val spent = (System.nanoTime() - now) / 1_000_000L
         if (spent < FRAME_MS) Thread.sleep(FRAME_MS - spent)
@@ -370,6 +373,7 @@ class NebulaLiquidView(context: Context, appContext: AppContext) : ExpoView(cont
   }
 
   private companion object {
+    const val BEAT_NS = 2_000_000_000L
     const val FRAME_MS = 33L
     // L'horloge repart de zéro toutes les 10 minutes : les calculs de bruit gardent leur précision.
     const val LOOP_S = 600f

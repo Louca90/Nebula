@@ -1,6 +1,6 @@
 {
-  "version": "1.1.40",
-  "versionCode": 42,
-  "summary": "- L'accueil revient à sa présentation d'avant et tient sur un seul écran.\n- Un bouton « Écrire » ouvre la conversation, tout en haut.\n- La barre du bas d'avant est de retour : lys, carte, profil.\n- La lumière va d'un bord à l'autre et suit la taille de l'écran.",
+  "version": "1.1.41",
+  "versionCode": 43,
+  "summary": "- Le grand affichage revient sur l'accueil : prochaine date, humeur, jours liés, pensées.\n- Le dernier message est de nouveau une vraie bulle, qui ouvre la conversation.\n- La lumière est sur toutes les pages et ne disparaît plus au retour dans l'app.\n- Les fonds d'écran à choisir sont supprimés.",
   "pages": {}
 }

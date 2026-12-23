@@ -6,7 +6,6 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { getDisplayName } from '../chat/displayName';
 import { chat } from '../chat/manager';
 import { clearThoughtNotification } from '../chat/notifications';
-import { PageBackdrop } from '../components/PageBackdrop';
 import { useInsets } from '../components/ui';
 import { setPenseOpen } from '../couple/thumbCall';
 import { useThoughtStats } from '../couple/thoughts';
@@ -14,7 +13,7 @@ import { haptics } from '../haptics';
 import { t } from '../i18n';
 import { byEnergy, FORCE, HERS, INNER, LENGTH, OUTER, ring, rise, withEnergy, withGift, Y, type Arc, type Light } from '../light/arcs';
 import { LivingLily } from '../light/LivingLily';
-import { Rise, useUnits } from '../light/page';
+import { PageLight, Rise, useUnits } from '../light/page';
 import { Idle, RollNumber, Round, SwapText } from '../light/parts';
 import { jumpLight, rippleLight } from '../light/store';
 import { Contact } from '../storage';
@@ -321,7 +320,7 @@ export function PenseScreen({ contact, onBack }: Props) {
 
   return (
     <View style={styles.screen}>
-      <PageBackdrop page="pense" light={light} />
+      <PageLight light={light} />
 
       <View
         onTouchStart={press}

@@ -18,6 +18,8 @@ import {
 import { t } from '../i18n';
 import { log } from '../log';
 import { createStyles, radius, spacing, useColors } from '../theme';
+import { QUIET } from '../light/arcs';
+import { PageLight } from '../light/page';
 
 const FADE_MS = 220;
 
@@ -77,6 +79,7 @@ export function DiagnosticScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <Screen>
+      <PageLight light={QUIET.diagnostic} />
       <Header title={t('diag.titre')} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content}>
         <Reanimated.View style={[styles.rows, fade]}>

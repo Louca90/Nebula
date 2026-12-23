@@ -16,19 +16,19 @@ import { useChatStyles } from '../styles';
 import { t } from '../../../i18n';
 
 // Les événements de la conversation : centrés, sans bulle, comme un message du système.
-export function SystemRow({ message, name, hasWallpaper }: { message: Message; name: string; hasWallpaper: boolean }) {
+export function SystemRow({ message, name }: { message: Message; name: string }) {
   const styles = useStyles();
   const colors = useColors();
-  const textStyle = [styles.systemText, hasWallpaper && { color: colors.onMedia }];
-  if (message.text === SESSION_BROKEN) return <RepairRow contact={message.contact} name={name} hasWallpaper={hasWallpaper} />;
+  const textStyle = styles.systemText;
+  if (message.text === SESSION_BROKEN) return <RepairRow contact={message.contact} name={name} />;
   const call = message.kind === 'system' ? parseCallRecord(message.text) : null;
   if (call) {
     // Appel (vague 5) : une petite icône et l'issue, en rouge pour un appel manqué.
     const missed = call.outcome === 'missed';
-    const color = hasWallpaper ? colors.onMedia : missed ? colors.danger : colors.textMuted;
+    const color = missed ? colors.danger : colors.textMuted;
     const Icon = missed ? PhoneMissed : call.video ? Video : Phone;
     return (
-      <View style={[styles.systemRow, hasWallpaper && styles.metaPill, styles.withIcon]}>
+      <View style={[styles.systemRow, styles.withIcon]}>
         <Icon size={13} color={color} strokeWidth={2} />
         <Text style={[textStyle, { color }]}>{callRecordText(call)}</Text>
       </View>
@@ -41,10 +41,10 @@ export function SystemRow({ message, name, hasWallpaper }: { message: Message; n
   // mode est en marche, en contour pâle s'il est coupé.
   const ephemeral = parseEphemeralSystem(message.text);
   return (
-    <View style={[styles.systemRow, hasWallpaper && styles.metaPill, ephemeral !== null && styles.withIcon]}>
+    <View style={[styles.systemRow, ephemeral !== null && styles.withIcon]}>
       {ephemeral !== null && (
         <View>
-          <LilyMark height={13} color={hasWallpaper ? colors.onMedia : ephemeral ? colors.signatureStrong : colors.textMuted} />
+          <LilyMark height={13} color={ephemeral ? colors.signatureStrong : colors.textMuted} />
         </View>
       )}
       <Text style={textStyle}>{ephemeral !== null ? (ephemeral ? t('ephemere.ligne', { duree: ephemeralLabel(ephemeral) }) : t('ephemere.ligneCoupe')) : standalone ? text : `${author} ${text}`}</Text>
@@ -53,13 +53,13 @@ export function SystemRow({ message, name, hasWallpaper }: { message: Message; n
 }
 
 // Plusieurs messages de suite indéchiffrables : un appui relance l'échange de clés avec le contact.
-function RepairRow({ contact, name, hasWallpaper }: { contact: string; name: string; hasWallpaper: boolean }) {
+function RepairRow({ contact, name }: { contact: string; name: string }) {
   const styles = useStyles();
   const colors = useColors();
   const [pending, setPending] = useState(() => chat.isRepairPending(contact));
-  const muted = hasWallpaper ? colors.onMedia : colors.textMuted;
+  const muted = colors.textMuted;
   return (
-    <View style={[styles.repairRow, hasWallpaper && styles.metaPill]}>
+    <View style={styles.repairRow}>
       <Text style={[styles.systemText, styles.centered, { color: muted }]}>{t('chat.sessionCassee', { nom: name })}</Text>
       {pending ? (
         <Reanimated.Text entering={FadeIn.duration(180)} style={[styles.systemText, styles.centered, { color: muted }]}>{t('chat.reparationDemandee')}</Reanimated.Text>
@@ -74,7 +74,7 @@ function RepairRow({ contact, name, hasWallpaper }: { contact: string; name: str
           }}
           style={({ pressed }) => [styles.repairButton, pressed && styles.repairPressed]}
         >
-          <Text style={[styles.repairLabel, hasWallpaper && { color: colors.onMedia }]}>{t('chat.reparer')}</Text>
+          <Text style={styles.repairLabel}>{t('chat.reparer')}</Text>
         </Pressable>
       )}
     </View>

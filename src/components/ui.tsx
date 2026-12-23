@@ -25,11 +25,12 @@ export function useNavigationBarHeight() {
   return useInsets().bottom;
 }
 
-// lit : la page laisse voir la lumière posée derrière toutes les pages (planche « Une seule lumière »).
-export function Screen({ children, edgeToEdgeBottom, lit }: { children: ReactNode; edgeToEdgeBottom?: boolean; lit?: boolean }) {
+// La page laisse voir la lumière posée derrière toutes les pages (planche « Une seule lumière »). solid : une page à
+// part, qui a son propre fond.
+export function Screen({ children, edgeToEdgeBottom, solid }: { children: ReactNode; edgeToEdgeBottom?: boolean; solid?: boolean }) {
   const styles = useStyles();
   const { top } = useInsets();
-  return <View style={[styles.screen, { paddingTop: top }, edgeToEdgeBottom && styles.noBottom, lit && styles.lit]}>{children}</View>;
+  return <View style={[styles.screen, { paddingTop: top }, edgeToEdgeBottom && styles.noBottom, solid && styles.solid]}>{children}</View>;
 }
 
 type HeaderProps = {
@@ -235,11 +236,10 @@ const useStyles = createStyles((colors) => ({
   // L'app s'affiche sous les barres d'Android : on réserve leur place.
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
     paddingBottom: spacing.lg,
   },
-  lit: {
-    backgroundColor: 'transparent',
+  solid: {
+    backgroundColor: colors.background,
   },
   noBottom: {
     paddingBottom: 0,

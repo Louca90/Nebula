@@ -4,7 +4,6 @@ import Reanimated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, 
 
 import { authenticate } from '../../modules/pear-native';
 import { formatTime } from '../screens/chat/format';
-import { usePageBackdrop } from '../couple/backdrop';
 import { haptics } from '../haptics';
 import { dateLocale, t } from '../i18n';
 import { LENGTH, orbit, ring, running, sway, type Light } from '../light/arcs';
@@ -13,7 +12,6 @@ import { LivingLily } from '../light/LivingLily';
 import { LIGHT_EASE, useUnits } from '../light/page';
 import { Idle, SwapText, useSeconds } from '../light/parts';
 import { createStyles } from '../theme';
-import { CoverBackdrop } from './PageBackdrop';
 
 // Planche « Une seule lumière », Verrou : l'heure, et un arc de lumière qui tourne autour du lys. On maintient
 // n'importe où : l'arc se referme, l'empreinte est demandée, puis l'anneau s'ouvre sur l'app. La demande
@@ -27,7 +25,6 @@ type State = 'idle' | 'ask' | 'ok' | 'bad';
 export function LockScreen({ onUnlock, waiting = false }: { onUnlock: () => void; waiting?: boolean }) {
   const styles = useStyles();
   const { tall, k } = useUnits();
-  const background = usePageBackdrop('verrouillage');
   const asking = useRef(false);
   const [state, setState] = useState<State>('idle');
   // 0 : l'arc au repos ; 1 : l'anneau est fermé.
@@ -108,7 +105,7 @@ export function LockScreen({ onUnlock, waiting = false }: { onUnlock: () => void
   const hint = state === 'ok' ? t('lumiere.ouvert') : state === 'bad' ? t('verrou.echec') : t('lumiere.maintiensOuvrir');
   return (
     <Reanimated.View style={[StyleSheet.absoluteFill, styles.root, coverStyle]}>
-      {background === 'light' ? <LightView light={light} /> : <CoverBackdrop kind={background} />}
+      <LightView light={light} />
       <View style={[styles.clock, { top: 90 * k }]}>
         <View style={styles.time} accessible accessibilityLabel={`${hours}:${minutes}`}>
           <Text style={[styles.digits, { fontSize: 84 * k, lineHeight: 88 * k }]}>{hours}</Text>

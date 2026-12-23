@@ -133,10 +133,10 @@ const PARENT_MOUNT_DELAY_MS = 600;
 // drag : 1 pendant un retour suivi au doigt.
 type PageMotion = { g: SharedValue<number>; enter: SharedValue<number>; clock: SharedValue<number>; drag: SharedValue<number> };
 
-// Les pages éclairées par la lumière du fond (planche « Une seule lumière ») : leur fond est transparent. Elles
+// La lumière du fond (planche « Une seule lumière ») est derrière toutes les pages : leur fond est transparent. Elles
 // ne glissent pas l'une sur l'autre ; l'ancienne s'efface, la lumière change de place, et les éléments de la
-// nouvelle montent un par un.
-const LIT_ROUTES = new Set(['home', 'distance', 'profile', 'pense', 'contact', 'chat', 'camera', 'dates', 'music', 'cycle']);
+// nouvelle montent un par un. Seule la carte remplit l'écran.
+const isLit = (name: Route['name']) => name !== 'map';
 const LIT_MS = 200;
 const litTiming = () => ({ duration: motion.reduced ? 0 : LIT_MS, easing: Easing.linear });
 const LIT_DRAG_SHIFT = 40;
@@ -165,7 +165,7 @@ type LayerKind = 'top' | 'parent' | 'hidden' | 'leaving';
 // parent : se décale un peu à gauche quand la page arrive, revient quand elle repart.
 // origin : la ligne d'où la page du dessus est née (planche 02). Elle en sort en grandissant et s'y
 // replie au retour ; la page d'en dessous recule alors au lieu de se décaler.
-// lit : la page du dessus est éclairée (voir LIT_ROUTES) : fondu, sans décalage.
+// lit : la page du dessus est éclairée (voir isLit) : fondu, sans décalage.
 function PageLayer({ kind, top, tabDrag, lit = false, origin = null, children }: { kind: LayerKind; top: PageMotion; tabDrag: SharedValue<number>; lit?: boolean; origin?: PageOrigin | null; children: ReactNode }) {
   const screen = useWindowDimensions();
   const gone = useSharedValue(0);
@@ -651,7 +651,7 @@ function App() {
     const { g, drag } = motionFor(routeKey(nav.current.route));
     const leaving = routeKey(nav.current.route);
     const folding = origins.has(leaving);
-    const lit = LIT_ROUTES.has(nav.current.route.name);
+    const lit = isLit(nav.current.route.name);
     // Page éclairée : la photo et le grand nombre rentrent à leur place, et la page retrouvée remonte
     // élément par élément (sauf si le doigt l'a déjà fait revenir).
     if (lit) {
@@ -728,7 +728,7 @@ function App() {
     Keyboard.dismiss();
     const betweenTabs = TAB_ROUTES.includes(current.name) && TAB_ROUTES.includes(next.name);
     const parent = nav.current.parent;
-    const lit = LIT_ROUTES.has(next.name);
+    const lit = isLit(next.name);
     // Une page éclairée ne naît pas de la ligne touchée : ce sont la photo et le nombre qui voyagent.
     const origin = lit ? (takePageOrigin(), null) : takePageOrigin();
     if (!betweenTabs && parent && routeKey(parent) === nextKey && mountedKeys.current.has(nextKey)) {
@@ -768,7 +768,7 @@ function App() {
   useEffect(() => {
     setLeavingKey(null);
     const { enter, clock } = motionFor(currentKey);
-    const lit = LIT_ROUTES.has(route.name);
+    const lit = isLit(route.name);
     if (lit && enter.get() < 1) startClock(clock);
     if (lit) showGlides(currentKey);
     enter.set(withTiming(1, lit ? litTiming() : origins.has(currentKey) ? originTiming() : screenTiming()));
@@ -1166,7 +1166,7 @@ function App() {
         if (!isTop) {
           const isParent = index === layers.length - 2;
           return (
-            <PageLayer key={key} kind={isParent ? 'parent' : 'hidden'} top={top} tabDrag={tabDrag} lit={LIT_ROUTES.has(route.name)} origin={origins.get(currentKey) ?? null}>
+            <PageLayer key={key} kind={isParent ? 'parent' : 'hidden'} top={top} tabDrag={tabDrag} lit={isLit(route.name)} origin={origins.get(currentKey) ?? null}>
               {/* Même enveloppe que la page du dessus : en devenant la page du dessus, elle n'est pas remontée
                   (ni ne rejoue ses animations d'entrée au retour d'une conversation ou des réglages). */}
               <LayoutAnimationConfig skipEntering>
@@ -1176,7 +1176,7 @@ function App() {
           );
         }
         return (
-          <PageLayer key={key} kind="top" top={top} tabDrag={tabDrag} lit={LIT_ROUTES.has(route.name)} origin={origins.get(key) ?? null}>
+          <PageLayer key={key} kind="top" top={top} tabDrag={tabDrag} lit={isLit(route.name)} origin={origins.get(key) ?? null}>
             {/* Les animations d'entrée ne jouent qu'en touchant un onglet de la barre du bas : pas au glissé,
                 ni au retour d'une page, ni au lancement. */}
             <LayoutAnimationConfig skipEntering={barArrival.current !== layer.name}>

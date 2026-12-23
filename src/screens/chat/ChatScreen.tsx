@@ -3,10 +3,7 @@ import { FlatList, Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View
 import Reanimated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { EASE, spring } from '../../motion';
 import { BlurTargetView } from 'expo-blur';
-import { CoverBackdrop } from '../../components/PageBackdrop';
-import { ComposerShade } from './components/ComposerShade';
 import { EphemeralBanner } from './components/EphemeralBanner';
-import { useChatBackdrop } from '../../couple/backdrop';
 import { FORCE, type Light, OUTER, passing, pulse, sway, Y } from '../../light/arcs';
 import { useLight, useUnits } from '../../light/page';
 import * as Clipboard from 'expo-clipboard';
@@ -49,7 +46,6 @@ import { useEphemeralPull } from './hooks/useEphemeralPull';
 import { PullPear, PullView } from '../../components/pull';
 import { Composer } from './components/Composer';
 import { AttachScrim } from './components/AttachMenu';
-import { ComposerFade } from './components/ComposerFade';
 import { browsable, MediaViewer, Viewing } from './components/MediaViewer';
 import { Bubble, markMessagesShown } from './components/MessageBubble';
 import { canFold, MessageSelection, metaRoomFor, selectionLayout } from './components/MessageSelection';
@@ -250,17 +246,13 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   }).current;
   const settings = getConversationSettings(contactKey);
   // Le même objet tant que les couleurs ne changent pas : les bulles ne se redessinent pas pour rien.
-  const hasWallpaper = settings.wallpaper_uri !== null;
   const palettes: Palettes = useMemo(
     () => ({
       mine: bubblePalette(settings.my_bubble ?? colors.bubbleMine),
       theirs: bubblePalette(settings.their_bubble ?? colors.bubbleTheirs),
-      hasWallpaper,
     }),
-    [settings.my_bubble, settings.their_bubble, hasWallpaper, colors],
+    [settings.my_bubble, settings.their_bubble, colors],
   );
-  // Le fond est chiffré sur le disque (lot 2.3) : affiché depuis sa copie déchiffrée.
-  const wallpaper = useMediaUri(settings.wallpaper_uri, { scope: 'app' });
 
   // Les médias déchiffrés de la conversation sont effacés du cache quand on la quitte.
   useEffect(() => retainOpenedMedia(), []);
@@ -280,10 +272,8 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
 
   // Messages éphémères (lot 4.7) : le geste bascule le mode, la pastille de l'en-tête règle la durée.
   const ephemeral = settings.ephemeral;
-  const chatBackdrop = useChatBackdrop();
   // Planche « Une seule lumière » : elle respire sous le champ (au-dessus du clavier s'il est ouvert), et se
   // lève d'un coup quand un message part. En mode éphémère elle passe au bleu.
-  const lit = !wallpaper && chatBackdrop === 'light';
   const { width: pageWidth, tall } = useUnits();
   const [keyboardTop, setKeyboardTop] = useState(0);
   useEffect(() => {
@@ -310,7 +300,7 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
         glint: passing(9, 0.6),
         speed: 0.06,
       };
-  useLight(lit ? light : null);
+  useLight(light);
   const canWrite = !pending && !blockedByMe && peerState === null && !isSelf(contactKey);
   const pull = useEphemeralPull(
     () => canWrite && !preview && !keyboardOpen && scroll.isAtEdge() && !selection && !viewing,
@@ -722,22 +712,12 @@ export function ChatScreen({ contactKey, name, pending, onBack, onInfo, preview,
   ];
 
   return (
-    <Screen edgeToEdgeBottom lit>
+    <Screen edgeToEdgeBottom>
       <View ref={root} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} />
       <BlurTargetView ref={blurTarget} style={styles.flex}>
-        {/* Sans photo de fond : la lumière de l'app, ou le fond à grain choisi dans le Profil. */}
-        {wallpaper ? (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
-            <Image source={{ uri: wallpaper }} style={styles.wallpaper} resizeMode="cover" />
-          </View>
-        ) : (
-          chatBackdrop !== 'light' && <CoverBackdrop kind={ephemeral ? 'soie' : chatBackdrop} />
-        )}
         <ChatHeader contactKey={contactKey} name={name} onBack={onBack} onInfo={setProfileFrom} onCall={setCallRect} callOpen={!!callRect} onMenu={() => setMenuOpen(true)} ephemeral={ephemeral} onEphemeral={chooseEphemeral} dimmed={attachOpen} onUndim={() => setAttachOpen(false)} />
         <Reanimated.View style={[styles.flex, keyboardPad]}>
-          {composerTop !== null && !lit && <ComposerShade top={composerTop} />}
           <View ref={listArea} collapsable={false} style={styles.flex} onLayout={(event) => setComposerTop(event.nativeEvent.layout.y + event.nativeEvent.layout.height)}>
-          {palettes.hasWallpaper && <ComposerFade />}
           {!!ephemeral && <EphemeralBanner seconds={ephemeral} />}
           <PinnedBanner messages={pinnedMessages} onJump={(id) => jumpTo(id)} />
           <PullView gesture={pull.gesture} offset={pull.offset} indicator={canWrite ? <PullPear
@@ -1041,12 +1021,6 @@ const useLocalStyles = createStyles((colors) => ({
   },
   pressed: {
     opacity: 0.6,
-  },
-  wallpaper: {
-    ...StyleSheet.absoluteFill,
-    // S'arrête derrière la saisie (opaque) : collé au bord, l'arrondi des tailles laissait voir une ligne
-    // du fond d'écran sous la barre de navigation.
-    bottom: spacing.lg,
   },
   empty: {
     flex: 1,

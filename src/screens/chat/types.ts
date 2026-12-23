@@ -8,7 +8,7 @@ import { BubblePalette } from '../../theme';
 
 export type MetaTone = { text: string; muted: string };
 
-export type Palettes = { mine: BubblePalette; theirs: BubblePalette; hasWallpaper: boolean };
+export type Palettes = { mine: BubblePalette; theirs: BubblePalette };
 
 export type Rect = { x: number; y: number; width: number; height: number };
 export type ViewRef = ComponentRef<typeof View>;

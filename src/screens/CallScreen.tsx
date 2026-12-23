@@ -23,8 +23,6 @@ import { SnapDraggable } from './call/SnapDraggable';
 import { AnswerPull } from './call/AnswerPull';
 import { ZoomableShare } from './call/ZoomableShare';
 import { getDisplayName } from '../chat/displayName';
-import { CoverBackdrop } from '../components/PageBackdrop';
-import { usePageBackdrop } from '../couple/backdrop';
 import { CURVE, FORCE, OUTER, pulse, ring, running, withVoice, Y, type Light } from '../light/arcs';
 import { LightView } from '../light/LightView';
 import { useUnits } from '../light/page';
@@ -181,7 +179,6 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
   const showLocal = call.cameraOn && !!call.localUrl;
   const onVideo = showRemote || showLocal;
   const ended = call.phase === 'ended';
-  const background = usePageBackdrop('appel');
   const voice = useVoice(call.phase === 'active' && !onVideo && !call.reconnecting);
   const { tall, k, width } = useUnits();
   const status = statusText(call);
@@ -219,7 +216,7 @@ function CallFull({ call, name, onMinimize }: { call: CallState; name: string; o
         <VideoStage call={call} showRemote={showRemote} showLocal={showLocal} top={top} bottom={bottom} onTap={toggleChrome} chromeHidden={chromeHidden} />
       ) : (
         <>
-          {background === 'light' ? <CallLight call={call} voice={voice} /> : <CoverBackdrop kind={background} />}
+          <CallLight call={call} voice={voice} />
           <Pressable style={StyleSheet.absoluteFill} onPress={toggleChrome} accessibilityLabel={t('appel.commandes')} />
         </>
       )}

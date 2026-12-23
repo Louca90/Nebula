@@ -13,7 +13,9 @@ import { showDialog } from '../../../components/dialog';
 import { haptics } from '../../../haptics';
 import { t } from '../../../i18n';
 import { log } from '../../../log';
-import { Backdrop, GrainButton } from '../../../components/nebula';
+import { GrainButton } from '../../../components/nebula';
+import { QUIET } from '../../../light/arcs';
+import { LightView } from '../../../light/LightView';
 import { createStyles, fixed, spacing, useColors } from '../../../theme';
 
 // La photo est d'abord remise droite et réduite : ce qu'on découpe est ce qu'on voit.
@@ -129,8 +131,8 @@ export function StickerCutter({ sourceUri, onDone, onClose }: { sourceUri: strin
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <View style={styles.screen}>
-        {/* Nébula : le fond Améthyste à grain des planches, comme les autres pages pleines. */}
-        <Backdrop kind="amethyste" />
+        {/* Une fenêtre à part : elle a sa propre lumière. */}
+        <LightView light={QUIET.medias} />
         <View style={[styles.content, { paddingTop: top + spacing.sm, paddingBottom: bottom + spacing.md }]}>
           <View style={styles.bar}>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('commun.fermer')} hitSlop={6} style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
