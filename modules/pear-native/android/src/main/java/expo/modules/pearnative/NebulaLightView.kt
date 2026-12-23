@@ -62,6 +62,9 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
   @Volatile private var paused = false
   @Volatile private var windowShown = true
   @Volatile private var stale = true
+  // La place a changé de taille : le nouveau format n'arrive qu'à l'image d'après, il faut donc redessiner
+  // plusieurs fois de suite, même au repos (sinon la lumière restait étirée à l'ancienne taille).
+  @Volatile private var settling = 0
   // Le début de la respiration en cours : une rotation part de là, jamais d'un angle au hasard.
   @Volatile private var idleSince = System.nanoTime()
   @Volatile private var glintSince = System.nanoTime()
@@ -86,7 +89,7 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
 
       override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
         resize(surface, width, height)
-        stale = true
+        settling = SETTLE_FRAMES
       }
 
       override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
@@ -190,6 +193,14 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
     renderer = null
   }
 
+  // Android a repris la surface (mémoire, retour de veille) : on repart avec un dessin neuf.
+  private fun restart(from: Renderer) {
+    postDelayed({
+      val surface = texture.surfaceTexture
+      if (renderer === from && surface != null) renderer = Renderer(surface).also { it.start() }
+    }, RESTART_MS)
+  }
+
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
     val w = right - left
     val h = bottom - top
@@ -285,8 +296,9 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
           saving = power?.isPowerSaveMode == true
         }
         val quiet = still || saving
-        val dirty = stale
+        val dirty = stale || settling > 0
         stale = false
+        if (settling > 0) settling--
         val moving = step(now, seconds, quiet)
         // Au repos sans respiration : rien n'a changé, rien à redessiner.
         if (quiet && !dirty && !moving) {
@@ -312,7 +324,11 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
           GLES20.glUniform3fv(at.getValue("C"), 4, tint, 0)
           GLES20.glUniform3fv(at.getValue("E"), 4, tint, 12)
           GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
-          EGL14.eglSwapBuffers(display, target)
+          if (!EGL14.eglSwapBuffers(display, target) && running) {
+            Log.w("NebulaLight", "image perdue ${EGL14.eglGetError()}")
+            restart(this)
+            break
+          }
         }
         val spent = (System.nanoTime() - now) / 1_000_000L
         if (spent < FRAME_MS) sleep(FRAME_MS - spent)
@@ -496,6 +512,8 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
     const val RIPPLES = 12
     const val MAX_DENSITY = 1.5f
     const val FRAME_MS = 33L
+    const val SETTLE_FRAMES = 4
+    const val RESTART_MS = 400L
     const val LOOP_MS = 600_000L
     const val POWER_CHECK_NS = 2_000_000_000L
     const val RAD = (PI / 180.0).toFloat()

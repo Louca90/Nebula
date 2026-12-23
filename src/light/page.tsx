@@ -3,7 +3,7 @@ import { useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react
 import Reanimated, { cancelAnimation, Easing, makeMutable, ReduceMotion, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import type { Light } from './arcs';
-import { front, frontPage, registerLight, registerScroll, shift, subscribeLight } from './store';
+import { dropLight, front, frontPage, registerLight, registerScroll, shift, subscribeLight } from './store';
 
 // L'arrivée d'une page éclairée (planche « Une seule lumière ») : la page n'arrive pas d'un bloc, ses éléments
 // montent l'un après l'autre (Rise), et ce qui existe déjà sur la page d'avant (la photo, le grand nombre)
@@ -50,9 +50,13 @@ export function useLight(light: Light | null) {
   useLayoutEffect(() => {
     if (key) registerLight(key, stable);
   }, [key, stable]);
+  // La page s'en va : seulement si c'est encore la sienne. La même page peut déjà être remontée (deux onglets
+  // touchés très vite), et sa nouvelle lumière doit rester.
+  const mine = useRef<Light | null>(null);
+  mine.current = stable;
   useEffect(() => {
     if (!key) return;
-    return () => registerLight(key, null);
+    return () => dropLight(key, mine.current);
   }, [key]);
 }
 
@@ -68,9 +72,28 @@ export function useLightScroll() {
   });
 }
 
+// La taille réelle de la place occupée par l'app (mesurée, voir App.tsx) : celle annoncée par Android peut oublier
+// une barre du téléphone, et la lumière tombait alors à côté de ce qu'elle éclaire.
+type Size = { width: number; height: number };
+let measured: Size | null = null;
+const sizeListeners = new Set<() => void>();
+export function setAppSize(width: number, height: number) {
+  if (width <= 0 || height <= 0 || (measured?.width === width && measured.height === height)) return;
+  measured = { width, height };
+  sizeListeners.forEach((listener) => listener());
+}
+const subscribeSize = (listener: () => void) => {
+  sizeListeners.add(listener);
+  return () => {
+    sizeListeners.delete(listener);
+  };
+};
+const appSize = () => measured;
+
 // Les longueurs de la planche sont en largeurs d'écran, et ses tailles pour un téléphone de 328 points.
 export function useUnits() {
-  const { width, height } = useWindowDimensions();
+  const announced = useWindowDimensions();
+  const { width, height } = useSyncExternalStore(subscribeSize, appSize) ?? announced;
   return { width, height, tall: height / width, k: width / 328, u: (points: number) => points / width };
 }
 

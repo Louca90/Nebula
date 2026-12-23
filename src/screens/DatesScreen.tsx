@@ -286,7 +286,7 @@ export function DatesScreen({ partner, onBack }: Props) {
   const under = lineSizes(0, k);
   const light: Light = chosen
     ? {
-        arc: [0.3, u(listTop + before + under.top + under.number + 10 * k), -87, 0.4, 0.24, 0.035, 0.6, 0.95],
+        arc: [0.3, u(listTop + before + under.top + under.number + 10 * k), -87, 0.4, 0.24, 0.035, 0.95, 0.95],
         idle: breath(0.7),
         glint: passing(8, 0.8),
         speed: 0.12,

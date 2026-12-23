@@ -54,6 +54,10 @@ export function registerLight(key: string, light: Light | null) {
   if (key === current) emit();
 }
 
+export function dropLight(key: string, light: Light | null) {
+  if (pages.get(key) === light) registerLight(key, null);
+}
+
 export function borrowLight(light: Light): () => void {
   const guest = { light };
   guests.push(guest);

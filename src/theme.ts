@@ -198,6 +198,8 @@ export const fixed = {
   // Planche « Une seule lumière » : les gris des surfaces, du plus sombre au plus clair, et les textes.
   light: {
     surface: '#17161A',
+    // Une carte posée sur la lumière de l'accueil : elle la laisse deviner.
+    veil: 'rgba(22, 19, 29, 0.8)',
     raised: '#232127',
     small: '#1E1C21',
     sheetButton: '#36333C',

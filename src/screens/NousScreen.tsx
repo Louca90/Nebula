@@ -1,4 +1,4 @@
-import { ComponentRef, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ComponentRef, createContext, ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { cancelAnimation, Easing, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -21,8 +21,10 @@ import { RollingText } from '../components/gestures/RollingText';
 import { VinylCover } from '../components/gestures/Vinyl';
 import { Lily } from '../components/Lily';
 import { MoodIcon } from '../components/MoodIcon';
+import { OnlineRing, useRingArrival } from '../components/OnlineRing';
 import { PageBackdrop } from '../components/PageBackdrop';
 import type { PairMode } from '../components/PairSheet';
+import { useFollow } from '../components/follow';
 import { callFrom, peekFrom } from '../components/popMenu';
 import { Sheet } from '../components/Sheet';
 import { useInsets } from '../components/ui';
@@ -32,13 +34,14 @@ import { distanceBetween, useLocated } from '../couple/distance';
 import { type MoodId, MOODS, useMoods } from '../couple/mood';
 import { lastMoodReset, moodSheetRequests, subscribeMoodSheet, takeMoodSheetRequest } from '../couple/moodAsk';
 import { clampCenter, wheelIndex } from '../couple/moodWheel';
-import { linkedSince } from '../couple/together';
-import { useThoughtStats } from '../couple/thoughts';
+import { daysTogether, linkedSince } from '../couple/together';
+import { useThoughtsToday } from '../couple/thoughts';
 import { haptics } from '../haptics';
 import { dateLocale, t } from '../i18n';
+import { breath, FORCE, type Light, passing, pulse } from '../light/arcs';
 import { Glyph, type GlyphName } from '../light/Glyph';
-import { Glide, Rise, useInFront, useLightScroll, useUnits } from '../light/page';
-import { Face, Idle, LightButton, Round, SwapText, usePress } from '../light/parts';
+import { Glide, Rise, useUnits } from '../light/page';
+import { Face, Idle, LightButton, SwapText, usePress } from '../light/parts';
 import { log } from '../log';
 import { enterUp } from '../motion';
 import { connectSpotify, isListeningNow, spotifyAvailable, useMusic, useSpotifyConnected } from '../music/spotify';
@@ -51,12 +54,10 @@ import { LIKE } from './chat/constants';
 import { ephemeralLabel } from './chat/format';
 import { relativeTime } from './home/listFormat';
 import { BackgroundCard } from './nous/BackgroundCard';
-import { Hero, heroLight, type HeroMode, heroModes } from './nous/Hero';
-import { ARC_EMOJIS, LastMessage } from './nous/LastMessage';
+import { ARC_EMOJIS, ConversationCard } from './nous/ConversationCard';
 
-// Onglet Nous : la planche « Une seule lumière ». En haut, sa photo et son état ; puis un seul grand signe posé
-// dans la lumière (les jours avant de se revoir, les jours liés, les pensées, son humeur), son dernier message
-// en vraie bulle, et quatre gestes. Plus bas, en faisant défiler : la journée et les médias partagés.
+// Onglet Nous : sa photo et son état, la conversation, quatre gestes, la journée et les médias partagés. Tout
+// tient sur un écran. La lumière est posée au ras de la barre du bas, d'un bord à l'autre, et ne défile pas.
 type Props = {
   contacts: Contact[];
   // reply : la carte du dernier message a été glissée vers la droite (répondre à son dernier message).
@@ -78,7 +79,8 @@ type Props = {
 };
 
 const REFRESH_MS = 900;
-const AVATAR = 44;
+const AVATAR = 64;
+const ACTION = 58;
 const SIDE = 20;
 // Les trois crans du rail Position : 15 min, 1 h, 8 h (les durées de la feuille de partage).
 const RAIL_SECONDS = LOCATION_DURATIONS.slice(0, 3);
@@ -87,8 +89,14 @@ const MEDIA_COUNT = 4;
 // Maintien d'une action ronde : l'anneau attend un instant (simple appui) puis se remplit.
 const HOLD_START_MS = 140;
 const QUICK_HOLD_MS = 700;
-// Le titre de la suite dépasse un peu au-dessus de la barre : on voit que la page continue.
-const PEEK = 40;
+
+// L'horizon de l'accueil : sa crête juste au-dessus de la barre (y, en largeurs d'écran), plus long que l'écran
+// n'est large pour toucher les deux bords.
+const homeLight = (y: number): Light => ({
+  arc: [0.5, y, -90, 0.42, 0.5, 0.045, 0.85, 0.95],
+  idle: [...breath(), ...pulse(FORCE, 0.1, 6.5)],
+  glint: passing(9, 0.8),
+});
 type ViewRef = ComponentRef<typeof View>;
 
 // L'heure du dernier message aujourd'hui (« 19:02 »), « hier », puis « il y a 3 j » ou la date.
@@ -172,9 +180,8 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
   const styles = useStyles();
   const { top } = useInsets();
   const barSpace = useBottomBarSpace();
-  const { width, height, k, u } = useUnits();
-  const onScroll = useLightScroll();
-  const inFront = useInFront();
+  const { height, u } = useUnits();
+  const arriving = useRingArrival();
   useSyncExternalStore(chat.subscribe, chat.getVersion);
   // Rien que vous deux : la première personne liée (une demande en attente sinon).
   const partner = contacts.find((contact) => !contact.pending) ?? contacts[0] ?? null;
@@ -184,9 +191,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
     return () => clearInterval(timer);
   }, []);
   const nextDate = useNextDate();
-  const thoughts = useThoughtStats();
-  // L'information montrée en grand : la prochaine date s'il y en a une, sinon les jours liés.
-  const [chosen, setChosen] = useState<HeroMode | null>(null);
+  const thoughts = useThoughtsToday();
   const cycle = useCycle();
   const moods = useMoods();
   const music = useMusic();
@@ -303,14 +308,14 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
     if (Date.now() - wheelUsedAt.current > 400) setMoodOpen(true);
   };
 
-  // Où finit le grand signe : la lumière se pose là.
-  const start = Math.max(top + 10, 44);
-  const horizonY = u(start + AVATAR + (14 + 176) * k);
+  const light = homeLight(u(height - barSpace));
+  // Un écran court : des lignes et des ronds un peu plus serrés, pour que tout tienne sans défiler.
+  const tight = height - barSpace - top < 730;
 
   if (!partner || partner.pending) {
     return (
       <View style={styles.screen}>
-        <PageBackdrop page="nous" light={heroLight('lies', horizonY, { next: null, since: now, mine: 0, theirs: 0, name: '', theirMood: null, myMood: null }, now)} />
+        <PageBackdrop page="nous" light={light} />
         <PairInvite pending={!!partner?.pending} request={getPendingRequests()[0] ?? null} onPair={onPair} onRequests={onRequests} />
       </View>
     );
@@ -369,15 +374,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
   const react = (emoji: string) => {
     if (last && last.my_reaction !== emoji) chat.react(key, last.id, emoji);
   };
-  // Le grand signe et sa lumière.
-  const modes = heroModes(nextDate);
-  const mode = chosen && modes.includes(chosen) ? chosen : modes[0];
-  const info = { next: nextDate, since: linkedSince(key), mine: thoughts.mineToday, theirs: thoughts.theirsToday, name, theirMood: theirMood?.mood ?? null, myMood: myMood?.mood ?? null };
-  const openMode = () => {
-    if (mode === 'pensees') onPense(partner);
-    else if (mode === 'humeur') setMoodOpen(true);
-    else onDates();
-  };
+  const together = daysTogether(linkedSince(key), now);
   shareForRef.current = (seconds) => onShareLocation(partner, seconds);
   const openLocation = () => {
     if (Date.now() - railUsedAt.current > 400) onShareLocation(partner);
@@ -405,135 +402,128 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
 
   return (
     <View ref={root} collapsable={false} style={styles.screen}>
-      <PageBackdrop page="nous" light={heroLight(mode, horizonY, info, now)} />
+      <PageBackdrop page="nous" light={light} />
       <Reanimated.ScrollView
         ref={scrollRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[fixed.lilac]} progressBackgroundColor={fixed.cardSolid} progressViewOffset={top} />}
         scrollEnabled={!wheel && !rail && !arc}
-        contentContainerStyle={{ paddingBottom: barSpace + 16 }}
+        contentContainerStyle={{ paddingTop: Math.max(top + 8, 40), paddingBottom: barSpace }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ minHeight: height - barSpace - PEEK, paddingTop: start }}>
-          <Rise style={styles.header}>
-            <Pressable ref={photoRef} onPress={() => onProfile(partner)} onLongPress={openPeek} accessibilityRole="button" accessibilityLabel={name} style={styles.who}>
+        <Rise style={styles.header}>
+          <Pressable ref={photoRef} onPress={() => onProfile(partner)} onLongPress={openPeek} accessibilityRole="button" accessibilityLabel={name} style={styles.who}>
+            <OnlineRing online={online} size={AVATAR} trace={arriving.current}>
               <Glide id="av">
                 <Face uri={profile.photo_uri} name={name} size={AVATAR} />
               </Glide>
-              <View style={styles.flex}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {name}
-                </Text>
-                <View style={styles.statusRow}>
-                  <SwapText text={status} style={styles.status} numberOfLines={1} />
-                  {/* Il écoute de la musique en ce moment : de petites barres qui bougent. */}
-                  {listening && <Equalizer size={12} />}
-                </View>
+            </OnlineRing>
+            <View style={styles.flex}>
+              <Text style={styles.name} numberOfLines={1}>
+                {name}
+              </Text>
+              <View style={styles.statusRow}>
+                <SwapText text={status} style={[styles.status, (online || typing) && styles.statusOn]} numberOfLines={1} />
+                {/* Il écoute de la musique en ce moment : de petites barres qui bougent. */}
+                {listening && <Equalizer size={12} />}
               </View>
-            </Pressable>
-            {nextDate === null ? (
-              <Round icon="calendar" size={44} label={t('lumiere.ajouterDate')} onPress={onDates} />
-            ) : (
-              <Round icon="bell" size={44} label={t('lumiere.demandes')} onPress={onRequests}>
-                {getPendingRequests().length > 0 && <View style={styles.bellDot} />}
-              </Round>
-            )}
-          </Rise>
-
-          <Hero {...info} mode={mode} now={now} width={width} k={k} active={inFront} onNext={() => setChosen(modes[(modes.indexOf(mode) + 1) % modes.length])} onOpen={openMode} />
-
-          <View style={styles.space} />
-          {/* Notifications coupées ou batterie « optimisée » : les messages arrivent en retard app fermée. */}
-          <BackgroundCard />
-
-          <Rise i={4} style={styles.message}>
-            <LastMessage
-              last={last}
-              time={last ? when(last.created_at, now) : ''}
-              unread={unread}
-              typing={typing}
-              onOpen={() => onOpenChat(partner)}
-              onReply={() => onOpenChat(partner, true)}
-              onText={(text) => chat.send(key, text)}
-              onHeart={() => react(LIKE)}
-              onReact={react}
-              onArc={showArc}
-            />
-          </Rise>
-
-          <Rise i={5} style={styles.actions}>
-            <QuickAction
-              turn={0}
-              icon="heart"
-              label={t('nous.penseAToi')}
-              badge={thoughts.theirsToday}
-              onPress={() => onPense(partner)}
-              hold={() => {
-                chat.sendThought(key, true);
-                haptics.success();
-              }}
-            />
-            <QuickAction turn={1.5} icon="phone" label={t('nous.appeler')} onPress={() => chat.startCall(key, false)} onLongPress={(ref) => callFrom(ref, () => chat.startCall(key, false), () => chat.startCall(key, true))} />
-            {spotifyAvailable() ? <QuickAction turn={3} icon="note" label={t('musique.titre')} onPress={onMusic} /> : <QuickAction turn={3} icon="camera" label={t('nous.photo')} onPress={() => onCamera(partner)} />}
-            <QuickAction turn={4.5} icon="drop" label={t('cycle.titre')} onPress={onCycle} />
-          </Rise>
-        </View>
-
-        {/* Aujourd'hui : une seule liste, des lignes de même forme. */}
-        <Rise i={6} style={styles.below}>
-          <Text style={styles.cap} accessibilityRole="header">
-            {t('nous.aujourdhui')}
-          </Text>
-          <GestureDetector gesture={wheelGesture}>
-            <View collapsable={false}>
-              <TodayRow
-                first
-                label={t('humeur.titre')}
-                detail={`${name} : ${theirMood ? t(`humeur.${theirMood.mood}`) : t('humeur.pasEncore')} · ${t('pense.toi')} : ${myMood ? t(`humeur.${myMood.mood}`) : t('humeur.choisir')}`}
-                onPress={openMoods}
-                icon={theirMood ? <MoodIcon mood={theirMood.mood} size={21} color={fixed.light.soft} /> : 'moon'}
-              />
             </View>
-          </GestureDetector>
-          <GestureDetector gesture={railGesture}>
-            <View collapsable={false}>
-              <TodayRow label={t('nous.position')} detail={t('lumiere.partagerPosition')} onPress={openLocation} icon="pin" />
-            </View>
-          </GestureDetector>
-          {away !== null && <TodayRow label={t('distance.titre')} detail={t('distance.entreVous')} value={formatDistance(away, t('position.virgule'))} onPress={() => onMap(partner)} icon={<Navigation size={20} color={fixed.light.soft} strokeWidth={1.7} />} />}
-          <TodayRow
-            label={t('cycle.titre')}
-            detail={cycleText ?? (cycleOwner(cycle, acceptedPairingFrom(key)) === 'me' ? t('cycle.carteSuivre') : t('cycle.carteAttente'))}
-            value={cycleInfo?.current ? t('cycle.carteJourCourt', { n: cycleInfo.currentDay ?? 1 }) : undefined}
-            onPress={onCycle}
-            icon="drop"
-          />
-          {spotifyAvailable() && <MusicRow name={name} onOpen={onMusic} />}
-          <TodayRow
-            label={t('nous.prochaineFois')}
-            detail={nextDate ? new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(nextDate) : t('nous.ajouterDate')}
-            value={days !== null ? t('nous.jours', { n: days }) : undefined}
-            onPress={onDates}
-            icon="calendar"
-          />
-
-          {media.length > 0 && (
-            <>
-              <View style={styles.mediaHead}>
-                <Text style={[styles.cap, styles.flex]}>{t('nous.mediasPartages')}</Text>
-                <Pressable onPress={openGallery} hitSlop={10}>
-                  <Text style={styles.seeAll}>{t('nous.toutVoir')}</Text>
-                </Pressable>
-              </View>
-              <View style={styles.media}>
-                {media.map((message, index) => (
-                  <MediaTile key={message.id} message={message} index={index} blurred={blurRecent && viewing?.message.id !== message.id} onPress={(view) => openRecent(message, view)} />
-                ))}
-              </View>
-            </>
-          )}
+          </Pressable>
+          <Pressable onPress={onDates} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${together} ${t(together === 1 ? 'lumiere.jourLie' : 'lumiere.joursLies')}`} style={styles.days}>
+            <RollingText text={String(together)} style={styles.daysValue} />
+            <Text style={styles.daysLabel}>{t(together === 1 ? 'lumiere.jourEnsemble' : 'lumiere.joursEnsemble')}</Text>
+          </Pressable>
         </Rise>
+
+        {/* Notifications coupées ou batterie « optimisée » : les messages arrivent en retard app fermée. */}
+        <BackgroundCard />
+
+        <Rise i={1}>
+          <ConversationCard
+            last={last}
+            time={last ? when(last.created_at, now) : ''}
+            unread={unread}
+            typing={typing}
+            onOpen={() => onOpenChat(partner)}
+            onReply={() => onOpenChat(partner, true)}
+            onText={(text) => chat.send(key, text)}
+            onHeart={() => react(LIKE)}
+            onReact={react}
+            onArc={showArc}
+          />
+        </Rise>
+
+        {/* Quatre gestes, en ronds. */}
+        <Rise i={2} style={[styles.actions, tight && styles.actionsTight]}>
+          <QuickAction
+            turn={0}
+            icon="heart"
+            label={t('nous.penseAToi')}
+            badge={thoughts}
+            onPress={() => onPense(partner)}
+            hold={() => {
+              chat.sendThought(key, true);
+              haptics.success();
+            }}
+          />
+          <QuickAction turn={1.5} icon="phone" label={t('nous.appeler')} onPress={() => chat.startCall(key, false)} onLongPress={(ref) => callFrom(ref, () => chat.startCall(key, false), () => chat.startCall(key, true))} />
+          <GestureDetector gesture={railGesture}>
+            <View collapsable={false} style={styles.flex}>
+              <QuickAction turn={3} icon="pin" label={t('nous.position')} onPress={openLocation} />
+            </View>
+          </GestureDetector>
+          <QuickAction turn={4.5} icon="camera" label={t('nous.photo')} onPress={() => onCamera(partner)} />
+        </Rise>
+
+        {/* Aujourd'hui : une seule carte, des lignes de même forme. */}
+        <Tight value={tight}>
+          <Rise i={3} style={styles.list}>
+            <GestureDetector gesture={wheelGesture}>
+              <View collapsable={false}>
+                <TodayRow
+                  first
+                  label={t('humeur.titre')}
+                  detail={`${name} : ${theirMood ? t(`humeur.${theirMood.mood}`) : t('humeur.pasEncore')} · ${t('pense.toi')} : ${myMood ? t(`humeur.${myMood.mood}`) : t('humeur.choisir')}`}
+                  onPress={openMoods}
+                  icon={theirMood ? <MoodIcon mood={theirMood.mood} size={19} color={fixed.light.lilac} /> : 'moon'}
+                />
+              </View>
+            </GestureDetector>
+            <TodayRow
+              label={t('cycle.titre')}
+              detail={cycleText ?? (cycleOwner(cycle, acceptedPairingFrom(key)) === 'me' ? t('cycle.carteSuivre') : t('cycle.carteAttente'))}
+              value={cycleInfo?.current ? t('cycle.carteJourCourt', { n: cycleInfo.currentDay ?? 1 }) : undefined}
+              onPress={onCycle}
+              icon="drop"
+            />
+            {away !== null && <TodayRow label={t('distance.titre')} detail={t('distance.entreVous')} value={formatDistance(away, t('position.virgule'))} onPress={() => onMap(partner)} icon={<Navigation size={18} color={fixed.light.lilac} strokeWidth={1.7} />} />}
+            {spotifyAvailable() && <MusicRow name={name} onOpen={onMusic} />}
+            <TodayRow
+              label={t('nous.prochaineFois')}
+              detail={nextDate ? new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(nextDate) : t('nous.ajouterDate')}
+              value={days !== null ? t('nous.jours', { n: days }) : undefined}
+              onPress={onDates}
+              icon="calendar"
+            />
+          </Rise>
+        </Tight>
+
+        {media.length > 0 && (
+          <Rise i={4}>
+            <View style={styles.mediaHead}>
+              <Text style={styles.cap} accessibilityRole="header">
+                {t('nous.mediasPartages')}
+              </Text>
+              <Pressable onPress={openGallery} hitSlop={12} accessibilityRole="button">
+                <Text style={styles.seeAll}>{t('nous.toutVoir')}</Text>
+              </Pressable>
+            </View>
+            <View style={styles.media}>
+              {media.map((message, index) => (
+                <MediaTile key={message.id} message={message} index={index} blurred={blurRecent && viewing?.message.id !== message.id} onPress={(view) => openRecent(message, view)} />
+              ))}
+            </View>
+          </Rise>
+        )}
       </Reanimated.ScrollView>
       {/* Un média de la carte, ouvert seul ; en le fermant, on revient sur Nous. */}
       {viewing && <MediaViewer viewing={viewing} onClose={() => setViewing(null)} />}
@@ -576,6 +566,7 @@ function MoodSheet({ current, onClose, onPick }: { current: MoodId | null; onClo
 function QuickAction({ icon, label, badge, turn, onPress, onLongPress, hold }: { icon: GlyphName; label: string; badge?: number; turn: number; onPress: () => void; onLongPress?: (ref: { current: ViewRef | null }) => void; hold?: () => void }) {
   const styles = useStyles();
   const press = usePress(0.94);
+  const follow = useFollow();
   const circle = useRef<ViewRef>(null);
   const ring = useSharedValue(0);
   const ringIn = () => {
@@ -587,6 +578,7 @@ function QuickAction({ icon, label, badge, turn, onPress, onLongPress, hold }: {
   };
   return (
     <Pressable
+      {...follow.handlers}
       onPress={onPress}
       onLongPress={
         hold
@@ -611,9 +603,10 @@ function QuickAction({ icon, label, badge, turn, onPress, onLongPress, hold }: {
       accessibilityLabel={label}
       style={styles.action}
     >
+      <Reanimated.View style={follow.style}>
       <Reanimated.View style={press.style}>
         <View ref={circle} collapsable={false} style={styles.actionCircle}>
-          {hold && <HoldRing size={60} progress={ring} />}
+          {hold && <HoldRing size={ACTION} progress={ring} />}
           <Idle kind="wiggle" delay={1 + turn * 1.6}>
             <Glyph name={icon} color={fixed.light.ink} />
           </Idle>
@@ -624,6 +617,7 @@ function QuickAction({ icon, label, badge, turn, onPress, onLongPress, hold }: {
           )}
         </View>
       </Reanimated.View>
+      </Reanimated.View>
       <Text style={styles.actionLabel} numberOfLines={1}>
         {label}
       </Text>
@@ -632,13 +626,17 @@ function QuickAction({ icon, label, badge, turn, onPress, onLongPress, hold }: {
 }
 
 // Une ligne de la liste « Aujourd'hui » : icône, titre, détail, valeur et chevron.
+// Les lignes serrées des écrans courts.
+const Tight = createContext(false);
+
 function TodayRow({ label, detail, value, icon, first, onPress }: { label: string; detail: string; value?: string; icon: GlyphName | ReactNode; first?: boolean; onPress: () => void }) {
   const styles = useStyles();
   const press = usePress();
+  const tight = useContext(Tight);
   return (
     <Reanimated.View style={[!first && styles.rowBorder, press.style]}>
-      <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={`${label}. ${detail}`} style={styles.row}>
-        <View style={styles.rowIcon}>{typeof icon === 'string' ? <Glyph name={icon as GlyphName} color={fixed.light.soft} /> : icon}</View>
+      <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={`${label}. ${detail}`} style={[styles.row, tight && styles.rowTight]}>
+        <View style={styles.rowIcon}>{typeof icon === 'string' ? <Glyph name={icon as GlyphName} size={19} color={fixed.light.lilac} /> : icon}</View>
         <View style={styles.flex}>
           <Text style={styles.rowTitle}>{label}</Text>
           <Text style={styles.rowDetail} numberOfLines={1}>
@@ -657,6 +655,7 @@ function TodayRow({ label, detail, value, icon, first, onPress }: { label: strin
 function MusicRow({ name, onOpen }: { name: string; onOpen: () => void }) {
   const styles = useStyles();
   const { theirs } = useMusic();
+  const tight = useContext(Tight);
   const connected = useSpotifyConnected();
   const [now, setNow] = useState(Date.now);
   const press = usePress();
@@ -675,17 +674,14 @@ function MusicRow({ name, onOpen }: { name: string; onOpen: () => void }) {
     const label = `${live ? t('musique.ecoute', { nom: name }) : t('musique.aEcoute', { nom: name })} · ${live ? t('musique.maintenant') : relativeTime(theirs.at, now)}`;
     return (
       <Reanimated.View style={[styles.rowBorder, press.style]}>
-        <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={styles.row}>
-          <VinylCover art={theirs.art} size={56} live={live} />
+        <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={`${label}, ${theirs.title}, ${theirs.artist}`} style={[styles.row, tight && styles.rowTight]}>
+          <VinylCover art={theirs.art} size={tight ? 38 : 46} live={live} />
           <View style={styles.flex}>
-            <Text style={styles.rowDetail} numberOfLines={1}>
-              {label}
-            </Text>
             <Text style={styles.rowTitle} numberOfLines={1}>
               {theirs.title}
             </Text>
             <Text style={styles.rowDetail} numberOfLines={1}>
-              {theirs.artist}
+              {label}
             </Text>
           </View>
           {live && <Equalizer size={16} />}
@@ -700,41 +696,44 @@ function MusicRow({ name, onOpen }: { name: string; onOpen: () => void }) {
 const useStyles = createStyles((colors) => ({
   screen: { flex: 1 },
   flex: { flex: 1, minWidth: 0 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: SIDE },
-  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { fontSize: 20, fontWeight: '600', letterSpacing: -0.4, color: fixed.light.ink },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: SIDE, marginBottom: 16 },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  name: { fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: -0.6, color: fixed.light.ink },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 1 },
   status: { fontSize: 14, color: fixed.light.soft },
-  bellDot: { position: 'absolute', top: 10, right: 11, width: 9, height: 9, borderRadius: 5, backgroundColor: fixed.light.lilac },
-  // Au moins 32 entre les points de page et ce qui suit : ils ne collent jamais au message.
-  space: { flex: 1, minHeight: 32 },
-  message: { paddingHorizontal: SIDE },
-  actions: { flexDirection: 'row', paddingHorizontal: 12, marginTop: 18 },
-  action: { flex: 1, alignItems: 'center', gap: 8 },
-  actionCircle: { width: 60, height: 60, borderRadius: 30, backgroundColor: fixed.light.raised, alignItems: 'center', justifyContent: 'center' },
+  statusOn: { color: fixed.light.lilac },
+  days: { alignItems: 'center', minWidth: 44 },
+  daysValue: { fontSize: 24, fontWeight: '600', letterSpacing: -0.6, color: fixed.light.ink, fontVariant: ['tabular-nums'] },
+  daysLabel: { fontSize: 12, color: fixed.light.soft },
+  actions: { flexDirection: 'row', paddingHorizontal: 8, marginTop: 16, marginBottom: 16 },
+  actionsTight: { marginTop: 12, marginBottom: 12 },
+  action: { flex: 1, alignItems: 'center', gap: 7 },
+  actionCircle: { width: ACTION, height: ACTION, borderRadius: ACTION / 2, backgroundColor: fixed.light.raised, alignItems: 'center', justifyContent: 'center' },
   actionBadge: { position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: fixed.light.pale, alignItems: 'center', justifyContent: 'center' },
   actionBadgeText: { fontSize: 11, fontWeight: '700', color: fixed.light.onPale, fontVariant: ['tabular-nums'] },
   actionLabel: { fontSize: 13, fontWeight: '500', color: fixed.light.label },
-  below: { paddingHorizontal: SIDE, paddingTop: 22 },
-  cap: { fontSize: 15, fontWeight: '600', color: fixed.light.soft },
-  row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+  // La lumière se voit un peu à travers la carte.
+  list: { marginHorizontal: 12, paddingHorizontal: 16, borderRadius: 26, backgroundColor: fixed.light.veil },
+  cap: { flex: 1, fontSize: 14, fontWeight: '600', color: fixed.light.label },
+  row: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 7 },
+  rowTight: { minHeight: 46, paddingVertical: 4 },
   rowBorder: { borderTopWidth: 1, borderTopColor: fixed.light.line },
   rowIcon: { width: 24, alignItems: 'center' },
-  rowTitle: { fontSize: 16, fontWeight: '500', color: fixed.light.ink },
-  rowDetail: { marginTop: 1, fontSize: 14, color: fixed.light.soft },
-  rowValue: { fontSize: 15, fontWeight: '600', color: fixed.light.ink, fontVariant: ['tabular-nums'] },
+  rowTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: fixed.light.ink },
+  rowDetail: { fontSize: 13, lineHeight: 17, color: fixed.light.soft },
+  rowValue: { fontSize: 15, fontWeight: '700', color: fixed.light.ink, fontVariant: ['tabular-nums'] },
   pressed: { opacity: 0.8 },
   moodGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, paddingVertical: 12, marginBottom: 8 },
   moodChoice: { width: '31%', alignItems: 'center', gap: 6, paddingVertical: 16, borderRadius: 26, backgroundColor: fixed.light.raised },
   moodChoiceOn: { backgroundColor: fixed.light.ink },
   moodChoiceLabel: { fontSize: 13, fontWeight: '600', color: fixed.light.ink },
   moodChoiceLabelOn: { color: fixed.light.onInk },
-  mediaHead: { flexDirection: 'row', alignItems: 'center', paddingTop: 24, paddingBottom: 12 },
-  seeAll: { fontSize: 14, fontWeight: '500', color: fixed.light.lilac },
-  media: { flexDirection: 'row', gap: 6 },
+  mediaHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 8 },
+  seeAll: { fontSize: 14, fontWeight: '600', color: fixed.light.lilac },
+  media: { flexDirection: 'row', gap: 6, paddingHorizontal: 12 },
   tileWrap: { flex: 1 },
   tileVeil: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: fixed.scrim },
-  tile: { aspectRatio: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: fixed.tile },
+  tile: { height: 76, borderRadius: 18, overflow: 'hidden', backgroundColor: fixed.tile },
   invite: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, gap: 12, paddingBottom: 120 },
   requestWrap: { alignSelf: 'stretch', marginBottom: 12 },
   request: { padding: 18, gap: 8, borderRadius: 26, backgroundColor: fixed.light.surface },

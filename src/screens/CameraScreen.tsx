@@ -711,7 +711,7 @@ export function CameraScreen({ partner, onSent, onRecordingChange, onClose }: Pr
   const lap = Math.min(1, elapsed / LAP_SECONDS);
   const light = useMemo<Light>(() => {
     if (leaving) return { arc: [0.5, 0.03, -90, -0.4, 0.08, 0.2, 0.8, 1.3], speed: 0.09 };
-    if (frameBottom !== null) return { arc: [0.5, frameBottom / window.width, -90, 0.5, 0.22, 0.035, 0.62, 1], speed: 0.1 };
+    if (frameBottom !== null) return { arc: [0.5, frameBottom / window.width, -90, 0.5, 0.22, 0.035, 0.85, 1], speed: 0.1 };
     const around = Math.PI * r;
     if (filming) {
       const part = recording ? lap : 0;

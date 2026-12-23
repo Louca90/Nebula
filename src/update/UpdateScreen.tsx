@@ -48,7 +48,7 @@ export function UpdateScreen({ release }: { release: Release }) {
   const risen = done ? 1 : loading ? progress : 0;
   const light = useMemo<Light>(
     () => ({
-      arc: [0.5, shore + (tall * 0.315 - shore) * risen, -90, 0.5 + 0.6 * risen, 0.3, 0.05 + 0.3 * risen, 0.65, 0.8 + 0.15 * risen],
+      arc: [0.5, shore + (tall * 0.315 - shore) * risen, -90, 0.5 + 0.6 * risen, 0.3, 0.05 + 0.3 * risen, 0.85, 0.8 + 0.15 * risen],
       color: 'bleu',
       idle: risen > 0 ? [] : [...sway(Y, 0.045, 8), ...pulse(OUTER, 0.35, 8), ...pulse(FORCE, 0.2, 8)],
       glint: risen > 0 ? [] : passing(8, 0.7),

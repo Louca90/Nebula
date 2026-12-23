@@ -1,16 +1,13 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
-import { GestureDetector } from 'react-native-gesture-handler';
-import Reanimated, { FadeIn, FadeOut, useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { AppState, Pressable, Text, View } from 'react-native';
+import Reanimated, { useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { measureLocation } from '../../modules/pear-native';
 import { getContactProfile } from '../chat/database';
 import { distanceKm, isFresh, LOCATION_DURATIONS } from '../chat/location';
 import { chat } from '../chat/manager';
-import { useBottomBarSpace } from '../components/BottomBar';
 import { nearestCity } from '../components/editor/cities';
-import { useTabSwipeGesture } from '../components/tabSwipeLock';
-import { useInsets } from '../components/ui';
+import { useInsets, useNavigationBarHeight } from '../components/ui';
 import { placesOf, useLocated } from '../couple/distance';
 import { shareLocation } from '../couple/shareLocation';
 import { haptics } from '../haptics';
@@ -19,15 +16,13 @@ import { OUTER, pulse, shuttle, type Light } from '../light/arcs';
 import { Glide, Rise, useInFront, useLight, useUnits } from '../light/page';
 import { Face, fitSize, LightButton, RollNumber, Round, SwapText } from '../light/parts';
 import { log } from '../log';
-import { useBackInterceptor } from '../navigation/backInterceptors';
 import { Contact } from '../storage';
 import { fixed, motion, textSheet } from '../theme';
 import { LocationSheet, type ShareChoice } from './chat/components/LocationSheet';
 import { remainingLabel } from './map/LivePill';
-import { MapScreen } from './MapScreen';
 
-// La page Position (planche « Une seule lumière ») : les kilomètres entre vous en grand, vos deux photos au bout
-// de la lumière, et un reflet qui va de l'une à l'autre. La carte s'ouvre par-dessus.
+// La page Distance (planche « Une seule lumière ») : les kilomètres entre vous en grand, vos deux photos au bout
+// de la lumière, et un reflet qui va de l'une à l'autre. Le bouton du haut ouvre l'onglet Carte.
 const L = fixed.light;
 const TICK_MS = 15_000;
 const FACE = 60;
@@ -38,12 +33,9 @@ const HOUR: ShareChoice = { seconds: LOCATION_DURATIONS[1], open: false };
 
 type Props = {
   contacts: Contact[];
-  focus: string | null;
-  // Ouverte depuis une position reçue : la carte tout de suite.
-  onMap?: boolean;
-  onOpenChat: (publicKey: string, intent?: 'search') => void;
+  onBack: () => void;
+  onMap: (publicKey: string | null) => void;
   onProfile: (publicKey: string) => void;
-  onMedia: (publicKey: string) => void;
 };
 
 // « 391 kilomètres », « 3,4 kilomètres », « 240 mètres ».
@@ -68,18 +60,16 @@ function End({ trip, side, k, children }: { trip: SharedValue<number>; side: 1 |
   );
 }
 
-export function DistanceScreen({ contacts, focus, onMap = false, onOpenChat, onProfile, onMedia }: Props) {
+export function DistanceScreen({ contacts, onBack, onMap, onProfile }: Props) {
   useSyncExternalStore(chat.subscribe, chat.getVersion);
   const partner = contacts.find((contact) => !contact.pending) ?? null;
   const key = partner?.publicKey ?? '';
-  const { width, height, tall, k } = useUnits();
+  const { width, tall, k } = useUnits();
   const { top } = useInsets();
-  const bottom = useBottomBarSpace();
+  const bottom = useNavigationBarHeight();
   const inFront = useInFront();
   const mine = chat.getMyProfile();
 
-  const [map, setMap] = useState(onMap);
-  useBackInterceptor(map, () => setMap(false));
   const [choosing, setChoosing] = useState(false);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -128,17 +118,13 @@ export function DistanceScreen({ contacts, focus, onMap = false, onOpenChat, onP
     idle: pulse(OUTER, 0.2, 8),
     glint: shuttle(TRIP, 0.095, 0.9, 0.4),
   };
-  // La carte a son propre fond : la lumière s'arrête dessous.
-  useLight(map ? null : light);
+  useLight(light);
 
   // Le même aller-retour que le reflet de la lumière, lu sur la même horloge (celle du téléphone).
   const trip = useSharedValue(0);
   useFrameCallback(({ timestamp }) => {
     if (inFront && !motion.reduced) trip.set(Math.sin((((timestamp / 1000) % TRIP) / TRIP) * 2 * Math.PI));
   });
-
-  // Changer d'onglet en glissant ; la carte, elle, garde ses glissés.
-  const swipe = useTabSwipeGesture(!map, { edges: true });
 
   const place = (at: { latitude: number; longitude: number } | null) => (at ? nearestCity(at) : null);
   const mySide = place(places.mine) ?? t('lumiere.positionInconnue');
@@ -153,77 +139,69 @@ export function DistanceScreen({ contacts, focus, onMap = false, onOpenChat, onP
 
   return (
     <View style={styles.fill}>
-      <GestureDetector gesture={swipe}>
-        <View collapsable={false} style={styles.fill}>
-          <Rise style={[styles.top, { top: top + 10 }]}>
-            {partner && <Round icon="clock" label={t('lumiere.autreDuree')} size={44} onPress={() => setChoosing(true)} />}
-            <View style={styles.space} />
-            <Round icon="map" label={t('carte.voir')} size={44} onPress={() => setMap(true)} />
-          </Rise>
+      <Rise style={[styles.top, { top: top + 10 }]}>
+        <Round icon="back" label={t('commun.retour')} size={44} onPress={onBack} />
+        <View style={styles.space} />
+        {partner && <Round icon="clock" label={t('lumiere.autreDuree')} size={44} onPress={() => setChoosing(true)} />}
+        <Round icon="map" label={t('carte.voir')} size={44} onPress={() => onMap(partner?.publicKey ?? null)} />
+      </Rise>
 
-          <View pointerEvents="none" style={[styles.middle, { top: top + 54, height: y * width - 40 * k - top - 54 }]}>
-            {said ? (
-              <>
-                <Rise i={1}>
-                  <RollNumber value={said.value} size={size} />
-                </Rise>
-                <Rise i={2}>
-                  <SwapText text={said.unit} style={styles.unit} />
-                </Rise>
-              </>
-            ) : (
-              <Rise i={1} style={styles.none}>
-                <Text style={[styles.noneTitle, { fontSize: 34 * k, lineHeight: 40 * k }]}>{t('lumiere.pasDeDistance')}</Text>
-                <Text style={styles.noneText}>{t('lumiere.pasDeDistanceAide')}</Text>
-              </Rise>
-            )}
-          </View>
-
-          <Rise i={3} pointerEvents="box-none" style={[styles.ends, { top: y * width + 4 * k }]}>
-            <End trip={trip} side={-1} k={k}>
-              <Face uri={mine.photo} name={mine.name ?? t('carte.toi')} size={FACE * k} />
-            </End>
-            <End trip={trip} side={1} k={k}>
-              <Pressable onPress={() => partner && onProfile(partner.publicKey)} accessibilityRole="button" accessibilityLabel={t('menu.voirProfil')}>
-                <Glide id="av">
-                  <Face uri={getContactProfile(key).photo_uri} name={name} size={FACE * k} />
-                </Glide>
-              </Pressable>
-            </End>
-          </Rise>
-          <Rise i={4} pointerEvents="none" style={[styles.names, { top: y * width + 76 * k }]}>
-            <View style={styles.half}>
-              <Text style={styles.name}>{t('carte.toi')}</Text>
-              <SwapText text={mySide} style={styles.city} numberOfLines={1} />
-            </View>
-            <View style={[styles.half, styles.right]}>
-              <Text style={styles.name} numberOfLines={1}>
-                {name}
-              </Text>
-              <SwapText text={theirSide} style={[styles.city, styles.alignRight]} numberOfLines={1} />
-            </View>
-          </Rise>
-
-          <View pointerEvents="box-none" style={[styles.foot, { bottom: bottom + 14 }]}>
-            <Rise i={5}>
-              <SwapText id={share ? 'on' : 'off'} text={caption} style={styles.caption} numberOfLines={2} />
+      <View pointerEvents="none" style={[styles.middle, { top: top + 54, height: y * width - 40 * k - top - 54 }]}>
+        {said ? (
+          <>
+            <Rise i={1}>
+              <RollNumber value={said.value} size={size} />
             </Rise>
-            <Rise i={6}>
-              {share && !strong ? (
-                <LightButton label={t('position.arreter')} icon="close" onPress={() => partner && chat.stopLocation(partner.publicKey)} />
-              ) : (
-                <LightButton label={done ? t('lumiere.partageeOk') : t('lumiere.partagerHeure')} icon={done ? 'check' : 'pin'} color="bleu" disabled={!partner} onPress={() => !strong && start(HOUR)} />
-              )}
+            <Rise i={2}>
+              <SwapText text={said.unit} style={styles.unit} />
             </Rise>
-          </View>
+          </>
+        ) : (
+          <Rise i={1} style={styles.none}>
+            <Text style={[styles.noneTitle, { fontSize: 34 * k, lineHeight: 40 * k }]}>{t('lumiere.pasDeDistance')}</Text>
+            <Text style={styles.noneText}>{t('lumiere.pasDeDistanceAide')}</Text>
+          </Rise>
+        )}
+      </View>
+
+      <Rise i={3} pointerEvents="box-none" style={[styles.ends, { top: y * width + 4 * k }]}>
+        <End trip={trip} side={-1} k={k}>
+          <Face uri={mine.photo} name={mine.name ?? t('carte.toi')} size={FACE * k} />
+        </End>
+        <End trip={trip} side={1} k={k}>
+          <Pressable onPress={() => partner && onProfile(partner.publicKey)} accessibilityRole="button" accessibilityLabel={t('menu.voirProfil')}>
+            <Glide id="av">
+              <Face uri={getContactProfile(key).photo_uri} name={name} size={FACE * k} />
+            </Glide>
+          </Pressable>
+        </End>
+      </Rise>
+      <Rise i={4} pointerEvents="none" style={[styles.names, { top: y * width + 76 * k }]}>
+        <View style={styles.half}>
+          <Text style={styles.name}>{t('carte.toi')}</Text>
+          <SwapText text={mySide} style={styles.city} numberOfLines={1} />
         </View>
-      </GestureDetector>
+        <View style={[styles.half, styles.right]}>
+          <Text style={styles.name} numberOfLines={1}>
+            {name}
+          </Text>
+          <SwapText text={theirSide} style={[styles.city, styles.alignRight]} numberOfLines={1} />
+        </View>
+      </Rise>
 
-      {map && (
-        <Reanimated.View entering={onMap ? undefined : FadeIn.duration(320)} exiting={FadeOut.duration(260)} style={StyleSheet.absoluteFill}>
-          <MapScreen contacts={contacts} focus={focus} onBack={() => setMap(false)} onOpenChat={onOpenChat} onProfile={onProfile} onMedia={onMedia} />
-        </Reanimated.View>
-      )}
+      <View pointerEvents="box-none" style={[styles.foot, { bottom: bottom + 24 }]}>
+        <Rise i={5}>
+          <SwapText id={share ? 'on' : 'off'} text={caption} style={styles.caption} numberOfLines={2} />
+        </Rise>
+        <Rise i={6}>
+          {share && !strong ? (
+            <LightButton label={t('position.arreter')} icon="close" onPress={() => partner && chat.stopLocation(partner.publicKey)} />
+          ) : (
+            <LightButton label={done ? t('lumiere.partageeOk') : t('lumiere.partagerHeure')} icon={done ? 'check' : 'pin'} color="bleu" disabled={!partner} onPress={() => !strong && start(HOUR)} />
+          )}
+        </Rise>
+      </View>
+
       {choosing && <LocationSheet name={name} onShare={start} onClose={() => setChoosing(false)} />}
     </View>
   );
@@ -232,7 +210,7 @@ export function DistanceScreen({ contacts, focus, onMap = false, onOpenChat, onP
 const styles = textSheet({
   fill: { flex: 1 },
   space: { flex: 1 },
-  top: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', zIndex: 2 },
+  top: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', gap: 10, zIndex: 2 },
   // Entre les boutons du haut et la lumière, au milieu, comme sur la planche.
   middle: { position: 'absolute', left: 20, right: 20, alignItems: 'center', justifyContent: 'center' },
   unit: { marginTop: 14, fontSize: 20, lineHeight: 26, fontWeight: '600', color: L.ink, textAlign: 'center' },
