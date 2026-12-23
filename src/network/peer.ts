@@ -19,7 +19,9 @@ export type RouteType = 'host' | 'srflx' | 'relay';
 type Signal =
   | { kind: 'hello' }
   | { kind: 'offer' | 'answer'; session: string; sdp: { type: string; sdp: string } }
-  | { kind: 'candidate'; session: string; candidate: IceCandidateInit };
+  | { kind: 'candidate'; session: string; candidate: IceCandidateInit }
+  // Nébula : un état du moment (pouce contre pouce), quand la connexion directe manque.
+  | { kind: 'live'; message: unknown };
 
 // Appels (vague 5) : les pistes du micro et de la caméra passent dans la même connexion que les messages.
 export type CallMedia = { audio: MediaStreamTrack | null; video: MediaStreamTrack | null };
@@ -36,6 +38,8 @@ type Callbacks = {
   onStatus: (status: PeerStatus) => void;
   onRoute: (route: RouteType | null) => void;
   onMessage: (message: unknown) => void;
+  // Un état du moment arrivé par Firebase (voir sendLive).
+  onLive?: (message: unknown) => void;
   onBytes: (bytes: Uint8Array) => void;
   // Pear est-il au premier plan ? Annoncé dans chaque battement de coeur.
   isForeground: () => boolean;
@@ -73,7 +77,13 @@ export class PeerLink {
     this.callbacks.onStatus('starting');
     try {
       await this.signaling.open(
-        (signal) => this.enqueue(() => this.handleSignal(signal as Signal)),
+        (received) => {
+          const signal = received as Signal;
+          // Livré tout de suite, sans attendre une négociation en cours.
+          if (signal.kind === 'live') {
+            if (!this.stopped) this.callbacks.onLive?.(signal.message);
+          } else this.enqueue(() => this.handleSignal(signal));
+        },
         (e) => this.fail(e),
       );
       if (this.stopped) return;
@@ -96,6 +106,14 @@ export class PeerLink {
     if (this.channel?.readyState !== 'open') return false;
     this.channel.send(seal(JSON.stringify(message), this.messageKey, CONTEXT));
     return true;
+  }
+
+  // Nébula : un état du moment part par les deux chemins. Une connexion directe morte se dit encore
+  // ouverte plusieurs secondes : Firebase double donc l'envoi. Rend true si la connexion directe est ouverte.
+  sendLive(message: unknown): boolean {
+    const direct = this.send(message);
+    if (!this.stopped) this.signaling.sendLive({ kind: 'live', message });
+    return direct;
   }
 
   // Le morceau est déjà chiffré avec la clé de son fichier.
@@ -290,7 +308,7 @@ export class PeerLink {
   }
 
   private async handleSignal(signal: Signal) {
-    if (this.stopped) return;
+    if (this.stopped || signal.kind === 'live') return;
 
     if (signal.kind === 'hello') {
       // Une négociation récente est peut-être encore en cours : on ne la casse pas.

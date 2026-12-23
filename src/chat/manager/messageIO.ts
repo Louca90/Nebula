@@ -1,5 +1,6 @@
 import { AppState } from 'react-native';
 
+import { parseThumb } from '../../couple/thumbSync';
 import {
   setMessagePinned,
   activateContact,
@@ -267,8 +268,17 @@ function receiveTyping(core: ChatCore, contact: string, state: unknown) {
 // l'annonce tout de suite.
 export const THUMB_TTL_MS = 5000;
 
-function receiveThumb(core: ChatCore, contact: string, down: boolean) {
-  if (down) {
+// Par Firebase, seul le pouce est accepté : tout le reste passe par la connexion directe ou les pushs.
+export function receiveLive(core: ChatCore, contact: string, received: unknown) {
+  const data = asPayload(received);
+  if (data?.type === 'thumb') receiveThumb(core, contact, data);
+}
+
+function receiveThumb(core: ChatCore, contact: string, data: Payload) {
+  const news = parseThumb(data);
+  // La même annonce arrive par deux chemins : une seule compte, et jamais une plus ancienne.
+  if (!core.thumbSync(contact).receive(news, Date.now())) return;
+  if (news.down) {
     core.thumbUntil.set(contact, Date.now() + THUMB_TTL_MS);
     setTimeout(() => {
       if ((core.thumbUntil.get(contact) ?? 0) > Date.now()) return;
@@ -406,7 +416,7 @@ export function receive(core: ChatCore, contact: string, received: unknown) {
   } else if (data.type === 'typing') {
     receiveTyping(core, contact, data.state);
   } else if (data.type === 'thumb') {
-    receiveThumb(core, contact, data.state === 'down');
+    receiveThumb(core, contact, data);
   } else if (data.type === 'ping') {
     // Le signe de la carte : deux vibrations, et les ondes sur sa position (voir map/ping.ts).
     receivedPing(contact);

@@ -11,7 +11,7 @@ import { noteAppStateForLocations } from './location';
 import { callLinkStatus, callRemoteMedia, receiveCall, receiveCallPush } from './calls';
 import { ChatCore } from './core';
 import { receivePush } from './incoming';
-import { receive } from './messageIO';
+import { receive, receiveLive } from './messageIO';
 import { flush } from './outbox';
 import { maybeRekey, resumeRepair } from './sessions';
 import { receiveChunk } from './transfers';
@@ -80,6 +80,7 @@ export function connect(core: ChatCore, identity: Identity, contact: string) {
         if ((message as { type?: unknown } | null)?.type === 'call') receiveCall(core, contact, message);
         else receive(core, contact, message);
       },
+      onLive: (message) => receiveLive(core, contact, message),
       onRemoteMedia: (media) => callRemoteMedia(contact, media),
       onBytes: (bytes) => {
         // Un fichier en cours de réception garde la connexion ouverte.

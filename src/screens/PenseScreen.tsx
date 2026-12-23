@@ -42,7 +42,9 @@ const BEAT = [1.12, 1, 1.06, 1];
 const THUMB_REFRESH_MS = 1200;
 // Un pouce qui bouge peut perdre le contact un court instant : il n'est levé qu'après ce délai.
 const LIFT_GRACE_MS = 300;
-const BUZZ_MS = 700;
+// Un battement (vibration et fleur), au même instant sur les deux téléphones.
+const BUZZ_MS = 900;
+const KEEP_READY_MS = 30 * 1000;
 const HOLD_MS = 800;
 const HOLD_R = 96;
 const HOLD_CIRCUMFERENCE = 2 * Math.PI * HOLD_R;
@@ -228,18 +230,41 @@ export function PenseScreen({ contact, onBack }: Props) {
     setPenseOpen(true);
     return () => setPenseOpen(false);
   }, []);
+  // La connexion directe s'ouvre avec l'écran et reste ouverte tant qu'il est là.
+  useEffect(() => {
+    chat.keepThumbReady(contact.publicKey);
+    const timer = setInterval(() => chat.keepThumbReady(contact.publicKey), KEEP_READY_MS);
+    return () => clearInterval(timer);
+  }, [contact.publicKey]);
   useEffect(() => () => {
-    if (refresh.current) clearInterval(refresh.current);
     if (lifting.current) clearTimeout(lifting.current);
+    if (!refresh.current) return;
+    clearInterval(refresh.current);
+    refresh.current = null;
     chat.sendThumb(contact.publicKey, false);
   }, [contact.publicKey]);
-  // Ensemble : les deux téléphones vibrent doucement, au même rythme, tant que les pouces restent posés.
+  // Ensemble : les deux téléphones vibrent et la fleur bat au même instant (horloge commune, voir
+  // couple/thumbSync.ts), tant que les pouces restent posés.
+  const pulse = useSharedValue(1);
   useEffect(() => {
     if (!together) return;
     haptics.success();
-    const timer = setInterval(() => haptics.action(), BUZZ_MS);
-    return () => clearInterval(timer);
-  }, [together]);
+    let timer: ReturnType<typeof setTimeout>;
+    const next = () => {
+      // Un minuteur en avance de quelques millisecondes ne bat pas deux fois : on vise le battement d'après.
+      const wait = chat.untilThumbBeat(contact.publicKey, BUZZ_MS);
+      timer = setTimeout(() => {
+        haptics.action();
+        pulse.set(withSequence(withTiming(1.18, { duration: 110 }), withTiming(1, { duration: 130 }), withTiming(1.1, { duration: 110 }), withTiming(1, { duration: 300 })));
+        next();
+      }, wait < BUZZ_MS / 3 ? wait + BUZZ_MS : wait);
+    };
+    next();
+    return () => {
+      clearTimeout(timer);
+      pulse.set(withTiming(1, { duration: 200 }));
+    };
+  }, [together, pulse, contact.publicKey]);
   const link = useSharedValue(0);
   useEffect(() => {
     link.set(timing(together ? 1 : mine ? 0.5 : 0, 500));
@@ -249,24 +274,9 @@ export function PenseScreen({ contact, onBack }: Props) {
   useEffect(() => {
     bloom.set(together ? spring(1, 'souple') : timing(0, DURATION.mascot));
   }, [together, bloom]);
-  // Ensemble : la fleur se forme, puis bat en double toutes les 900 ms.
-  const pulse = useSharedValue(1);
-  useEffect(() => {
-    if (!together) {
-      pulse.set(withTiming(1, { duration: 200 }));
-      return;
-    }
-    pulse.set(
-      withRepeat(
-        withSequence(withTiming(1.18, { duration: 110 }), withTiming(1, { duration: 130 }), withTiming(1.1, { duration: 110 }), withTiming(1, { duration: 550 })),
-        -1,
-        false,
-      ),
-    );
-  }, [together, pulse]);
   const bloomStyle = useAnimatedStyle(() => ({ opacity: bloom.get(), transform: [{ scale: (0.6 + 0.4 * bloom.get()) * pulse.get() }] }));
 
-  const thumbText = unreachable ? t('pense.pouceHorsLigne', { nom: name }) : together ? t('pense.pouceEnsemble') : mine ? t('pense.pouceAttente') : t('pense.pouceAide');
+  const thumbText = together ? t('pense.pouceEnsemble') : unreachable ? t('pense.pouceHorsLigne', { nom: name }) : mine ? t('pense.pouceAttente') : t('pense.pouceAide');
   const caption = sent === 'strong' ? t('pense.envoyeeFort', { nom: name }) : sent ? t('pense.envoyee', { nom: name }) : stats.theirsToday > 0 ? t('pense.recues', { nom: name, n: stats.theirsToday }) : t('pense.aujourdhui');
 
   return (

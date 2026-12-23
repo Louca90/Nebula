@@ -1,3 +1,4 @@
+import { ThumbSync } from '../../couple/thumbSync';
 import { Identity } from '../../crypto/pairing';
 
 import { IncomingFile, Link, PRESENCE_MS } from './types';
@@ -103,6 +104,7 @@ export class ChatCore {
   recordingUntil = new Map<string, number>();
   // Nébula : jusqu'à quand le pouce du contact est posé (« pouce contre pouce »).
   thumbUntil = new Map<string, number>();
+  thumbSyncs = new Map<string, ThumbSync>();
   // Sessions de connexion (regroupement des bulles, lot 8.13).
   sessions = new SessionTracker();
   typingSentAt = new Map<string, number>();
@@ -135,6 +137,12 @@ export class ChatCore {
   }
 
   // Garde (ou fait ouvrir, au prochain tri des connexions) la connexion avec ce contact pendant `ms`.
+  thumbSync(contact: string): ThumbSync {
+    let sync = this.thumbSyncs.get(contact);
+    if (!sync) this.thumbSyncs.set(contact, (sync = new ThumbSync()));
+    return sync;
+  }
+
   keepConnected(contact: string, ms: number) {
     this.keepUntil.set(contact, Math.max(this.keepUntil.get(contact) ?? 0, Date.now() + ms));
   }

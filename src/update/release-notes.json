@@ -1,6 +1,6 @@
 {
-  "version": "1.1.37",
-  "versionCode": 39,
-  "summary": "- Fenêtres : le bloc noir a disparu, le dégradé remplit toute la carte.\n- Menus, fenêtres et boutons suivent de nouveau le doigt, sans se déformer.\n- Musique : plus de cadres autour de la pochette, et un bouton Spotify plus coloré.\n- Dégradés : un grain plus fin, sans trame visible.",
+  "version": "1.1.38",
+  "versionCode": 40,
+  "summary": "- Pouce contre pouce : chacun voit le pouce de l'autre, même quand la liaison directe est coupée.\n- Les deux téléphones vibrent au même rythme.\n- Le pouce ne lâche plus quand il bouge un peu, et la zone est plus grande.",
   "pages": {}
 }
