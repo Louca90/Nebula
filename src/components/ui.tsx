@@ -44,6 +44,7 @@ type HeaderProps = {
   action?: ReactNode;
   avatar?: ReactNode;
   onTitlePress?: () => void;
+  onTitleLongPress?: () => void;
 };
 
 type IconButtonProps = {
@@ -139,7 +140,7 @@ function FadingSubtitle({ text, color }: { text: string; color?: string }) {
   );
 }
 
-export function Header({ title, subtitle, subtitleColor, onBack, action, avatar, onTitlePress, titleAccessory }: HeaderProps) {
+export function Header({ title, subtitle, subtitleColor, onBack, action, avatar, onTitlePress, onTitleLongPress, titleAccessory }: HeaderProps) {
   const colors = useColors();
   const styles = useStyles();
   return (
@@ -149,7 +150,7 @@ export function Header({ title, subtitle, subtitleColor, onBack, action, avatar,
           <Glyph name="back" color={colors.text} />
         </IconButton>
       )}
-      <Pressable onPress={onTitlePress} disabled={!onTitlePress} style={styles.headerTitleArea}>
+      <Pressable onPress={onTitlePress} onLongPress={onTitleLongPress} disabled={!onTitlePress} style={styles.headerTitleArea}>
         {avatar}
         <View style={styles.headerText}>
           <View style={styles.headerTitleRow}>

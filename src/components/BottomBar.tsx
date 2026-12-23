@@ -15,9 +15,9 @@ import { Lily } from './Lily';
 import { emitTabReselect } from '../navigation/tabReselect';
 import { NebulaBlurView } from '../../modules/pear-native/blur';
 
-export type Tab = 'home' | 'map' | 'profile';
+export type Tab = 'home' | 'distance' | 'profile';
 
-// Planche « Nébula · onglets » : Nous (le lys), Carte, Profil. Emplacements de 64 × 52 séparés de 4 points,
+// Planche « Nébula · onglets » : Nous (le lys), Distance, Profil. Emplacements de 64 × 52 séparés de 4 points,
 // une pastille qui glisse sous l'onglet choisi, et la pilule floutée en direct comme One UI.
 const SLOT_WIDTH = 64;
 const SLOT_HEIGHT = 52;
@@ -54,7 +54,7 @@ export function useBottomBarSpace() {
   return SLOT_HEIGHT + BAR_PADDING * 2 + spacing.md * 2 + useNavigationBarHeight();
 }
 
-// Carte : l'épingle descend et se pose, son ombre s'étire dessous.
+// Distance : l'épingle descend et se pose, son ombre s'étire dessous.
 function PinIcon({ play, color }: { play: SharedValue<number>; color: string }) {
   const pin = useAnimatedProps(() => {
     const p = play.get();
@@ -93,7 +93,7 @@ function ProfileIcon({ play, color }: { play: SharedValue<number>; color: string
 
 const TABS: { tab: Tab; label: string }[] = [
   { tab: 'home', label: t('lumiere.nous') },
-  { tab: 'map', label: t('carte.titre') },
+  { tab: 'distance', label: t('lumiere.distance') },
   { tab: 'profile', label: t('profil.titre') },
 ];
 
@@ -131,7 +131,7 @@ function TabButton({ tab, label, active, onPress }: { tab: Tab; label: string; a
   return (
     <Pressable onPress={press} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }} style={styles.slot}>
       <Reanimated.View style={popStyle}>
-        {tab === 'home' ? <Lily size={LILY_SIZE} color={color} open={open} /> : tab === 'map' ? <PinIcon play={play} color={color} /> : <ProfileIcon play={play} color={color} />}
+        {tab === 'home' ? <Lily size={LILY_SIZE} color={color} open={open} /> : tab === 'distance' ? <PinIcon play={play} color={color} /> : <ProfileIcon play={play} color={color} />}
       </Reanimated.View>
     </Pressable>
   );

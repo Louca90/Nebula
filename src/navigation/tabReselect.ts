@@ -1,7 +1,7 @@
 import { useEffect, type ComponentRef, type RefObject } from 'react';
 import type { ScrollView } from 'react-native';
 
-type Tab = 'home' | 'map' | 'profile';
+type Tab = 'home' | 'distance' | 'profile';
 const listeners = new Set<(tab: Tab) => void>();
 
 // Planche 18 : toucher l'onglet déjà ouvert ramène sa page en haut.

@@ -194,7 +194,7 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
     <Screen>
       <PageLight light={LIGHT} />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-        <Reanimated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={[styles.content, { paddingTop: Math.max(12, 44 - top) }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <Reanimated.ScrollView onScroll={onScroll} overScrollMode="never" scrollEventThrottle={16} contentContainerStyle={[styles.content, { paddingTop: Math.max(12, 44 - top) }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Rise style={styles.header}>
             <Round icon="back" size={44} label={t('commun.retour')} onPress={onBack} />
             <View style={styles.flex} />

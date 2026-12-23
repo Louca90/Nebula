@@ -300,7 +300,7 @@ export function DatesScreen({ partner, onBack }: Props) {
   return (
     <View style={styles.screen}>
       <PageLight light={light} />
-      <Reanimated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 40, paddingHorizontal: SIDE }}>
+      <Reanimated.ScrollView onScroll={onScroll} overScrollMode="never" scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 40, paddingHorizontal: SIDE }}>
         <Rise>
           <LightHeader title={t('dates.titre')} onBack={onBack} backLabel={t('commun.retour')}>
             <Round icon="plus" size={44} label={t('dates.ajouter')} disabled={full} onPress={() => add()} />

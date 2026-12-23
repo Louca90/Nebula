@@ -18,7 +18,7 @@ class NebulaLightModule : Module() {
       Prop("energy") { view: NebulaLightView, value: Double -> view.setEnergy(value) }
       Prop("level") { view: NebulaLightView, value: Double -> view.setLevel(value) }
       Prop("dose") { view: NebulaLightView, value: Double -> view.setDose(value) }
-      Prop("still") { view: NebulaLightView, value: Boolean -> view.setStill(value) }
+      Prop("still") { view: NebulaLightView, value: Boolean -> view.still = value }
       Prop("paused") { view: NebulaLightView, value: Boolean -> view.setPaused(value) }
       AsyncFunction("jump") { view: NebulaLightView, arcs: List<Double> -> view.jump(arcs) }
       AsyncFunction("ripple") { view: NebulaLightView, seconds: Double, width: Double, strength: Double, gift: Double -> view.ripple(seconds, width, strength, gift) }

@@ -125,6 +125,7 @@ export const en: Dictionary = {
     voir: 'See',
     ajouterCourt: 'Add',
     revoir: 'Next time',
+    ecrisA: 'Write to {nom}…',
   },
   onglets: {
     messages: 'Messages',
@@ -1536,10 +1537,6 @@ export const en: Dictionary = {
   enCeMoment: {
     titre: 'Right now',
     position: 'Shared location',
-  },
-  distance: {
-    titre: 'Distance',
-    entreVous: 'between you two',
   },
   flouMedias: {
     titre: 'Blur recent media',

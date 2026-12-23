@@ -6,8 +6,9 @@ import { measureLocation } from '../../modules/pear-native';
 import { getContactProfile } from '../chat/database';
 import { distanceKm, isFresh, LOCATION_DURATIONS } from '../chat/location';
 import { chat } from '../chat/manager';
+import { useBottomBarSpace } from '../components/BottomBar';
 import { nearestCity } from '../components/editor/cities';
-import { useInsets, useNavigationBarHeight } from '../components/ui';
+import { useInsets } from '../components/ui';
 import { placesOf, useLocated } from '../couple/distance';
 import { shareLocation } from '../couple/shareLocation';
 import { haptics } from '../haptics';
@@ -22,7 +23,8 @@ import { LocationSheet, type ShareChoice } from './chat/components/LocationSheet
 import { remainingLabel } from './map/LivePill';
 
 // La page Distance (planche « Une seule lumière ») : les kilomètres entre vous en grand, vos deux photos au bout
-// de la lumière, et un reflet qui va de l'une à l'autre. Le bouton du haut ouvre l'onglet Carte.
+// de la lumière, et un reflet qui va de l'une à l'autre. C'est un onglet, et la page
+// de la case « Distance » de l'accueil. Le bouton du haut ouvre la carte.
 const L = fixed.light;
 const TICK_MS = 15_000;
 const FACE = 60;
@@ -33,7 +35,6 @@ const HOUR: ShareChoice = { seconds: LOCATION_DURATIONS[1], open: false };
 
 type Props = {
   contacts: Contact[];
-  onBack: () => void;
   onMap: (publicKey: string | null) => void;
   onProfile: (publicKey: string) => void;
 };
@@ -60,13 +61,13 @@ function End({ trip, side, k, children }: { trip: SharedValue<number>; side: 1 |
   );
 }
 
-export function DistanceScreen({ contacts, onBack, onMap, onProfile }: Props) {
+export function DistanceScreen({ contacts, onMap, onProfile }: Props) {
   useSyncExternalStore(chat.subscribe, chat.getVersion);
   const partner = contacts.find((contact) => !contact.pending) ?? null;
   const key = partner?.publicKey ?? '';
   const { width, tall, k } = useUnits();
   const { top } = useInsets();
-  const bottom = useNavigationBarHeight();
+  const bottom = useBottomBarSpace();
   const inFront = useInFront();
   const mine = chat.getMyProfile();
 
@@ -140,7 +141,6 @@ export function DistanceScreen({ contacts, onBack, onMap, onProfile }: Props) {
   return (
     <View style={styles.fill}>
       <Rise style={[styles.top, { top: top + 10 }]}>
-        <Round icon="back" label={t('commun.retour')} size={44} onPress={onBack} />
         <View style={styles.space} />
         {partner && <Round icon="clock" label={t('lumiere.autreDuree')} size={44} onPress={() => setChoosing(true)} />}
         <Round icon="map" label={t('carte.voir')} size={44} onPress={() => onMap(partner?.publicKey ?? null)} />
@@ -189,7 +189,7 @@ export function DistanceScreen({ contacts, onBack, onMap, onProfile }: Props) {
         </View>
       </Rise>
 
-      <View pointerEvents="box-none" style={[styles.foot, { bottom: bottom + 24 }]}>
+      <View pointerEvents="box-none" style={[styles.foot, { bottom }]}>
         <Rise i={5}>
           <SwapText id={share ? 'on' : 'off'} text={caption} style={styles.caption} numberOfLines={2} />
         </Rise>

@@ -17,8 +17,9 @@ import { spring } from '../../motion';
 import { fixed, motion, textSheet } from '../../theme';
 import { toneSolid } from '../../tones';
 
-// Le dernier message sur l'accueil, de toi ou de l'autre : la même bulle dans les deux cas, qui ouvre la conversation. Dessous, tes
-// réponses prêtes et le bouton violet « Écrire ». La glisser vers la droite pour répondre, la maintenir pour réagir.
+// Le dernier message sur l'accueil, de toi ou de l'autre : la même bulle dans les deux cas, qui ouvre la conversation. Dessous, la
+// même barre que dans la conversation : tes réponses prêtes (ou « Écris à… ») et le bouton violet « Écrire », qui
+// l'ouvre prête à écrire. Glisser la bulle vers la droite pour répondre, la maintenir pour réagir.
 export const ARC_EMOJIS = ['❤️', '😂', '😮', '😢'] as const;
 const ARC_POINTS = arcOffsets(ARC_EMOJIS.length);
 const REPLY_AT = 96;
@@ -27,11 +28,13 @@ const AWAY = 480;
 const HOLD_NOTHING = () => {};
 
 type Props = {
+  name: string;
   last: Message | null;
   time: string;
   unread: number;
   typing: boolean;
   onOpen: () => void;
+  onWrite: () => void;
   onReply: () => void;
   onText: (text: string) => void;
   onHeart: () => void;
@@ -40,9 +43,10 @@ type Props = {
   onArc: (arc: { x: number; y: number } | null, picked: number | null) => void;
 };
 
-export function LastMessage({ last, time, unread, typing, onOpen, onReply, onText, onHeart, onReact, onArc }: Props) {
+export function LastMessage({ name, last, time, unread, typing, onOpen, onWrite, onReply, onText, onHeart, onReact, onArc }: Props) {
   const press = usePress();
   const follow = useFollow();
+  const writePress = usePress();
   // Sur un écran étroit, le bouton garde son mot et perd son icône.
   const wide = useUnits().width >= 390;
   const answerable = !!last && last.mine === 0 && last.kind !== 'system' && last.kind !== 'wallpaper';
@@ -172,13 +176,25 @@ export function LastMessage({ last, time, unread, typing, onOpen, onReply, onTex
         </View>
       </GestureDetector>
       <View style={styles.under}>
-        {answerable && last && <QuickReplies messageId={last.id} onText={onText} onHeart={onHeart} />}
-        <Reanimated.View {...follow.handlers} style={[styles.flex, follow.style]}>
-          <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={t('contact.ecrire')} style={styles.write}>
-            <ToneFill tone="violet" seed={5} />
-            {(wide || !answerable) && <Glyph name="chat" size={20} color={fixed.light.ink} />}
-            <Text style={styles.writeText}>{t('contact.ecrire')}</Text>
-          </Pressable>
+        <View style={styles.flex}>
+          {answerable && last ? (
+            <QuickReplies messageId={last.id} onText={onText} onHeart={onHeart} />
+          ) : (
+            <Pressable onPress={onWrite} accessible={false} style={styles.hintZone}>
+              <Text style={styles.hint} numberOfLines={1}>
+                {t('lumiere.ecrisA', { nom: name })}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+        <Reanimated.View {...follow.handlers} style={follow.style}>
+          <Reanimated.View style={writePress.style}>
+            <Pressable onPress={onWrite} onPressIn={writePress.onPressIn} onPressOut={writePress.onPressOut} accessibilityRole="button" accessibilityLabel={t('contact.ecrire')} style={styles.write}>
+              <ToneFill tone="violet" seed={5} />
+              {wide && <Glyph name="pencil" size={19} color={fixed.light.ink} />}
+              <Text style={styles.writeText}>{t('contact.ecrire')}</Text>
+            </Pressable>
+          </Reanimated.View>
         </Reanimated.View>
       </View>
     </View>
@@ -193,8 +209,10 @@ const styles = textSheet({
   text: { fontSize: 18, lineHeight: 23, letterSpacing: -0.18, color: fixed.light.ink },
   time: { fontSize: 13, lineHeight: 17, marginBottom: 6, color: fixed.light.soft },
   fresh: { color: fixed.light.lilac, fontWeight: '600' },
-  under: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
-  write: { height: 46, borderRadius: 23, overflow: 'hidden', backgroundColor: toneSolid('violet'), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  under: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 56, marginTop: 10, padding: 5, borderRadius: 28, backgroundColor: fixed.light.raised },
+  hintZone: { height: 46, justifyContent: 'center', paddingLeft: 15 },
+  hint: { fontSize: 16, color: fixed.light.soft },
+  write: { height: 46, paddingHorizontal: 18, borderRadius: 23, overflow: 'hidden', backgroundColor: toneSolid('violet'), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   writeText: { fontSize: 15, fontWeight: '600', color: fixed.light.ink },
   arrow: { position: 'absolute', left: 4, top: 12 },
 });

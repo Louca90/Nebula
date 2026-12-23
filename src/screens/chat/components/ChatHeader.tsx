@@ -24,8 +24,10 @@ type Props = {
   contactKey: string;
   name: string;
   onBack: () => void;
-  // Le profil sort de l'avatar (ProfilePeek) : on donne la place de l'avatar à l'écran.
-  onInfo: (from: Rect) => void;
+  // Comme sur l'accueil : un appui ouvre son profil, un appui long le fait sortir de l'avatar (ProfilePeek, qui a
+  // besoin de sa place à l'écran).
+  onInfo: () => void;
+  onPeek: (from: Rect) => void;
   // L'icône d'appel se sépare en deux gouttes, vocal et vidéo (CallDrop) : on donne sa place à l'écran.
   onCall: (rect: Rect) => void;
   // La goutte est ouverte : l'icône de l'en-tête s'efface derrière elle.
@@ -53,7 +55,7 @@ function OnlineDot({ online }: { online: boolean }) {
   return <Reanimated.View pointerEvents="none" style={[styles.dot, style]} />;
 }
 
-export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, callOpen, onMenu, ephemeral, onEphemeral, dimmed, onUndim }: Props) {
+export function ChatHeader({ contactKey, name, onBack, onInfo, onPeek, onCall, callOpen, onMenu, ephemeral, onEphemeral, dimmed, onUndim }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const photo = getContactProfile(contactKey).photo_uri;
@@ -105,7 +107,8 @@ export function ChatHeader({ contactKey, name, onBack, onInfo, onCall, callOpen,
             {!notes && <OnlineDot online={onlineNow} />}
           </View>
         }
-        onTitlePress={notes ? undefined : () => avatarBox.current?.measureInWindow((x, y, width, height) => onInfo({ x, y, width, height }))}
+        onTitlePress={notes ? undefined : onInfo}
+        onTitleLongPress={notes ? undefined : () => avatarBox.current?.measureInWindow((x, y, width, height) => onPeek({ x, y, width, height }))}
         titleAccessory={
           notes ? undefined : (
             <>
