@@ -7,6 +7,8 @@ import { Header, Screen } from '../components/ui';
 import { Toggle } from '../components/Toggle';
 import { t } from '../i18n';
 import { createStyles, spacing, useColors } from '../theme';
+import { QUIET } from '../light/arcs';
+import { PageLight } from '../light/page';
 
 const KINDS: { kind: MessageKind; icon: LucideIcon; label: () => string }[] = [
   { kind: 'text', icon: MessageSquare, label: () => t('notifs.messages') },
@@ -74,6 +76,7 @@ export function NotificationSettingsScreen({ contactKey, name, onBack }: { conta
   const styles = useStyles();
   return (
     <Screen>
+      <PageLight light={QUIET.notifications} />
       <Header title={t('notifs.titre')} subtitle={name} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content}>
         <NotificationsPanel contactKey={contactKey} />

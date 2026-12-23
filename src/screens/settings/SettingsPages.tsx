@@ -8,8 +8,6 @@ import { getSetting, setSetting } from '../../chat/database';
 import { linkPreviewsEnabled, setLinkPreviewsEnabled } from '../../chat/linkPreview';
 import { setRecentBlurEnabled, useRecentBlur } from '../../chat/recentBlur';
 import { BackupSheet } from '../../components/BackupSheet';
-import { PageBackdropSettings } from '../../components/BackdropPicker';
-import { PageBackdrop } from '../../components/PageBackdrop';
 import { screenshotsAllowed, setScreenshotsAllowed } from '../../secureScreen';
 import { showDialog } from '../../components/dialog';
 import { LanguageSheet, languageMenu } from '../../components/LanguageSheet';
@@ -24,6 +22,8 @@ import { enterUp, timing } from '../../motion';
 import { checkPermission, checkPermissions, ONBOARDING_PERMISSIONS, PermissionId, PERMISSIONS, PermissionState, requestPermission } from '../../onboarding/permissions';
 import { PermissionCard } from '../../onboarding/PermissionCard';
 import { setPermissionsMissing } from '../../onboarding/permissionStatus';
+import { type Light, QUIET } from '../../light/arcs';
+import { PageLight } from '../../light/page';
 import { ToneFill } from '../../light/parts';
 import { GrainButton } from '../../components/nebula';
 import { toneSolid } from '../../tones';
@@ -37,11 +37,11 @@ export type SettingsPage = 'permissions' | 'appearance' | 'notifications' | 'pri
 // Les blocs d'une page arrivent l'un après l'autre (fondu et 10 points de montée).
 const STEP_MS = 40;
 
-function Page({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
+function Page({ title, light, onBack, children }: { title: string; light: Light; onBack: () => void; children: ReactNode }) {
   const styles = useStyles();
   return (
     <Screen>
-      <PageBackdrop page="reglages" />
+      <PageLight light={light} />
       <Header title={title} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
     </Screen>
@@ -115,7 +115,7 @@ export function AppearancePage({ onBack }: { onBack: () => void }) {
   const textSize = useTextScaleIndex();
   const [languageOpen, setLanguageOpen] = useState(false);
   return (
-    <Page title={t('profil.apparence')} onBack={onBack}>
+    <Page title={t('profil.apparence')} light={QUIET.apparence} onBack={onBack}>
       <Block index={0}>
         <View style={styles.preview} accessibilityLabel={t('perso.apercu')}>
           <View style={[styles.bubble, styles.theirs]}>
@@ -141,9 +141,6 @@ export function AppearancePage({ onBack }: { onBack: () => void }) {
           />
         </SettingsGroup>
       </Block>
-      <Block index={4}>
-        <PageBackdropSettings />
-      </Block>
       {languageOpen && <LanguageSheet onClose={() => setLanguageOpen(false)} />}
     </Page>
   );
@@ -158,7 +155,7 @@ export function NotificationsPage({ onBack }: { onBack: () => void }) {
   const battery = usePermission('battery');
   const allowed = notifications.state === 'granted';
   return (
-    <Page title={t('commun.notifications')} onBack={onBack}>
+    <Page title={t('commun.notifications')} light={QUIET.notifications} onBack={onBack}>
       <Block index={0}>
         <Pressable onPress={allowed ? undefined : notifications.ask} disabled={allowed} accessibilityRole="button" style={[styles.banner, !allowed && styles.bannerWarn]}>
           <View style={styles.bannerIcon}>
@@ -235,7 +232,7 @@ export function PrivacyPage({ onBack, onServers }: { onBack: () => void; onServe
     setSetting('app_lock', value ? '1' : null);
   };
   return (
-    <Page title={t('reglages.confidentialite')} onBack={onBack}>
+    <Page title={t('reglages.confidentialite')} light={QUIET.confidentialite} onBack={onBack}>
       <Block index={0}>
         <LockCard on={lock} onChange={changeLock} />
       </Block>
@@ -319,7 +316,7 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
   const [last, setLast] = useState(() => getSetting('last_backup'));
   const lastLabel = last ? new Date(Number(last)).toLocaleDateString(currentLanguage(), { day: 'numeric', month: 'long', year: 'numeric' }) : t('sauvegarde.jamais');
   return (
-    <Page title={t('sauvegarde.chiffree')} onBack={onBack}>
+    <Page title={t('sauvegarde.chiffree')} light={QUIET.sauvegarde} onBack={onBack}>
       <Block index={0}>
         <View style={styles.hero}>
           <View style={styles.heroIcon}>
@@ -386,7 +383,7 @@ export function UpdatesPage({ onBack, onDiagnostic }: { onBack: () => void; onDi
           : t('profil.aJour');
   const good = update.status !== 'offline' && !checking;
   return (
-    <Page title={t('profil.misesAJour')} onBack={onBack}>
+    <Page title={t('profil.misesAJour')} light={QUIET.misesAJour} onBack={onBack}>
       <Block index={0}>
         <View style={styles.hero}>
           <LilyMark height={60} color={colors.text} />
@@ -718,7 +715,7 @@ export function PermissionsPage({ onBack }: { onBack: () => void }) {
       .catch(() => undefined);
   };
   return (
-    <Page title={t('priseEnMain.pageTitre')} onBack={onBack}>
+    <Page title={t('priseEnMain.pageTitre')} light={QUIET.permissions} onBack={onBack}>
       <Block index={0}>
         <Text style={styles.note}>{t('priseEnMain.pageAide')}</Text>
       </Block>

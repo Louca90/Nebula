@@ -5,7 +5,6 @@ import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react-native';
 import { randombytes_buf, to_base64 } from 'react-native-libsodium';
 
 import { chat } from '../chat/manager';
-import { PageBackdrop } from '../components/PageBackdrop';
 import { fingerRect, showPopMenu } from '../components/popMenu';
 import { WakePressable } from '../components/pressLight';
 import { Sheet } from '../components/Sheet';
@@ -15,7 +14,7 @@ import { CoupleDate, CoupleDates, daysUntil, MAX_DATES, MAX_TITLE, nextOccurrenc
 import { haptics } from '../haptics';
 import { dateLocale, t } from '../i18n';
 import { breath, horizon, passing, type Light } from '../light/arcs';
-import { Glide, Rise, useInFront, useLightScroll, useUnits } from '../light/page';
+import { Glide, PageLight, Rise, useInFront, useLightScroll, useUnits } from '../light/page';
 import { EASE_CSS, Idle, LightButton, LightHeader, RollNumber, Round } from '../light/parts';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
@@ -300,7 +299,7 @@ export function DatesScreen({ partner, onBack }: Props) {
 
   return (
     <View style={styles.screen}>
-      <PageBackdrop page="dates" light={light} />
+      <PageLight light={light} />
       <Reanimated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 40, paddingHorizontal: SIDE }}>
         <Rise>
           <LightHeader title={t('dates.titre')} onBack={onBack} backLabel={t('commun.retour')}>

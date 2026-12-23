@@ -14,7 +14,10 @@ import { createStyles, fixed, radius, spacing, useColors } from '../theme';
 import { checkPermissions, ONBOARDING_PERMISSIONS, PermissionId, PermissionState, requestPermission } from './permissions';
 import { PermissionCard } from './PermissionCard';
 import { Lily } from '../components/Lily';
-import { Backdrop, GrainButton } from '../components/nebula';
+import { GrainButton } from '../components/nebula';
+import { breath, horizon, passing, type Light } from '../light/arcs';
+import { LightView } from '../light/LightView';
+import { useUnits } from '../light/page';
 import { BackupSheet } from '../components/BackupSheet';
 import { MediaPicker } from '../components/MediaPicker';
 import { ProfilePhotoCropper } from '../components/ProfilePhotoCropper';
@@ -215,9 +218,13 @@ export function OnboardingScreen({ mode, initialStep, onDone }: Props) {
   const contentStyle = useAnimatedStyle(() => ({ opacity: content.get(), transform: [{ translateX: 24 * (1 - content.get()) }] }));
   const visible = mode === 'full' ? STEPS : STEPS.slice(1, 2);
 
+  // L'horizon monte d'une étape à l'autre.
+  const { tall } = useUnits();
+  const light: Light = { arc: horizon(tall * (0.94 - 0.05 * step)), idle: breath(), glint: passing(9, 0.8), speed: 0.06 };
+
   return (
     <Reanimated.View style={[styles.screen, screenStyle]}>
-      <Backdrop kind="amethyste" />
+      <LightView light={light} />
       <View style={[styles.dots, { marginTop: top + 16 }]} accessibilityLabel={t('priseEnMain.etape', { n: step + 1, total: visible.length })}>
         {visible.map((index) => (
           <Dot key={index} index={index} step={step} />

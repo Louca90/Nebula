@@ -298,12 +298,12 @@ function BubbleView({ message, name, palettes, hidden, mediaHidden, pulse, onOpe
   if (message.kind === 'wallpaper' || message.kind === 'system') {
     return (
       <View style={position && styles.systemSpacing}>
-        <SystemRow message={message} name={name} hasWallpaper={palettes.hasWallpaper} />
+        <SystemRow message={message} name={name} />
       </View>
     );
   }
   const meta = bare ? (
-    <MessageMeta message={message} tone={palettes.hasWallpaper ? { text: colors.onMedia, muted: colors.onDarkMuted } : { text: colors.text, muted: colors.textMuted }} pill={palettes.hasWallpaper} />
+    <MessageMeta message={message} tone={{ text: colors.text, muted: colors.textMuted }} />
   ) : (
     <MessageMeta message={message} tone={palette} />
   );

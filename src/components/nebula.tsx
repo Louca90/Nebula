@@ -21,40 +21,6 @@ import { toneSolid, type Tone } from "../tones";
 import { useFollow } from "./follow";
 import { PressWake, usePressLight } from "./pressLight";
 
-// Les fonds violets à grain des planches, déjà calculés en images (scripts/make-backgrounds.mjs) :
-// rien n'est dessiné en direct, aucun coût de batterie.
-const BACKDROPS = {
-  horizon: require("../../assets/backgrounds/horizon.webp"),
-  spot: require("../../assets/backgrounds/spot.webp"),
-  amethyste: require("../../assets/backgrounds/amethyste.webp"),
-  soie: require("../../assets/backgrounds/soie.webp"),
-  aube: require("../../assets/backgrounds/aube.webp"),
-  // Fonds ajoutés (scripts/render-extra-backgrounds.mjs), même recette que ceux des planches.
-  nuit: require("../../assets/backgrounds/nuit.webp"),
-  rose: require("../../assets/backgrounds/rose.webp"),
-  lagune: require("../../assets/backgrounds/lagune.webp"),
-  braise: require("../../assets/backgrounds/braise.webp"),
-  brume: require("../../assets/backgrounds/brume.webp"),
-  eclipse: require("../../assets/backgrounds/eclipse.webp"),
-};
-export type BackdropKind = keyof typeof BACKDROPS;
-
-// Une image locale garde sinon sa taille d'origine en points (1080 × 2337 pour un fond, 256 pour le grain),
-// qui l'emporte sur absoluteFill : le fond était 2,6 fois trop grand (zoomé) et le grain s'arrêtait en carré.
-// Nébula : l'image est posée dans un calque qui couvre tout le parent (bords à 0), puis remplit ce calque.
-// Un « 100 % » posé directement sur l'image se calculait sans les marges intérieures du parent : sur un
-// bouton, une bande sans grain restait à droite ; sur une page avec marges, le fond était trop court et
-// remontait vers le haut.
-const fill = { width: "100%", height: "100%" } as const;
-
-export function Backdrop({ kind }: { kind: BackdropKind }) {
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Image source={BACKDROPS[kind]} style={fill} resizeMode="cover" />
-    </View>
-  );
-}
-
 // Deux boutons sur le même écran n'ont pas leur nappe claire au même endroit.
 const seedOf = (label: string) => (label.length * 3.7) % 20;
 

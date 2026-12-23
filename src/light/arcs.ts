@@ -84,3 +84,24 @@ export type Light = {
 
 export const lightColors = (light: Light) => [...LIGHTS[light.color ?? 'violet'], ...LIGHTS[light.otherColor ?? 'rose']];
 export const lightArcs = (light: Light) => [...light.arc, ...(light.other ?? OFF)];
+
+// --- Les pages de lecture (réglages, médias, demandes…) ---
+// Une lumière plus douce, dans un coin ou au ras du bas, pour ne pas gêner la lecture. Chaque page a sa place :
+// passer de l'une à l'autre la fait voyager.
+const calm = (arc: Arc): Light => ({ arc, idle: [...sway(X, 0.05, 14), ...pulse(FORCE, 0.2, 9)], speed: 0.1 });
+const LEFT = (y: number): Arc => [0.02, y, -35, 0.35, 0.34, 0.34, 0.75, 0.55];
+const RIGHT = (y: number): Arc => [0.98, y, -145, 0.35, 0.34, 0.34, 0.75, 0.55];
+export const QUIET = {
+  reglages: calm(RIGHT(0.02)),
+  permissions: calm(LEFT(0.12)),
+  apparence: calm(LEFT(0.02)),
+  notifications: calm(RIGHT(0.3)),
+  confidentialite: calm(LEFT(0.35)),
+  sauvegarde: calm(RIGHT(0.2)),
+  misesAJour: calm(LEFT(0.2)),
+  stockage: calm(RIGHT(0.4)),
+  serveurs: calm(LEFT(0.5)),
+  diagnostic: calm(RIGHT(0.55)),
+  demandes: calm(LEFT(0.1)),
+  medias: calm(RIGHT(0.1)),
+} satisfies Record<string, Light>;

@@ -38,14 +38,21 @@ import kotlin.math.sin
 //
 // Rien n'est dessiné quand la vue est cachée ou en pause ; en économie de batterie ou avec les animations
 // réduites, seulement quand quelque chose change.
+//
+// La lumière ne doit jamais rester noire. En quittant l'app, la surface est rendue à Android ; au retour, tout est
+// refait à neuf, comme au premier lancement. Et le fil de dessin se surveille : s'il s'arrête ou si son image
+// sort toute noire, il repart de zéro.
 @SuppressLint("ViewConstructor")
 class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   private val density = resources.displayMetrics.density
   // L'image est calculée un peu plus petite que l'écran (1,5 point par point au plus), comme sur la planche.
   private val shrink = min(1f, MAX_DENSITY / density)
-  private val texture = TextureView(context)
+  // Refaite à chaque retour dans l'app (voir mount).
+  private var texture: TextureView? = null
   private val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
   private var renderer: Renderer? = null
+  // Les arrêts de suite : on attend un peu plus à chaque fois.
+  private var failures = 1
 
   @Volatile private var arcs = FloatArray(ARCS)
   @Volatile private var colors = FloatArray(COLORS)
@@ -60,7 +67,6 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
   @Volatile private var centerY = 0.777f
   @Volatile private var still = false
   @Volatile private var paused = false
-  @Volatile private var windowShown = true
   @Volatile private var stale = true
   // La place a changé de taille : le nouveau format n'arrive qu'à l'image d'après, il faut donc redessiner
   // plusieurs fois de suite, même au repos (sinon la lumière restait étirée à l'ancienne taille).
@@ -77,10 +83,12 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
     var given = false
   }
 
-  init {
-    texture.isOpaque = true
-    addView(texture)
-    texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+  private fun mount() {
+    if (texture != null) return
+    val view = TextureView(context)
+    texture = view
+    view.isOpaque = true
+    view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
       override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
         resize(surface, width, height)
         renderer?.finish()
@@ -100,26 +108,40 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
 
       override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
     }
+    addView(view)
+    // React Native ne replace pas les vues ajoutées après coup.
+    if (width > 0 && height > 0) place(view, width, height)
+  }
+
+  private fun unmount() {
+    val view = texture ?: return
+    texture = null
+    renderer?.finish()
+    renderer = null
+    removeView(view)
   }
 
   private fun resize(surface: SurfaceTexture, width: Int, height: Int) {
     surface.setDefaultBufferSize((width * shrink).toInt().coerceAtLeast(1), (height * shrink).toInt().coerceAtLeast(1))
   }
 
+  // Un nombre impossible (une mesure pas encore prête) resterait collé à l'image : il est ignoré.
+  private fun sound(value: List<Double>) = value.all { it.isFinite() }
+
   fun setArcs(value: List<Double>) {
-    if (value.size != ARCS) return
+    if (value.size != ARCS || !sound(value)) return
     arcs = FloatArray(ARCS) { value[it].toFloat() }
     stale = true
   }
 
   fun setColors(value: List<Double>) {
-    if (value.size != COLORS) return
+    if (value.size != COLORS || !sound(value)) return
     colors = FloatArray(COLORS) { value[it].toFloat() }
     stale = true
   }
 
   fun setIdle(value: List<Double>) {
-    val next = if (value.size % STEP == 0) FloatArray(value.size) { value[it].toFloat() } else FloatArray(0)
+    val next = if (value.size % STEP == 0 && sound(value)) FloatArray(value.size) { value[it].toFloat() } else FloatArray(0)
     if (next.contentEquals(idle)) return
     idle = next
     idleSince = System.nanoTime()
@@ -127,7 +149,7 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
   }
 
   fun setGlint(value: List<Double>) {
-    val next = if (value.size == GLINT) FloatArray(GLINT) { value[it].toFloat() } else FloatArray(GLINT)
+    val next = if (value.size == GLINT && sound(value)) FloatArray(GLINT) { value[it].toFloat() } else FloatArray(GLINT)
     if (next.contentEquals(glint)) return
     glint = next
     glintSince = System.nanoTime()
@@ -135,25 +157,25 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
   }
 
   fun setSpeed(value: Double) {
-    speed = value.toFloat().coerceIn(0.01f, 1f)
+    if (value.isFinite()) speed = value.toFloat().coerceIn(0.01f, 1f)
   }
 
   fun setEnergy(value: Double) {
-    energy = value.toFloat().coerceIn(0f, 1f)
+    if (value.isFinite()) energy = value.toFloat().coerceIn(0f, 1f)
   }
 
   fun setLevel(value: Double) {
-    level = value.toFloat().coerceIn(0f, 1f)
+    if (value.isFinite()) level = value.toFloat().coerceIn(0f, 1f)
   }
 
   fun setCenter(value: List<Double>) {
-    if (value.size != 2) return
+    if (value.size != 2 || !sound(value)) return
     centerX = value[0].toFloat()
     centerY = value[1].toFloat()
   }
 
   fun setDose(value: Double) {
-    dose = value.toFloat()
+    if (value.isFinite()) dose = value.toFloat()
     stale = true
   }
 
@@ -169,7 +191,7 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
 
   // La lumière est tout de suite là (un anneau qui naît sous le doigt), puis repart vers sa place.
   fun jump(value: List<Double>) {
-    if (value.size != ARCS) return
+    if (value.size != ARCS || !sound(value)) return
     synchronized(lock) { jumpTo = FloatArray(ARCS) { value[it].toFloat() } }
     stale = true
   }
@@ -184,28 +206,30 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
 
   override fun onWindowVisibilityChanged(visibility: Int) {
     super.onWindowVisibilityChanged(visibility)
-    windowShown = visibility == View.VISIBLE
-    if (windowShown) stale = true
+    failures = 1
+    if (visibility == View.VISIBLE) mount() else unmount()
   }
 
-  fun release() {
-    renderer?.finish()
-    renderer = null
-  }
+  fun release() = unmount()
 
-  // Android a repris la surface (mémoire, retour de veille) : on repart avec un dessin neuf.
+  // Le dessin s'est arrêté tout seul (surface reprise par Android, carte graphique) : on repart à neuf.
   private fun restart(from: Renderer) {
     postDelayed({
-      val surface = texture.surfaceTexture
-      if (renderer === from && surface != null) renderer = Renderer(surface).also { it.start() }
-    }, RESTART_MS)
+      if (renderer === from) {
+        failures++
+        unmount()
+        mount()
+      }
+    }, RESTART_MS * min(failures, MAX_WAITS))
+  }
+
+  private fun place(view: TextureView, w: Int, h: Int) {
+    view.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+    view.layout(0, 0, w, h)
   }
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-    val w = right - left
-    val h = bottom - top
-    texture.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
-    texture.layout(0, 0, w, h)
+    texture?.let { place(it, right - left, bottom - top) }
   }
 
   private inner class Renderer(private val surface: SurfaceTexture) : Thread("NebulaLight") {
@@ -215,6 +239,7 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
     private val tint = FloatArray(COLORS)
     private val rings = FloatArray(RIPPLES * 4)
     private var started = false
+    private val birth = System.nanoTime()
     private var push = 0f
     private var gift = 0f
     private var shine = 0f
@@ -232,6 +257,15 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
     }
 
     override fun run() {
+      try {
+        work()
+      } catch (e: Exception) {
+        Log.w("NebulaLight", "dessin", e)
+      }
+      if (running) restart(this)
+    }
+
+    private fun work() {
       val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
       if (display == EGL14.EGL_NO_DISPLAY) return
       val version = IntArray(2)
@@ -257,8 +291,6 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
       try {
         EGL14.eglMakeCurrent(display, target, target, context)
         draw(display, target)
-      } catch (e: Exception) {
-        Log.w("NebulaLight", "dessin", e)
       } finally {
         EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
         EGL14.eglDestroySurface(display, target)
@@ -283,11 +315,14 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
       var last = System.nanoTime()
       var saving = false
       var checked = 0L
+      var frames = 0
+      var drawn = 0L
+      val pixel = ByteBuffer.allocateDirect(4)
       while (running) {
         val now = System.nanoTime()
         val seconds = min(0.4f, (now - last) / 1e9f)
         last = now
-        if (!windowShown || paused) {
+        if (paused) {
           sleep(100)
           continue
         }
@@ -296,7 +331,11 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
           saving = power?.isPowerSaveMode == true
         }
         val quiet = still || saving
-        val dirty = stale || settling > 0
+        // La lumière monte doucement quand elle vient d'apparaître.
+        val dawn = if (still) 1f else min(1f, (now - birth) / DAWN_NS)
+        // Au repos, une seule image se perdait au retour dans l'app et la page restait noire : on dessine sans
+        // s'arrêter les premières secondes, puis une image de temps en temps.
+        val dirty = stale || settling > 0 || dawn < 1f || now - birth < FRESH_NS || now - drawn > BEAT_NS
         stale = false
         if (settling > 0) settling--
         val moving = step(now, seconds, quiet)
@@ -320,13 +359,22 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
           GLES20.glUniform2f(at.getValue("G"), centerX, centerY)
           GLES20.glUniform1f(at.getValue("N"), ringCount.toFloat())
           GLES20.glUniform1f(at.getValue("T"), if (quiet) 3f else clock)
-          GLES20.glUniform1f(at.getValue("V"), dose)
+          GLES20.glUniform1f(at.getValue("V"), dose * dawn * dawn * (3f - 2f * dawn))
           GLES20.glUniform3fv(at.getValue("C"), 4, tint, 0)
           GLES20.glUniform3fv(at.getValue("E"), 4, tint, 12)
           GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
-          if (!EGL14.eglSwapBuffers(display, target) && running) {
+          // Le fond n'est jamais tout à fait noir : un point à zéro veut dire que l'image est perdue.
+          if (frames % CHECK_FRAMES == 1) {
+            GLES20.glReadPixels(size[0] / 2, size[1] / 2, 1, 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixel)
+            if (pixel.get(0).toInt() == 0 && pixel.get(1).toInt() == 0 && pixel.get(2).toInt() == 0) {
+              Log.w("NebulaLight", "image noire ${GLES20.glGetError()}")
+              break
+            }
+          }
+          frames++
+          drawn = now
+          if (!EGL14.eglSwapBuffers(display, target)) {
             Log.w("NebulaLight", "image perdue ${EGL14.eglGetError()}")
-            restart(this)
             break
           }
         }
@@ -345,6 +393,14 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
     private fun step(now: Long, seconds: Float, quiet: Boolean): Boolean {
       val ticks = seconds * 30f
       var moving = false
+      if (!settled(push, voice, gift, shine, calm)) {
+        push = 0f
+        voice = 0f
+        gift = 0f
+        shine = 0f
+        calm = 0f
+      }
+      if (!settled(*shown) || !settled(*tint)) started = false
       push += (energy - push) * (1f - exp(-seconds / (if (energy > push) 0.22f else 0.8f)))
       voice += (level - voice) * ease(0.3f, ticks)
       gift *= exp(-seconds / 1.1f)
@@ -404,6 +460,8 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
       }
       return moving
     }
+
+    private fun settled(vararg values: Float) = values.all { it.isFinite() }
 
     // La respiration : [nombre visé (0 à 15), genre, ampleur, période, a, b] par mouvement.
     // 0 : s'ajoute en va-et-vient ; 1 : multiplie en va-et-vient ; 2 : une bosse entre a et b secondes ;
@@ -514,6 +572,12 @@ class NebulaLightView(context: Context, appContext: AppContext) : ExpoView(conte
     const val FRAME_MS = 33L
     const val SETTLE_FRAMES = 4
     const val RESTART_MS = 400L
+    const val MAX_WAITS = 20
+    // Une image sur 60 (deux secondes) est vérifiée.
+    const val CHECK_FRAMES = 60
+    const val FRESH_NS = 3_000_000_000L
+    const val BEAT_NS = 2_000_000_000L
+    const val DAWN_NS = 450_000_000f
     const val LOOP_MS = 600_000L
     const val POWER_CHECK_NS = 2_000_000_000L
     const val RAD = (PI / 180.0).toFloat()

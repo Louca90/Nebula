@@ -24,6 +24,8 @@ import { t } from '../i18n';
 import { log } from '../log';
 import { Contact } from '../storage';
 import { createStyles, fixed, radius, spacing, useColors } from '../theme';
+import { QUIET } from '../light/arcs';
+import { PageLight } from '../light/page';
 
 export const AUTO_CLEANUP_SETTING = 'auto_cleanup_days';
 type CleanupChoice = '0' | '30' | '90' | '180';
@@ -171,6 +173,7 @@ export function StorageScreen({ contacts, onBack }: { contacts: Contact[]; onBac
 
   return (
     <Screen>
+      <PageLight light={QUIET.stockage} />
       <Header title={t('stockage.titre')} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content}>
         <Reanimated.View entering={enterUp(10, 260)} style={styles.hero}>

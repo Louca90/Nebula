@@ -30,7 +30,7 @@ function Chip({ reply, onPress }: { reply: Reply; onPress: () => void }) {
   );
 }
 
-// Planche 03 : sous la carte de son dernier message, trois réponses en un appui (« Moi aussi »,
+// Planche 03 : sous la bulle de son dernier message, trois réponses en un appui (« Moi aussi »,
 // « J'arrive », un cœur). La pastille touchée part, et « Envoyé » s'affiche une seconde.
 export function QuickReplies({ messageId, onText, onHeart }: { messageId: string; onText: (text: string) => void; onHeart: () => void }) {
   const [sent, setSent] = useState(false);
@@ -67,9 +67,9 @@ export function QuickReplies({ messageId, onText, onHeart }: { messageId: string
 }
 
 const styles = textSheet({
-  row: { marginTop: 8, marginHorizontal: 12, minHeight: 34, justifyContent: 'center' },
+  row: { minHeight: 46, justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 8 },
-  chip: { height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: fixed.card, alignItems: 'center', justifyContent: 'center' },
+  chip: { height: 46, minWidth: 46, paddingHorizontal: 13, borderRadius: 23, backgroundColor: fixed.light.raised, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 13, fontWeight: '600', color: fixed.white },
   sent: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6 },
   sentLabel: { fontSize: 13, color: fixed.lilac, fontWeight: '600' },

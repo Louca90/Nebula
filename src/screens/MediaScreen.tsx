@@ -20,8 +20,9 @@ import { createStyles, fixed, useColors } from '../theme';
 import { ContactMedia, useMediaSelection } from './contact/ContactMedia';
 import { Toast } from './chat/components/Toast';
 import { getDisplayName } from '../chat/displayName';
-import { PageBackdrop } from '../components/PageBackdrop';
 import { CropTabs } from '../components/CropTabs';
+import { QUIET } from '../light/arcs';
+import { PageLight } from '../light/page';
 
 // Planche « Elvira · Médias et visionneuse » : les photos, vidéos et fichiers échangés, sur fond noir, un
 // sélecteur à trois onglets dont la pastille glisse, puis la grille. Une photo touchée s'agrandit depuis
@@ -137,7 +138,7 @@ export function MediaScreen({ contact, onBack }: { contact: Contact; onBack: () 
 
   return (
     <View style={[styles.screen, { paddingTop: top }]}>
-      <PageBackdrop page="medias" />
+      <PageLight light={QUIET.medias} />
       <View style={styles.header}>
         {selecting ? (
           <IconButton onPress={selection.clear} label={t('medias.annulerSelection')}>
@@ -221,7 +222,7 @@ export function MediaScreen({ contact, onBack }: { contact: Contact; onBack: () 
 }
 
 const useStyles = createStyles((colors) => ({
-  screen: { flex: 1, backgroundColor: fixed.black },
+  screen: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
   headerText: { flex: 1, minWidth: 0 },
   title: { fontSize: 17, fontWeight: '600', color: colors.text },

@@ -60,6 +60,12 @@ export function useLight(light: Light | null) {
   }, [key]);
 }
 
+// Le fond d'une page : sa lumière, montrée par la vue unique posée derrière toutes les pages.
+export function PageLight({ light }: { light: Light }) {
+  useLight(light);
+  return null;
+}
+
 // Pour une page qui défile : la lumière monte avec son contenu (à passer au onScroll d'une liste animée).
 export function useLightScroll() {
   const { key } = useContext(PageContext);

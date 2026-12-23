@@ -11,7 +11,6 @@ import { chat } from '../chat/manager';
 import { CropTabs } from '../components/CropTabs';
 import { showDialog } from '../components/dialog';
 import { nearestCity } from '../components/editor/cities';
-import { PageBackdrop } from '../components/PageBackdrop';
 import { callFrom } from '../components/popMenu';
 import { SettingRow, SettingsGroup } from '../components/SettingsGroup';
 import { Toggle } from '../components/Toggle';
@@ -21,8 +20,8 @@ import { useMoods } from '../couple/mood';
 import { lastMoodReset } from '../couple/moodAsk';
 import { haptics } from '../haptics';
 import { t, TextKey } from '../i18n';
-import { FORCE, pulse, sway, X, type Light } from '../light/arcs';
-import { Rise, useLightScroll, useUnits } from '../light/page';
+import { FORCE, pulse, sway, X, type Light, QUIET } from '../light/arcs';
+import { PageLight, Rise, useLightScroll, useUnits } from '../light/page';
 import { LightButton, Round, RoundAction } from '../light/parts';
 import { enterUp, popOut } from '../motion';
 import { isListeningNow, spotifyAvailable, useMusic } from '../music/spotify';
@@ -156,6 +155,7 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
   if (isNew) {
     return (
       <Screen>
+        <PageLight light={QUIET.demandes} />
         <Header title={t('contact.nouveau')} onBack={onBack} />
         <KeyboardAvoidingView behavior="padding" style={styles.flex}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -191,8 +191,8 @@ export function ContactScreen({ initialName, profile, isNew, initialTab = 'profi
   };
 
   return (
-    <Screen lit>
-      <PageBackdrop page="contact" light={LIGHT} />
+    <Screen>
+      <PageLight light={LIGHT} />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <Reanimated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={[styles.content, { paddingTop: Math.max(12, 44 - top) }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Rise style={styles.header}>

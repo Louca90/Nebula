@@ -21,13 +21,12 @@ import { EmptyState } from '../components/EmptyState';
 import { IconButton, useInsets, useNavigationBarHeight } from '../components/ui';
 import { dateLocale, t } from '../i18n';
 import { FORCE, LENGTH, pulse, ring, type Light } from '../light/arcs';
-import { Rise, useLightScroll, useUnits } from '../light/page';
+import { PageLight, Rise, useLightScroll, useUnits } from '../light/page';
 import { LightButton, LightHeader, Round, SwapText } from '../light/parts';
 import { Contact } from '../storage';
 import { createStyles, fixed, useColors } from '../theme';
 import { MonthPicker } from './DatesScreen';
 import { getDisplayName } from '../chat/displayName';
-import { PageBackdrop } from '../components/PageBackdrop';
 import { cycleComet, CycleRing, dayAngle, RING_BOX, RING_RADIUS } from './cycle/CycleRing';
 
 // Nébula : le suivi du cycle (planche « Une seule lumière ») : l'anneau des jours en haut, le nombre de jours avant
@@ -545,7 +544,7 @@ export function CycleScreen({ partner, onBack }: Props) {
 
   return (
     <View style={styles.screen}>
-      <PageBackdrop page="cycle" light={light} />
+      <PageLight light={light} />
       <Reanimated.ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 40 }} showsVerticalScrollIndicator={false}>
         <View style={canEdit && { minHeight: height - top - 10 - bottom - PEEK }}>
           <Rise style={styles.side}>

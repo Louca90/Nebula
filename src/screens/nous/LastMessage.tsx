@@ -7,19 +7,20 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { describeMessage, type Message } from '../../chat/database';
 import { arcIndex, arcOffsets } from '../../components/gestures/arc';
 import { QuickReplies } from '../../components/gestures/QuickReplies';
+import { useFollow } from '../../components/follow';
 import { haptics } from '../../haptics';
 import { t } from '../../i18n';
 import { Glyph } from '../../light/Glyph';
+import { useUnits } from '../../light/page';
 import { EdgeGlow, swapIn, ToneFill, TypingDots, usePress } from '../../light/parts';
 import { spring } from '../../motion';
 import { fixed, motion, textSheet } from '../../theme';
 import { toneSolid } from '../../tones';
 
-// La conversation sur l'accueil : son dernier message, et un bouton violet « Écrire » qui l'ouvre (toute la carte
-// aussi). Les gestes d'avant restent : la glisser vers la droite pour répondre, la maintenir pour réagir.
+// Le dernier message sur l'accueil : une vraie bulle, comme dans la conversation, qui l'ouvre. Dessous, tes
+// réponses prêtes et le bouton violet « Écrire ». La glisser vers la droite pour répondre, la maintenir pour réagir.
 export const ARC_EMOJIS = ['❤️', '😂', '😮', '😢'] as const;
 const ARC_POINTS = arcOffsets(ARC_EMOJIS.length);
-const CARD = 64;
 const REPLY_AT = 96;
 const AWAY = 480;
 // Un appui long ne doit jamais ouvrir la conversation au lâcher : c'est l'arc de réactions qui le prend.
@@ -39,11 +40,15 @@ type Props = {
   onArc: (arc: { x: number; y: number } | null, picked: number | null) => void;
 };
 
-export function ConversationCard({ last, time, unread, typing, onOpen, onReply, onText, onHeart, onReact, onArc }: Props) {
+export function LastMessage({ last, time, unread, typing, onOpen, onReply, onText, onHeart, onReact, onArc }: Props) {
   const press = usePress();
+  const follow = useFollow();
+  // Sur un écran étroit, le bouton garde son mot et perd son icône.
+  const wide = useUnits().width >= 390;
+  const mine = !!last && last.mine === 1 && !typing;
   const answerable = !!last && last.mine === 0 && last.kind !== 'system' && last.kind !== 'wallpaper';
 
-  // La carte suit le doigt, une flèche grandit derrière ; passé le seuil, un tic, et au lâcher la conversation
+  // La bulle suit le doigt, une flèche grandit derrière ; passé le seuil, un tic, et au lâcher la conversation
   // s'ouvre prête à répondre.
   const swipe = useSharedValue(0);
   const armed = useSharedValue(false);
@@ -51,7 +56,7 @@ export function ConversationCard({ last, time, unread, typing, onOpen, onReply, 
   const tick = () => haptics.tick();
   const replyNow = () => {
     onReply();
-    // La carte est partie à droite : elle revient à sa place une fois la conversation ouverte.
+    // La bulle est partie à droite : elle revient à sa place une fois la conversation ouverte.
     setTimeout(() => swipe.set(0), 600);
   };
   const swipeGesture = usePanGesture({
@@ -88,13 +93,13 @@ export function ConversationCard({ last, time, unread, typing, onOpen, onReply, 
       swipe.set(spring(0, 'souple', 0));
     },
   });
-  const cardStyle = useAnimatedStyle(() => ({ transform: [{ translateX: swipe.get() }] }));
+  const bubbleStyle = useAnimatedStyle(() => ({ transform: [{ translateX: swipe.get() }] }));
   const arrowStyle = useAnimatedStyle(() => {
     const amount = interpolate(swipe.get(), [12, REPLY_AT], [0, 1], 'clamp');
     return { opacity: amount, transform: [{ scale: 0.4 + 0.6 * amount }] };
   });
 
-  // Maintenir la carte : les réactions sortent en arc ; le doigt glisse dessus sans se lever, lâcher l'envoie.
+  // Maintenir la bulle : les réactions sortent en arc ; le doigt glisse dessus sans se lever, lâcher l'envoie.
   const place = useRef<{ x: number; y: number } | null>(null);
   const picked = useRef<number | null>(null);
   const arcGesture = usePanGesture({
@@ -127,16 +132,21 @@ export function ConversationCard({ last, time, unread, typing, onOpen, onReply, 
     },
   });
 
-  const text = last ? (last.mine === 1 ? t('lumiere.toiDit', { texte: describeMessage(last) }) : describeMessage(last)) : t('nous.premierMessage');
+  const text = last ? describeMessage(last) : t('nous.premierMessage');
+  const at = !!time && (
+    <Text style={[styles.time, unread > 0 && styles.fresh]} numberOfLines={2}>
+      {unread > 0 ? `${t('nous.nouveaux', { n: unread })}\n${time}` : time}
+    </Text>
+  );
   return (
     <View>
       <Reanimated.View pointerEvents="none" style={[styles.arrow, arrowStyle]}>
         <Glyph name="back" color={fixed.light.lilac} />
       </Reanimated.View>
       <GestureDetector gesture={arcGesture}>
-        <View collapsable={false}>
+        <View collapsable={false} style={[styles.line, mine && styles.lineMine]}>
           <GestureDetector gesture={swipeGesture}>
-            <Reanimated.View style={[cardStyle, press.style]}>
+            <Reanimated.View style={[styles.holder, bubbleStyle, press.style]}>
               <Pressable
                 onPress={onOpen}
                 onLongPress={HOLD_NOTHING}
@@ -145,46 +155,50 @@ export function ConversationCard({ last, time, unread, typing, onOpen, onReply, 
                 onPressOut={press.onPressOut}
                 accessibilityRole="button"
                 accessibilityLabel={`${t('nous.conversation')}. ${typing ? t('lumiere.ecritMessage') : text}`}
-                style={styles.card}
+                style={[styles.bubble, mine ? styles.mine : styles.hers]}
               >
-                {/* De nouveaux messages : la lueur fait le tour du bord, à l'intérieur. */}
-                {unread > 0 && <EdgeGlow width={22} corner={CARD / 2} />}
-                <View style={styles.flex}>
-                  {typing ? (
-                    <TypingDots />
-                  ) : (
-                    <Reanimated.Text key={last?.id ?? 'rien'} entering={motion.reduced ? undefined : swapIn} style={styles.text} numberOfLines={1}>
-                      {text}
-                    </Reanimated.Text>
-                  )}
-                  {!!time && (
-                    <Text style={[styles.time, unread > 0 && styles.fresh]} numberOfLines={1}>
-                      {unread > 0 ? `${t('nous.nouveaux', { n: unread })} · ${time}` : time}
-                    </Text>
-                  )}
-                </View>
-                <View style={styles.open}>
-                  <ToneFill tone="violet" seed={5} />
-                  <Glyph name="chat" color={fixed.light.ink} />
-                  <Text style={styles.openText}>{t('contact.ecrire')}</Text>
-                </View>
+                {!mine && <EdgeGlow width={26} corner={23} />}
+                {typing ? (
+                  <TypingDots />
+                ) : (
+                  <Reanimated.Text key={last?.id ?? 'rien'} entering={motion.reduced ? undefined : swapIn} style={[styles.text, mine && styles.textMine]} numberOfLines={2}>
+                    {text}
+                  </Reanimated.Text>
+                )}
               </Pressable>
             </Reanimated.View>
           </GestureDetector>
+          {at}
         </View>
       </GestureDetector>
-      {answerable && last && <QuickReplies messageId={last.id} onText={onText} onHeart={onHeart} />}
+      <View style={styles.under}>
+        {answerable && last && <QuickReplies messageId={last.id} onText={onText} onHeart={onHeart} />}
+        <Reanimated.View {...follow.handlers} style={[styles.flex, follow.style]}>
+          <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={t('contact.ecrire')} style={styles.write}>
+            <ToneFill tone="violet" seed={5} />
+            {(wide || !answerable) && <Glyph name="chat" size={20} color={fixed.light.ink} />}
+            <Text style={styles.writeText}>{t('contact.ecrire')}</Text>
+          </Pressable>
+        </Reanimated.View>
+      </View>
     </View>
   );
 }
 
 const styles = textSheet({
   flex: { flex: 1, minWidth: 0 },
-  card: { height: CARD, marginHorizontal: 12, paddingLeft: 20, paddingRight: 8, borderRadius: CARD / 2, overflow: 'hidden', backgroundColor: fixed.light.veil, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  text: { fontSize: 16, lineHeight: 21, fontWeight: '600', color: fixed.light.ink },
-  time: { marginTop: 2, fontSize: 13, lineHeight: 17, color: fixed.light.soft },
+  line: { flexDirection: 'row', alignItems: 'flex-end', gap: 9 },
+  lineMine: { flexDirection: 'row-reverse' },
+  holder: { flexShrink: 1 },
+  bubble: { paddingVertical: 12, paddingHorizontal: 17, borderTopLeftRadius: 23, borderTopRightRadius: 23, overflow: 'hidden' },
+  hers: { borderBottomRightRadius: 23, borderBottomLeftRadius: 7, backgroundColor: fixed.light.raised },
+  mine: { borderBottomLeftRadius: 23, borderBottomRightRadius: 7, backgroundColor: fixed.light.ink },
+  text: { fontSize: 18, lineHeight: 23, letterSpacing: -0.18, color: fixed.light.ink },
+  textMine: { color: fixed.light.onInk },
+  time: { fontSize: 13, lineHeight: 17, marginBottom: 6, color: fixed.light.soft },
   fresh: { color: fixed.light.lilac, fontWeight: '600' },
-  open: { height: CARD - 16, paddingHorizontal: 18, borderRadius: CARD / 2 - 8, overflow: 'hidden', backgroundColor: toneSolid('violet'), flexDirection: 'row', alignItems: 'center', gap: 8 },
-  openText: { fontSize: 15, fontWeight: '600', color: fixed.light.ink },
-  arrow: { position: 'absolute', left: 24, top: 21 },
+  under: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+  write: { height: 46, borderRadius: 23, overflow: 'hidden', backgroundColor: toneSolid('violet'), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  writeText: { fontSize: 15, fontWeight: '600', color: fixed.light.ink },
+  arrow: { position: 'absolute', left: 4, top: 12 },
 });
