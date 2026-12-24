@@ -13,7 +13,7 @@ import { useMediaPreview } from '../chat/media';
 import { useRecentBlur } from '../chat/recentBlur';
 import { useBottomBarSpace } from '../components/BottomBar';
 import { Equalizer } from '../components/Equalizer';
-import { MoodWheel } from '../components/gestures/MoodWheel';
+import { MoodWheel, useMoodWheel } from '../components/gestures/MoodWheel';
 import { PositionRail } from '../components/gestures/PositionRail';
 import { railStop } from '../components/gestures/rail';
 import { ReactionArc } from '../components/gestures/ReactionArc';
@@ -31,7 +31,6 @@ import { daysUntil, useNextDate } from '../couple/dates';
 import { distanceBetween, useLocated } from '../couple/distance';
 import { type MoodId, MOODS, useMoods } from '../couple/mood';
 import { lastMoodReset, moodSheetRequests, subscribeMoodSheet, takeMoodSheetRequest } from '../couple/moodAsk';
-import { clampCenter, wheelIndex } from '../couple/moodWheel';
 import { linkedSince } from '../couple/together';
 import { useThoughtStats } from '../couple/thoughts';
 import { haptics } from '../haptics';
@@ -220,8 +219,6 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
   // Ma position, pour la carte Distance : seulement si la localisation est autorisée.
   const located = useLocated(now);
 
-  // Planche 08 : appui long sur la ligne Humeur, la roue sort autour du doigt ; glisser choisit, lâcher
-  // envoie, lâcher au centre annule. L'appui simple ouvre toujours la liste des humeurs.
   const root = useRef<ViewRef>(null);
   const scrollRef = useRef<ComponentRef<typeof Reanimated.ScrollView>>(null);
   useScrollTopOnReselect('home', scrollRef);
@@ -236,47 +233,15 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
     setNow(Date.now());
     setTimeout(() => setRefreshing(false), REFRESH_MS);
   };
-  const [wheel, setWheel] = useState<{ x: number; y: number } | null>(null);
-  const [hovered, setHovered] = useState<MoodId | null>(null);
-  const hoveredRef = useRef<MoodId | null>(null);
-  const wheelUsedAt = useRef(0);
   const pickMoodRef = useRef<(mood: MoodId) => void>(() => {});
+  const wheel = useMoodWheel(root, (mood) => pickMoodRef.current(mood));
   const photoRef = useRef<ViewRef>(null);
-  const wheelGesture = usePanGesture({
-    activateAfterLongPress: 220,
-    runOnJS: true,
-    onActivate: (event) => {
-      haptics.action();
-      wheelUsedAt.current = Date.now();
-      const { absoluteX, absoluteY } = event;
-      root.current?.measureInWindow((x, y, width, height) => {
-        setWheel({ x: clampCenter(absoluteX - x, width), y: clampCenter(absoluteY - y, height) });
-      });
-    },
-    onUpdate: (event) => {
-      const index = wheelIndex(event.translationX, event.translationY, MOODS.length);
-      const mood = index === null ? null : MOODS[index];
-      if (mood === hoveredRef.current) return;
-      hoveredRef.current = mood;
-      setHovered(mood);
-      if (mood) haptics.tick();
-    },
-    onDeactivate: (event) => {
-      const mood = hoveredRef.current;
-      if (mood && !event.canceled) pickMoodRef.current(mood);
-    },
-    onFinalize: () => {
-      wheelUsedAt.current = Date.now();
-      hoveredRef.current = null;
-      setHovered(null);
-      setWheel(null);
-    },
-  });
   // Planche 06 : appui long sur Position, le rail des durées sort ; glisser vers le haut choisit,
   // lâcher sur un cran partage tout de suite, lâcher sur le bouton annule.
   const [rail, setRail] = useState<{ x: number; y: number } | null>(null);
   const [railIndex, setRailIndex] = useState<number | null>(null);
   const railRef = useRef<number | null>(null);
+  const railOn = useRef(false);
   const railUsedAt = useRef(0);
   const shareForRef = useRef<(seconds: number) => void>(() => {});
   const railGesture = usePanGesture({
@@ -284,7 +249,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
     runOnJS: true,
     onActivate: (event) => {
       haptics.action();
-      railUsedAt.current = Date.now();
+      railOn.current = true;
       const { absoluteX, absoluteY } = event;
       root.current?.measureInWindow((x, y) => setRail({ x: absoluteX - x, y: absoluteY - y }));
     },
@@ -303,6 +268,9 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
       }
     },
     onFinalize: () => {
+      // Un simple appui termine aussi le geste, sans l'avoir commencé : il ne doit pas bloquer le bouton.
+      if (!railOn.current) return;
+      railOn.current = false;
       railUsedAt.current = Date.now();
       railRef.current = null;
       setRailIndex(null);
@@ -317,7 +285,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
   };
   // Juste après la roue, le doigt levé ne doit pas aussi ouvrir la liste.
   const openMoods = () => {
-    if (Date.now() - wheelUsedAt.current > 400) setMoodOpen(true);
+    if (!wheel.justUsed()) setMoodOpen(true);
   };
 
   const start = Math.max(top + 8, 40);
@@ -432,7 +400,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
         scrollEventThrottle={16}
         overScrollMode="never"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[fixed.lilac]} progressBackgroundColor={fixed.cardSolid} progressViewOffset={top} />}
-        scrollEnabled={!wheel && !rail && !arc}
+        scrollEnabled={!wheel.at && !rail && !arc}
         contentContainerStyle={{ paddingTop: start, paddingBottom: barSpace + 8 }}
         showsVerticalScrollIndicator={false}
       >
@@ -454,8 +422,8 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
               </View>
             </View>
           </Pressable>
-          {/* Ton humeur : un appui ouvre la liste, un appui long sort la roue autour du doigt. */}
-          <GestureDetector gesture={wheelGesture}>
+          {/* Ton humeur : un appui ouvre la liste, un appui long sort la roue sous le bouton. */}
+          <GestureDetector gesture={wheel.gesture}>
             <View collapsable={false}>
               <Round icon={<MoodIcon mood={myMood?.mood ?? 'bien'} size={21} color={myMood ? fixed.light.lilac : fixed.light.ink} />} size={48} label={t('lumiere.tonHumeur')} onPress={openMoods} />
             </View>
@@ -545,7 +513,7 @@ export function NousScreen({ contacts, onOpenChat, onProfile, onSearch, onMedia,
       {viewing && <MediaViewer viewing={viewing} onClose={() => setViewing(null)} />}
       {arc && <ReactionArc x={arc.x} y={arc.y} emojis={ARC_EMOJIS} selected={arc.picked} />}
       {rail && <PositionRail x={rail.x} y={rail.y} labels={RAIL_LABELS} selected={railIndex} />}
-      {wheel && <MoodWheel x={wheel.x} y={wheel.y} hovered={hovered} />}
+      {wheel.at && <MoodWheel {...wheel} at={wheel.at} current={myMood?.mood ?? null} />}
       {moodOpen && <MoodSheet current={myMood?.mood ?? null} onClose={() => setMoodOpen(false)} onPick={pickMood} />}
     </View>
   );

@@ -1,6 +1,6 @@
 {
-  "version": "1.1.42",
-  "versionCode": 44,
-  "summary": "- L'écran ne devrait plus devenir noir, ni les boutons se vider.\n- Une nouvelle barre « Écrire » sur l'accueil, qui ouvre directement le clavier.\n- Le profil est le même partout, et le retour te ramène d'où tu viens.\n- L'onglet et la case « Distance » ouvrent la même page.",
+  "version": "1.1.43",
+  "versionCode": 45,
+  "summary": "- La roulette des humeurs s'ouvre entière, juste sous le bouton.\n- Tu peux glisser jusqu'à une humeur, ou lâcher et la toucher.\n- Un appui simple sur « Humeur » ou « Position » marche à tous les coups.",
   "pages": {}
 }
