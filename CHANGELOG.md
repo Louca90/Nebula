@@ -1,5 +1,24 @@
 # Journal des versions
 
+## 1.1.43 (versionCode 45)
+
+### Résumé
+
+- La roulette des humeurs s'ouvre entière, juste sous le bouton.
+- Tu peux glisser jusqu'à une humeur, ou lâcher et la toucher.
+- Un appui simple sur « Humeur » ou « Position » marche à tous les coups.
+
+### Détails
+
+#### Nouveautés
+
+- Humeur : maintiens le bouton, puis lâche. La roulette reste ouverte, avec le nom de l'humeur au milieu. Touche celle que tu veux, ou à côté pour fermer.
+
+#### Corrections
+
+- Humeur : la roulette sortait en partie de l'écran, et l'humeur choisie n'était pas toujours celle visée.
+- Humeur et Position : un appui simple pouvait ne rien faire.
+
 ## 1.1.42 (versionCode 44)
 
 ### Résumé
